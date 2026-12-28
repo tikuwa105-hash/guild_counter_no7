@@ -590,7 +590,7 @@ function ClientApprovalStamp({ variant = "北坑道", size = 26 }) {
 }
 
 // Hand-inked Etrian Odyssey-style Cute Calm Chloe Portrait (STRICTLY NO GLASSES)
-function AnimatedChloe({ mood = "normal", speaking = false, shockOnce = false, size = "md", onClick }) {
+const AnimatedChloe = React.memo(function AnimatedChloe({ mood = "normal", speaking = false, shockOnce = false, size = "md", onClick }) {
   const [blink, setBlink] = useState(false);
   const [talkOpen, setTalkOpen] = useState(false);
 
@@ -666,9 +666,9 @@ function AnimatedChloe({ mood = "normal", speaking = false, shockOnce = false, s
       </svg>
     </div>
   );
-}
+}););
 
-function CedricPortrait({ size = "sm" }) {
+const CedricPortrait = React.memo(function CedricPortrait({ size = "sm" }) {
   const dim = size === "lg" ? "w-28 h-28" : "w-16 h-16";
   return (
     <div className={`${dim} rounded-2xl overflow-hidden border-2 border-[#2dd4bf] bg-gradient-to-b from-[#1d3b3c] to-[#181310] shrink-0`}>
@@ -1968,6 +1968,7 @@ function GameApp() {
   const [accusationDone, setAccusationDone] = useState(false);
   const [accusationOpen, setAccusationOpen] = useState(false);
   const [accusationResult, setAccusationResult] = useState(null);
+  const [pendingEnding, setPendingEnding] = useState(null);
 
   const [ap, setAp] = useState(3);
   const [suppliesToday, setSuppliesToday] = useState([]);
@@ -1988,6 +1989,23 @@ function GameApp() {
   const [chloeShockOnce, setChloeShockOnce] = useState(false);
   const shockTimerRef = useRef(null);
   const typeTimerRef = useRef(null);
+  const pendingTimersRef = useRef([]);
+  const scheduleTimer = useCallback((fn, ms) => {
+    const id = setTimeout(() => {
+      pendingTimersRef.current = pendingTimersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    pendingTimersRef.current.push(id);
+    return id;
+  }, []);
+  useEffect(() => {
+    return () => {
+      pendingTimersRef.current.forEach((id) => clearTimeout(id));
+      pendingTimersRef.current = [];
+      if (shockTimerRef.current) clearTimeout(shockTimerRef.current);
+      if (typeTimerRef.current) clearInterval(typeTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeTimerRef.current) clearInterval(typeTimerRef.current);
@@ -1995,7 +2013,7 @@ function GameApp() {
     setTypedLen(0);
     let idx = 0;
     typeTimerRef.current = setInterval(() => {
-      idx += 2;
+      idx += 4;
       if (idx >= fullLen) {
         setTypedLen(fullLen);
         clearInterval(typeTimerRef.current);
@@ -2003,7 +2021,7 @@ function GameApp() {
       } else {
         setTypedLen(idx);
       }
-    }, 24);
+    }, 44);
     return () => {
       if (typeTimerRef.current) {
         clearInterval(typeTimerRef.current);
@@ -2148,10 +2166,10 @@ function GameApp() {
     const idx = ap - 1;
     foley.apChime();
     setSpentDiamondIdx(idx);
-    setTimeout(() => setSpentDiamondIdx(null), 450);
+    scheduleTimer(() => setSpentDiamondIdx(null), 450);
     setAp((v) => (isTut ? Math.max(2, v - 1) : Math.max(0, v - 1)));
     setApFloat("-1 ◆");
-    setTimeout(() => setApFloat(null), 680);
+    scheduleTimer(() => setApFloat(null), 680);
     return true;
   };
 
@@ -2168,6 +2186,7 @@ function GameApp() {
     setTonicOpen(false);
     setRulesOpen(false);
     setAccusationOpen(false);
+    setPendingEnding(null);
     setModal(null);
     clearCardEffects();
     setKeenHitsToday(0);
@@ -2214,7 +2233,7 @@ function GameApp() {
     setEye(initEye); setEyeBefore(initEye); setEyeLog([]);
     setRecords([]); setRelics([]);
     setRoster(initRoster); setCoreIds(cIds); setReserveIds(rIds); setSummonedIds([]); setUnlockedReserveIds([]);
-    setAccusationDone(false); setAccusationOpen(false); setAccusationResult(null);
+    setAccusationDone(false); setAccusationOpen(false); setAccusationResult(null); setPendingEnding(null);
     setStats({ greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0, keenTotal: 0, garethMiyuWon: false, finalCleared: false, finalDeclined: false, earlyCause: null });
     beginDay(1, mId, dRank, initEye, initRoster, save.totalClears);
   };
@@ -2233,7 +2252,7 @@ function GameApp() {
     setInspectMode(false); setSupplyOpen(false); setTonicOpen(false); setRulesOpen(false); setModal(null);
     clearCardEffects();
     setRoster(tRoster); setCoreIds(["t_lina", "t_gareth", "t_cecil", "t_iris"]); setReserveIds([]); setSummonedIds([]); setUnlockedReserveIds([]);
-    setAccusationDone(true); setAccusationOpen(false); setAccusationResult(null);
+    setAccusationDone(true); setAccusationOpen(false); setAccusationResult(null); setPendingEnding(null);
     setQuests([
       {
         id: "tq1", title: "北坑道：トロッコ軌道確認", area: "北坑道", areaCode: "K", areaDisplay: "北坑道・トロッコ軌道", dateDisplay: "1日目",
@@ -2595,7 +2614,7 @@ function GameApp() {
       setCredit(nextC);
       setEye((e) => Math.min(5, e + 1));
       if (nextC <= 0) {
-        setTimeout(() => triggerEnding("X04", false), 600);
+        setPendingEnding({ id: "X04", cleared: false });
       }
       setAccusationResult({
         kind: "fail",
@@ -2905,7 +2924,7 @@ function GameApp() {
       if (!blocked) {
         nextCredit = Math.max(0, nextCredit - 1);
         setShakeDesk(true);
-        setTimeout(() => setShakeDesk(false), 350);
+        scheduleTimer(() => setShakeDesk(false), 350);
         triggerChloeShock();
         injuredToday++;
         patchAdv(advs[0].id, { status: "injured", trust: Math.max(0, advs[0].trust - 1), lastOutcome: "injured", treatedByPotion: false });
@@ -2928,14 +2947,14 @@ function GameApp() {
     if (allSkippedToday) {
       nextCredit = Math.max(0, nextCredit - 1);
       setShakeDesk(true);
-      setTimeout(() => setShakeDesk(false), 350);
+      scheduleTimer(() => setShakeDesk(false), 350);
       triggerChloeShock();
       bonuses.push("全件見送りにより信用印 -1");
     }
     if (solvedToday === 3 && failsToday === 0) {
       dGold += 20; dNet += 20;
       bonuses.push("満点処理（3件全勝） +20G");
-      setTimeout(() => foley.fanfare(), 550);
+      scheduleTimer(() => foley.fanfare(), 550);
     }
     if (keenHitsToday >= 2) {
       dGold += 15; dNet += 15;
@@ -3147,7 +3166,7 @@ function GameApp() {
                 <button onClick={() => { foley.waxPress(); setScreen("MODES"); }} className="w-full min-h-[46px] rounded-xl bg-[#8e2a2b] border-2 border-[#b88a3b] text-[#f5ecd7] font-serif font-black text-base active:scale-95 transition">窓口を開く</button>
                 <button onClick={startTutorial} className="w-full min-h-[42px] rounded-xl bg-[#1e4a50] border border-[#b88a3b]/60 text-[#f5ecd7] font-bold text-sm active:scale-95 transition">新人研修</button>
                 <button onClick={() => { foley.paperFlip(); setScreen("CODEX"); }} className="w-full min-h-[40px] rounded-xl bg-[#2e231c] text-[#f5ecd7] text-xs font-bold flex items-center justify-center gap-1.5">
-                  <Icon name="book" className="w-4 h-4 text-[#b88a3b]" /> 結末図鑑 ({save.unlockedEndings.length} / 32)
+                  <Icon name="book" className="w-4 h-4 text-[#b88a3b]" /> 結末図鑑 ({save.unlockedEndings.length} / {ENDINGS.length})
                 </button>
               </div>
             </div>
@@ -3942,14 +3961,14 @@ function GameApp() {
             )}
 
             {accusationResult && (
-              <div className="absolute inset-0 z-50 bg-black/70 flex items-center justify-center p-3" onClick={() => setAccusationResult(null)}>
+              <div className="absolute inset-0 z-50 bg-black/70 flex items-center justify-center p-3" onClick={() => { if (!pendingEnding) setAccusationResult(null); }}>
                 <div className="w-full max-w-[360px] bg-[#2b2019] border-2 border-[#b88a3b] rounded-2xl p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
                   <div className={`text-xs font-black mb-1 ${accusationResult.kind === "success" ? "text-[#73d49b]" : accusationResult.kind === "fail" ? "text-[#f87171]" : "text-[#cbb899]"}`}>
                     5日目・告発結果
                   </div>
                   <h3 className="font-serif font-black text-base text-[#f5ecd7] mb-1.5">{accusationResult.title}</h3>
                   <p className="text-xs text-[#e6d5b8] leading-relaxed mb-3">{accusationResult.body}</p>
-                  <button onClick={() => setAccusationResult(null)} className="w-full min-h-[38px] rounded-xl bg-[#8e2a2b] border border-[#b88a3b] text-[#f5ecd7] text-xs font-black">業務へ戻る</button>
+                  <button onClick={() => { const pe = pendingEnding; setPendingEnding(null); setAccusationResult(null); if (pe) triggerEnding(pe.id, pe.cleared); }} className="w-full min-h-[38px] rounded-xl bg-[#8e2a2b] border border-[#b88a3b] text-[#f5ecd7] text-xs font-black">{pendingEnding ? "閉鎖結果へ進む" : "業務へ戻る"}</button>
                 </div>
               </div>
             )}
@@ -4053,7 +4072,7 @@ function GameApp() {
         {screen === "CODEX" && (
           <div className="flex-1 flex flex-col p-4 overflow-hidden">
             <div className="flex items-center justify-between mb-2">
-              <h2 className="font-serif font-black text-lg text-[#b88a3b]">結末図鑑 ({save.unlockedEndings.length} / 32)</h2>
+              <h2 className="font-serif font-black text-lg text-[#b88a3b]">結末図鑑 ({save.unlockedEndings.length} / {ENDINGS.length})</h2>
               <button onClick={() => setScreen("TITLE")} className="px-3 py-1 rounded-lg bg-[#2b2019] border border-[#5c4838] text-xs font-bold">戻る</button>
             </div>
             <div className="flex flex-wrap gap-1 mb-2.5">
