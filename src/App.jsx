@@ -1622,8 +1622,8 @@ function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
       ? `${areaObj.id}：${chosenRare.title}`
       : `${areaObj.id}：${chosenAction.title}`;
     const clueText = tags.length > 0 ? buildHazardClue(tags[0], tier) : null;
-    const flavorText = Math.random() < 0.72 ? pick(FUN_FLAVOR_LINES) : null;
-    const extraAtmo = Math.random() < 0.22 ? pick(DAILY_ATMOSPHERE) : null;
+    const flavorText = Math.random() < 0.35 ? pick(FUN_FLAVOR_LINES) : null;
+    const extraAtmo = Math.random() < 0.08 ? pick(DAILY_ATMOSPHERE) : null;
     let bodyText = useRare
       ? chosenRare.text
       : composeQuestBody({
@@ -3121,7 +3121,7 @@ function GameApp() {
       <style>{GLOBAL_STYLES}</style>
 
       <div
-        className="max-w-[430px] w-full mx-auto h-[100dvh] max-h-[100dvh] flex flex-col overflow-hidden relative border-x border-[#3f3126] shadow-2xl bg-gradient-to-b from-[#231c18] via-[#1d1815] to-[#14100e]"
+        className="max-w-[520px] w-full mx-auto min-h-[100dvh] flex flex-col relative border-x border-[#3f3126] shadow-2xl bg-gradient-to-b from-[#231c18] via-[#1d1815] to-[#14100e]"
         style={shakeDesk ? { animation: "microShake 0.35s ease-out" } : undefined}
       >
         {/* ================= TITLE ================= */}
@@ -3533,7 +3533,7 @@ function GameApp() {
                     type="button"
                     onClick={(e) => tapDocumentZone("body", e)}
                     disabled={!canInspectDirectly}
-                    className={`block w-full text-left text-[10px] leading-[1.55] bg-[#efe3c6] px-2.5 py-2 rounded-lg mb-1.5 max-h-[68px] overflow-y-auto appearance-none select-none outline-none focus:outline-none focus-visible:outline-none ${
+                    className={`block w-full text-left text-[10.5px] leading-[1.45] bg-[#efe3c6] px-2.5 py-2 rounded-lg mb-1.5 appearance-none select-none outline-none focus:outline-none focus-visible:outline-none ${
                       activeTut?.target === "body" ? tutGuideRing : ""
                     } ${
                       activeQuest.foundZones.includes("body")
