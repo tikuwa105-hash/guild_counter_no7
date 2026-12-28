@@ -666,7 +666,7 @@ const AnimatedChloe = React.memo(function AnimatedChloe({ mood = "normal", speak
       </svg>
     </div>
   );
-}););
+});
 
 const CedricPortrait = React.memo(function CedricPortrait({ size = "sm" }) {
   const dim = size === "lg" ? "w-28 h-28" : "w-16 h-16";
