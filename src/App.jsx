@@ -1767,10 +1767,10 @@ function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
     } else if (slot === 3) {
       const mustBeShady = Boolean(useRare && chosenRare.shady);
       const makeSuspect = mustBeShady || modeId === "forgery" || Math.random() < rankCfg.shady;
+      if (tags.length > 0 && revealedTags.length < tags.length && !anomalies.body) {
+        anomalies.body = { kind: "hazard", tags: [...tags], memo: `本文の記述から【${tags.map((t) => DANGER_TAGS[t].label).join("・")}】を察知した` };
+      }
       if (makeSuspect) {
-        if (tags.length > 0 && revealedTags.length < tags.length) {
-          anomalies.body = { kind: "hazard", tags: [...tags], memo: `本文の記述から【${tags.map((t) => DANGER_TAGS[t].label).join("・")}】を察知した` };
-        }
         if (mustBeShady || Math.random() < 0.78) {
           isShady = true;
           const z = pick(["reward", "seal", "header_stamp", "client", "date_area"]);
@@ -2591,8 +2591,12 @@ function GameApp() {
       setUnlockedReserveIds((prev) => prev.filter((id) => id !== target.id));
       setSummonedIds((prev) => prev.filter((id) => id !== target.id));
       setQuests((prev) => prev.map((q) => ({ ...q, assignedIds: q.assignedIds.filter((id) => id !== target.id) })));
-      setCredit((c) => Math.max(0, c - 1));
+      const nextC = Math.max(0, credit - 1);
+      setCredit(nextC);
       setEye((e) => Math.min(5, e + 1));
+      if (nextC <= 0) {
+        setTimeout(() => triggerEnding("X04", false), 600);
+      }
       setAccusationResult({
         kind: "fail",
         title: `告発失敗…… ${target.name}は無実だった`,
@@ -2976,7 +2980,7 @@ function GameApp() {
 
   const resolveFinal = () => {
     if (modeId === "audit") return triggerEnding(netRevenue >= 240 ? "S01" : "X02", netRevenue >= 240);
-    if (modeId === "forgery") return triggerEnding("S02", true);
+    if (modeId === "forgery") { const ok = accusationDone && records.length >= 1; return triggerEnding(ok ? "S02" : "X06", ok); }
     if (modeId === "prequel") return triggerEnding(records.length >= 3 ? "S03" : "X06", records.length >= 3);
 
     const candidates = [];
