@@ -845,23 +845,12 @@ const BENIGN_NOTICES = [
 ];
 
 function applyDateAreaAnomaly(areaObj, day, subLoc, bodyText) {
-  if (Math.random() < 0.5) {
-    const badDay = day === 1 ? 2 : Math.random() < 0.5 ? day - 1 : day + 1;
-    return {
-      dateDisplay: `${badDay}日目`,
-      areaDisplay: `${areaObj.id}・${subLoc}`,
-      bodyText,
-      memo: `日付の不一致：本日は${day}日目なのに「${badDay}日目」の日付になっている`,
-    };
-  }
-  const otherArea = pick(AREAS.filter((a) => a.id !== areaObj.id));
-  const otherSub = pick(otherArea.distinctSubs || otherArea.subs);
-  const nextBody = bodyText.includes(subLoc) ? bodyText.split(subLoc).join("現地") : bodyText;
+  const badDay = day === 1 ? 2 : Math.random() < 0.5 ? day - 1 : day + 1;
   return {
-    dateDisplay: `${day}日目`,
-    areaDisplay: `${areaObj.id}・${otherSub}`,
-    bodyText: nextBody,
-    memo: `地名の食い違い：「${otherSub}」は${areaObj.id}ではなく${otherArea.id}の現場だ`,
+    dateDisplay: `${badDay}日目`,
+    areaDisplay: `${areaObj.id}・${subLoc}`,
+    bodyText,
+    memo: `日付の不一致：本日は${day}日目なのに「${badDay}日目」の日付になっている`,
   };
 }
 
@@ -1458,58 +1447,29 @@ function buildReceiptAnomaly(areaObj, day, sharedSerial = null, usedSerials = ne
   };
 }
 
-function applySubtleRewardAnomaly(type, rank, baseReward, sharedClient = null) {
-  let reward = baseReward;
-  let rewardDisplaySuffix = "G";
-  let rewardTamperIdx = -1;
-  let rewardFootnote = null;
-  let bodyExtra = null;
-  let memo = "";
-  let kind = "shady";
-
-  switch (type) {
-    case "overpriced":
-      reward = randStep5(85, 135);
-      memo = `相場逸脱（高額水増し）：${rank}ランクにしては不自然に高い報酬額（${reward}G）が提示されている`;
-      break;
-    case "odd_amount":
-      reward = pick([43, 67, 78, 92, 114, 53, 62, 84]);
-      memo = `不自然な端数：正規の5G刻みではなく「${reward}G」になっている（中抜き・裏上乗せの疑い）`;
-      break;
-    case "underpriced":
-      reward = pick([25, 30, 35]);
-      memo = `不当圧縮：${rank}ランクの重い案件なのに「${reward}G」と異常に低く中抜きされている`;
-      break;
-    case "ink_tamper": {
-      const str = String(reward);
-      rewardTamperIdx = Math.random() < 0.5 ? 0 : str.length - 1;
-      memo = "報酬額の数字1桁だけインクが濃く、後から書き直された跡がある";
-      break;
-    }
-    case "currency_typo": {
-      const suf = pick(["g", "Ｇ", "G前後", "G(仮)", "G?"]);
-      rewardDisplaySuffix = suf;
-      memo = `通貨表記ゆれ：正規「半角G」ではなく「${reward}${suf}」と曖昧な記載になっている`;
-      break;
-    }
-    case "body_mismatch": {
-      const bodyAmt = Math.max(20, reward + (Math.random() < 0.5 ? -25 : 25));
-      bodyExtra = `（謝礼は${bodyAmt}Gまで用意してある）`;
-      memo = `本文の記載額（${bodyAmt}G）と報酬欄（${reward}G）が食い違っている`;
-      break;
-    }
-    case "tab_mismatch":
-      reward = Math.max(baseReward + 45, 95);
-      kind = "contradiction";
-      memo = `同依頼人（${sharedClient || "別票"}）の別案件と比べ、報酬が不自然に食い違っている`;
-      break;
-    case "sketchy_note":
-    default:
-      rewardFootnote = pick(SKETCHY_NOTES);
-      memo = `支払条件の異常：正規の「前託済」ではなく「${rewardFootnote}」になっている`;
-      break;
+function applySubtleRewardAnomaly(type, rank, baseReward) {
+  if (type === "underpriced") {
+    const reward = pick([25, 30, 35]);
+    return {
+      reward,
+      rewardDisplaySuffix: "G",
+      rewardTamperIdx: -1,
+      rewardFootnote: null,
+      bodyExtra: null,
+      kind: "shady",
+      memo: `不当圧縮：${rank}ランクに対して報酬が安すぎる（${reward}G・中抜きの疑い）`,
+    };
   }
-  return { reward, rewardDisplaySuffix, rewardTamperIdx, rewardFootnote, bodyExtra, memo, kind };
+  const reward = randStep5(105, 135);
+  return {
+    reward,
+    rewardDisplaySuffix: "G",
+    rewardTamperIdx: -1,
+    rewardFootnote: null,
+    bodyExtra: null,
+    kind: "bait",
+    memo: `相場逸脱：${rank}ランクに対して報酬が高すぎる（${reward}G・陽動の疑い）`,
+  };
 }
 
 function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
@@ -1669,7 +1629,7 @@ function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
         anomalies.header_stamp = { kind: "contradiction", memo: ra.memo };
       } else {
         client = sharedClient;
-        const rAnom = applySubtleRewardAnomaly("tab_mismatch", rank, reward, sharedClient);
+        const rAnom = applySubtleRewardAnomaly("overpriced", rank, reward);
         reward = rAnom.reward;
         anomalies.reward = { kind: "contradiction", memo: rAnom.memo };
       }
@@ -1694,8 +1654,8 @@ function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
           anomalies.date_area = { kind: "shady", memo: da.memo };
         } else if (extra === "reward") {
           const cands = (rank === "E" || rank === "D")
-            ? ["overpriced", "odd_amount", "ink_tamper", "currency_typo", "body_mismatch", "sketchy_note"]
-            : ["underpriced", "odd_amount", "ink_tamper", "currency_typo", "body_mismatch", "sketchy_note"];
+            ? ["overpriced", "underpriced"]
+            : ["underpriced", "overpriced"];
           const rType = pickUniqueRewardType(cands);
           const rAnom = applySubtleRewardAnomaly(rType, rank, reward);
           reward = rAnom.reward;
@@ -1726,7 +1686,7 @@ function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
         dateDisplay = da.dateDisplay; areaDisplay = da.areaDisplay; bodyText = da.bodyText;
         anomalies.date_area = { kind: "bait", memo: da.memo };
       } else if (secondTell === "reward") {
-        const rType = pickUniqueRewardType(["odd_amount", "ink_tamper", "currency_typo", "sketchy_note"]);
+        const rType = pickUniqueRewardType(["overpriced"]);
         const rAnom = applySubtleRewardAnomaly(rType, rank, reward);
         reward = rAnom.reward;
         rewardDisplaySuffix = rAnom.rewardDisplaySuffix;
@@ -1776,8 +1736,8 @@ function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
           const z = pick(["reward", "seal", "header_stamp", "client", "date_area"]);
           if (z === "reward") {
             const cands = (rank === "E" || rank === "D")
-              ? ["overpriced", "odd_amount", "ink_tamper", "currency_typo", "body_mismatch", "sketchy_note"]
-              : ["underpriced", "odd_amount", "ink_tamper", "currency_typo", "body_mismatch", "sketchy_note"];
+              ? ["overpriced", "underpriced"]
+              : ["underpriced", "overpriced"];
             const rType = pickUniqueRewardType(cands);
             const rAnom = applySubtleRewardAnomaly(rType, rank, reward);
             reward = rAnom.reward;
@@ -3829,7 +3789,7 @@ function GameApp() {
                         <span className="px-1.5 py-0.5 rounded bg-[#efe3c6] font-bold">B: 85〜125G</span>
                         <span className="px-1.5 py-0.5 rounded bg-[#efe3c6] font-bold col-span-2">A: 120〜175G</span>
                       </div>
-                      <p className="text-[9.5px] text-[#5c4832] mt-1">※端数（43G等）・小文字g/全角Ｇ・本文との食い違い・不審な支払条件（手渡・換金票・着払控除・一部現物）に注意。</p>
+                      <p className="text-[9.5px] text-[#5c4832] mt-1">※ランクに対して高すぎる額は陽動の疑い、安すぎる額は中抜き・不当圧縮の疑い。</p>
                     </div>
                     <div><span className="font-black text-[#8e2a2b]">・依頼人の確認：</span>管轄エリア一致・実名と所属・有効な承認印が必須。空欄・無記名・別組合印・失効印・菱紋印・名簿該当団体・本文の名乗り不一致に注意。</div>
                     <div>
@@ -3873,7 +3833,7 @@ function GameApp() {
                       </div>
                     </div>
                     <div><span className="font-black text-[#8e2a2b]">・本文の危険察知：</span>本文のさりげない記述から危険（毒・暗闇・呪い・強敵）を読み取ってタップすると青緑枠で察知（偽造や陽動は赤枠）。</div>
-                    <div><span className="font-black text-[#8e2a2b]">・日付・場所：</span>記載日が本日（<strong>{day}日目</strong>）と異なる書類は期限切れや先付けの疑い。別エリアの地名混入や、他依頼の封鎖連絡との矛盾に注意（同じエリアの正規依頼が複数届く日や、無害な連絡文もあり）。</div>
+                    <div><span className="font-black text-[#8e2a2b]">・日付・封鎖：</span>記載日が本日（<strong>{day}日目</strong>）と異なる書類は期限切れや先付けの疑い。他依頼の封鎖連絡との矛盾にも注意（同じエリアの正規依頼が複数届く日や、無害な連絡文もあり）。</div>
                     <div><span className="font-black text-[#8e2a2b]">・控番号の重複：</span>同じ番号の票が2枚ある場合、どちらの受付印を押しても照合成功（偽物側が判明）。</div>
                     <div><span className="font-black text-[#8e2a2b]">・直接検分ルール：</span>的中はAP0消費。見誤りは1依頼につき1回まで（AP0消費で直接検分終了、続きは「調べる◆」で全調査）。</div>
                     <div><span className="font-black text-[#8e2a2b]">・正規封蝋：</span>窪みの中央・正立・朱赤・盾紋（欠けや二重押しに注意）。</div>
