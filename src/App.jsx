@@ -685,7 +685,7 @@ const CedricPortrait = React.memo(function CedricPortrait({ size = "sm" }) {
       </svg>
     </div>
   );
-}
+});
 
 function ParticleBurst({ x, y, color = "#8e2a2b", count = 10 }) {
   if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
