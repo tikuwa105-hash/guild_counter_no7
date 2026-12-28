@@ -351,7 +351,7 @@ const SEAL_ANOMALIES = {
     praise: "気づいたのね。別の封蝋の上から無理やり押し直した跡が残ってるわ。",
   },
 };
-const SEAL_ANOMALY_KEYS = Object.keys(SEAL_ANOMALIES);
+const SEAL_ANOMALY_KEYS = ["pos_shift", "tilt", "upside_down", "wrong_mark", "chipped", "double_press"];
 
 function DocumentWaxSeal({ variant = "normal", highlighted = false }) {
   const isWrongColor = variant === "color_wrong";
@@ -737,8 +737,6 @@ function rankRewardRange(r) {
   return RANK_REWARD_RANGES[r] || [30, 50];
 }
 
-const SKETCHY_NOTES = ["※成功後手渡", "※換金票払", "※着払控除", "※一部現物"];
-
 const DANGER_TAGS = {
   poison: {
     id: "poison",
@@ -887,7 +885,7 @@ function buildClientAnomaly(areaObj, bodyText, isBait = false) {
   const mode = pick(
     isBait
       ? ["wrong_stamp", "marco_stamp", "wrong_jurisdiction", "shady_org", "missing_stamp"]
-      : ["wrong_stamp", "missing_stamp", "marco_stamp", "void_stamp", "wrong_jurisdiction", "anonymous", "shady_org", "persona_mismatch"]
+      : ["wrong_stamp", "missing_stamp", "marco_stamp", "void_stamp", "wrong_jurisdiction", "anonymous", "shady_org"]
   );
   if (mode === "wrong_stamp") {
     const other = pick(AREAS.filter((a) => a.id !== areaObj.id));
@@ -1610,12 +1608,10 @@ function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
         serialDupCode = sharedSerial;
       }
       else if (contradictionType === "client") client = sharedClient;
-      if (Math.random() < 0.45) rewardFootnote = "前託済";
     } else if (slot === 1 && contradictionType === "none_same_area") {
       if (tags.length > 0 && revealedTags.length < tags.length) {
         anomalies.body = { kind: "hazard", tags: [...tags], memo: `本文の記述から【${tags.map((t) => DANGER_TAGS[t].label).join("・")}】を察知した` };
       }
-      if (Math.random() < 0.45) rewardFootnote = "前託済";
     } else if (slot === 1) {
       isShady = true;
       if (contradictionType === "area") {
@@ -1675,7 +1671,7 @@ function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
       anomalies.body = { kind: "bait", memo: "大げさな文面で腕利きを釘付けにする陽動工作の疑い" };
       const secondTell = pick(["seal", "header_stamp", "reward", "client", "date_area"]);
       if (secondTell === "seal") {
-        sealVariant = pick(["wrong_mark", "tilt", "double_press", "color_wrong", "upside_down"]);
+        sealVariant = pick(["wrong_mark", "tilt", "double_press", "upside_down"]);
         anomalies.seal = { kind: "bait", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
       } else if (secondTell === "header_stamp") {
         const ra = buildReceiptAnomaly(areaObj, day, null, usedSerials);
@@ -1721,8 +1717,6 @@ function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
           dateDisplay = da.dateDisplay; areaDisplay = da.areaDisplay; bodyText = da.bodyText;
           anomalies.date_area = { kind: "shady", memo: da.memo };
         }
-      } else if (Math.random() < 0.5) {
-        rewardFootnote = "前託済";
       }
     } else if (slot === 3) {
       const mustBeShady = Boolean(useRare && chosenRare.shady);
@@ -1763,16 +1757,10 @@ function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
             anomalies.client = { kind: "shady", memo: ca.memo };
           }
         }
-      } else if (Math.random() < 0.5) {
-        rewardFootnote = "前託済";
       }
     }
 
-    if (slot === benignNoticeSlot && !(slot === 0 && contradictionType === "area") && !useRare) {
-      const benignPool = BENIGN_NOTICES.filter((b) => !b.areaId || b.areaId !== sharedArea.id);
-      const chosenBenign = pick(benignPool.length ? benignPool : BENIGN_NOTICES);
-      bodyText += ` ${chosenBenign.text}`;
-    }
+
 
     const shadyEntry = Object.values(anomalies).find((a) => a.kind === "shady" || a.kind === "contradiction" || a.kind === "bait");
 
@@ -3092,9 +3080,7 @@ function GameApp() {
             <span>{str}{q.rewardDisplaySuffix}</span>
           )}
         </div>
-        {q.rewardFootnote && (
-          <div className="text-[8px] font-bold text-[#6e5844] mt-0.5 leading-none">{q.rewardFootnote}</div>
-        )}
+
       </div>
     );
   };
@@ -3485,11 +3471,7 @@ function GameApp() {
                         : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"
                       }`}
                     >
-                      {activeQuest.statusStamp && (
-                        <span className="pointer-events-none absolute top-0.5 left-1 text-[8px] font-black text-[#8e2a2b]/55 border border-[#8e2a2b]/45 px-1 rounded -rotate-12">
-                          {activeQuest.statusStamp}
-                        </span>
-                      )}
+
                       <div className="text-[7.5px] text-[#7a644e] font-bold">受付印・控番号</div>
                       <div className="text-[9.5px] font-mono font-black truncate text-[#2e231c]">
                         {renderSerialWithTamper(activeQuest)}
@@ -3781,7 +3763,7 @@ function GameApp() {
                       </div>
                     </div>
                     <div>
-                      <span className="font-black text-[#8e2a2b]">・正規報酬相場（通常5G刻み・半角G・前託済）：</span>
+                      <span className="font-black text-[#8e2a2b]">・正規報酬相場（通常5G刻み・半角G）：</span>
                       <div className="grid grid-cols-2 gap-1 mt-1 text-[10px]">
                         <span className="px-1.5 py-0.5 rounded bg-[#efe3c6] font-bold">E: 25〜45G</span>
                         <span className="px-1.5 py-0.5 rounded bg-[#efe3c6] font-bold">D: 40〜65G</span>
