@@ -3765,7 +3765,7 @@ function GameApp() {
                           {adv.status === "tired" && <span className="px-1 rounded bg-[#7d4e2d] text-[8px] font-bold">疲労</span>}
                         </div>
                         <div className="flex items-center gap-1 text-[8px] font-bold shrink-0">
-                          {hInfo ? <span className={hInfo.kind === "good" ? "text-[#73d49b]" : hInfo.kind === "quirk" ? "text-[#f2d086]" : "text-[#f87171]"}>{hInfo.label}</span>
+                          {adv.inspected && hInfo ? <span className={hInfo.kind === "good" ? "text-[#73d49b]" : hInfo.kind === "quirk" ? "text-[#f2d086]" : "text-[#f87171]"}>{hInfo.label}</span>
                             : adv.inspected ? <span className="text-[#8a7760]">裏表なし</span>
                             : <span className="text-[#6a5543]">？</span>}
                           <span className="flex items-center gap-0.5">
