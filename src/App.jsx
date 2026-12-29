@@ -1374,19 +1374,57 @@ function GameApp() {
             </div>
             <h3 className="font-serif font-black text-sm text-[#b88a3b] mb-2">特別業務（外伝）</h3>
             <div className="space-y-2 pb-4">
-              {SPECIAL_OPS.map((op) => (
-                <div key={op.id} className="bg-[#2b2019] border border-[#5c4838] rounded-xl p-3">
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="font-serif font-black text-sm">{op.title}</span>
-                    <span className="px-2 py-0.5 rounded bg-[#18120e] text-[#b88a3b] text-[10px] font-bold">{op.badge}</span>
+              {SPECIAL_OPS.map((op) => {
+                const isLocked = Boolean(op.locked);
+                return (
+                  <div
+                    key={op.id}
+                    className={`rounded-xl p-3 border transition ${
+                      isLocked
+                        ? "bg-[#1d1612]/90 border-[#3f3126] opacity-75"
+                        : "bg-[#2b2019] border-[#5c4838]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className={`font-serif font-black text-sm flex items-center gap-1.5 ${isLocked ? "text-[#a69278]" : "text-[#f5ecd7]"}`}>
+                        {isLocked && <Icon name="lock" className="w-3.5 h-3.5 text-[#8a765c] shrink-0" />}
+                        <span>{op.title}</span>
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                          isLocked ? "bg-[#14100e] text-[#8a765c] border border-[#3f3126]" : "bg-[#18120e] text-[#b88a3b]"
+                        }`}
+                      >
+                        {op.badge}
+                      </span>
+                    </div>
+                    <p className={`text-xs mb-2 ${isLocked ? "text-[#8a765c]" : "text-[#cbb899]"}`}>
+                      {op.desc}
+                    </p>
+                    <div className="flex items-center justify-between">
+                      <span className={`text-[11px] font-bold ${isLocked ? "text-[#6e5d4b]" : "text-[#2dd4bf]"}`}>
+                        {isLocked ? "準備中" : save.clearedOps.includes(op.id) ? "✓ 達成済" : "未達成"}
+                      </span>
+                      {isLocked ? (
+                        <button
+                          disabled
+                          className="px-3.5 py-1.5 rounded-lg bg-[#2a211b] border border-[#3f3126] text-[#7a6855] font-black text-xs cursor-not-allowed flex items-center gap-1"
+                        >
+                          <Icon name="lock" className="w-3 h-3" />
+                          <span>未開放</span>
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => startCampaign(op.id, 1)}
+                          className="px-3.5 py-1.5 rounded-lg bg-[#b88a3b] text-[#1d1815] font-black text-xs"
+                        >
+                          着手する
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-xs text-[#cbb899] mb-2">{op.desc}</p>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-[#2dd4bf]">{save.clearedOps.includes(op.id) ? "✓ 達成済" : "未達成"}</span>
-                    <button onClick={() => startCampaign(op.id, 1)} className="px-3.5 py-1.5 rounded-lg bg-[#b88a3b] text-[#1d1815] font-black text-xs">着手する</button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
