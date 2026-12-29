@@ -26,14 +26,14 @@ const TitleDustLayer = React.memo(function TitleDustLayer() {
     resize();
     window.addEventListener("resize", resize);
 
-    const particles = Array.from({ length: 28 }, (_, i) => ({
+    const particles = Array.from({ length: 18 }, (_, i) => ({
       x: Math.random(),
       y: Math.random(),
-      r: 1.4 + (i % 4) * 0.85,
-      vx: (Math.random() - 0.35) * 0.018,
-      vy: -(0.022 + Math.random() * 0.032),
+      r: 0.9 + (i % 3) * 0.45,
+      vx: (Math.random() - 0.35) * 0.014,
+      vy: -(0.018 + Math.random() * 0.022),
       phase: Math.random() * Math.PI * 2,
-      speed: 1.2 + Math.random() * 1.8,
+      speed: 1.0 + Math.random() * 1.2,
     }));
 
     let lastTime = performance.now();
@@ -57,16 +57,17 @@ const TitleDustLayer = React.memo(function TitleDustLayer() {
 
         const px = p.x * width;
         const py = p.y * height;
-        const alpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(p.phase));
+        const alpha = 0.14 + 0.24 * (0.5 + 0.5 * Math.sin(p.phase));
+        const radius = p.r * 2.6;
 
-        const grad = ctx.createRadialGradient(px, py, 0, px, py, p.r * 4.2);
+        const grad = ctx.createRadialGradient(px, py, 0, px, py, radius);
         grad.addColorStop(0, `rgba(255, 244, 198, ${alpha})`);
-        grad.addColorStop(0.45, `rgba(235, 194, 108, ${alpha * 0.55})`);
+        grad.addColorStop(0.5, `rgba(235, 194, 108, ${alpha * 0.32})`);
         grad.addColorStop(1, "rgba(235, 194, 108, 0)");
 
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(px, py, p.r * 4.2, 0, Math.PI * 2);
+        ctx.arc(px, py, radius, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -107,7 +108,7 @@ export default function TitleScreen({
         draggable={false}
       />
 
-      <div className="absolute inset-0 bg-gradient-to-b from-[#14100e]/55 via-[#14100e]/22 to-[#14100e]/85 pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#14100e]/65 via-[#14100e]/38 to-[#14100e]/88 pointer-events-none" />
 
       <TitleDustLayer />
 
