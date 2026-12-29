@@ -14,6 +14,7 @@ import {
   ASSESSMENT_RANKS,
   DANGER_TAGS,
   DESK_RELICS,
+  RANK_REWARD_RANGES,
   SEAL_ANOMALIES,
   SPECIAL_OPS,
   STAMP_LABELS,
@@ -1689,6 +1690,14 @@ function GameApp() {
                   <div className="space-y-1.5 text-[11px] leading-snug">
                     <div><span className="font-black text-[#8e2a2b]">・正規窓口：</span>第7窓口（第2・3・9などは偽造・混入）</div>
                     <div><span className="font-black text-[#8e2a2b]">・番号帯：</span>本日 {day}日目 → <strong>{day}00番台</strong></div>
+                    <div className="grid grid-cols-5 gap-1 text-center text-[8.5px]">
+                      {Object.entries(RANK_REWARD_RANGES).map(([rank, [lo, hi]]) => (
+                        <div key={rank} className="bg-[#efe3c6] rounded px-1 py-0.5 border border-[#d4c4a6]/80">
+                          <div className="font-black text-[#8e2a2b] leading-none">{rank}</div>
+                          <div className="text-[7.5px] text-[#4a372a] leading-tight mt-0.5">{lo}〜{hi}G</div>
+                        </div>
+                      ))}
+                    </div>
                     <div className="grid grid-cols-5 gap-1 mt-1 text-center text-[8.5px]">
                       {AREAS.map((a) => (
                         <div key={a.id} className="bg-[#efe3c6] rounded p-1 flex flex-col items-center gap-0.5 border border-[#d4c4a6]/80">
@@ -1919,6 +1928,7 @@ function GameApp() {
     </div>
   );
 }
+
 class ErrorBoundary extends React.Component {
   constructor(props) { super(props); this.state = { hasError: false }; }
   static getDerivedStateFromError() { return { hasError: true }; }
