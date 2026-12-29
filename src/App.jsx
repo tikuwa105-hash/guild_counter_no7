@@ -198,6 +198,38 @@ const GLOBAL_STYLES = `
     will-change: transform;
     animation: chloeShockOnce 240ms ease-out 1;
   }
+  @keyframes titleFadeUp {
+    0% { opacity: 0; transform: translate3d(0, 12px, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+  @keyframes titleGlow {
+    0%, 100% {
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(235, 198, 120, 0.35), inset 0 1px 0 rgba(255, 240, 200, 0.28);
+    }
+    50% {
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.78), 0 0 22px rgba(212, 166, 74, 0.35), inset 0 1px 0 rgba(255, 240, 200, 0.45);
+    }
+  }
+  @keyframes dustFloat {
+    0% { transform: translate3d(0, 0, 0); opacity: 0; }
+    20% { opacity: 0.75; }
+    80% { opacity: 0.45; }
+    100% { transform: translate3d(10px, -42px, 0); opacity: 0; }
+  }
+  @keyframes slowPan {
+    0%, 100% { transform: scale(1.03) translate3d(0, 0, 0); }
+    50% { transform: scale(1.065) translate3d(-4px, -3px, 0); }
+  }
+  .title-bg-pan {
+    will-change: transform;
+    animation: slowPan 20s ease-in-out infinite;
+  }
+  .title-enter {
+    animation: titleFadeUp 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .title-plate-glow {
+    animation: titleGlow 4.8s ease-in-out infinite;
+  }
   .pixel-art {
     image-rendering: pixelated;
     image-rendering: crisp-edges;
@@ -3057,50 +3089,87 @@ function GameApp() {
         {/* ================= TITLE ================= */}
         {screen === "TITLE" && (
           <div className="flex-1 relative overflow-hidden flex flex-col justify-between p-5 text-center">
+            {/* 背景（微パン＋ドット維持） */}
             <img
               src="/images/title_desk_empty.jpg"
               alt="第七窓口 受付"
-              className="absolute inset-0 w-full h-full object-cover object-center pixel-art select-none"
+              className="title-bg-pan absolute inset-0 w-full h-full object-cover object-center pixel-art select-none"
               draggable={false}
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#14100e]/70 via-transparent to-[#14100e]/92 pointer-events-none" />
 
-            <div className="relative z-10 pt-3">
-              <div className="text-[11px] font-bold tracking-[0.26em] text-[#e6d5b8] drop-shadow">
-                王都冒険者ギルド
-              </div>
-              <h1 className="text-4xl font-serif font-black tracking-wider mt-1 text-[#f5ecd7] drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
-                第七窓口
-              </h1>
-              <p className="text-xs font-serif font-bold text-[#f2b880] tracking-[0.18em] mt-0.5 drop-shadow">
-                ― 封蝋の向こう側 ―
-              </p>
+            {/* 空気感を作るグラデーション（中央のカウンターは生かす） */}
+            <div className="absolute inset-0 bg-gradient-to-b from-[#14100e]/60 via-[#14100e]/10 to-[#14100e]/88 pointer-events-none" />
+
+            {/* 窓から差し込む光の塵（控えめアニメ） */}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden z-[5]">
+              {[
+                { left: "18%", top: "36%", delay: "0s", dur: "6.5s", size: "w-1 h-1" },
+                { left: "34%", top: "28%", delay: "1.8s", dur: "7.8s", size: "w-1.5 h-1.5" },
+                { left: "66%", top: "44%", delay: "3.1s", dur: "6.9s", size: "w-1 h-1" },
+                { left: "78%", top: "55%", delay: "0.9s", dur: "8.2s", size: "w-1 h-1" },
+                { left: "52%", top: "32%", delay: "4.4s", dur: "7.2s", size: "w-1 h-1" },
+              ].map((d, i) => (
+                <span
+                  key={i}
+                  className={`absolute rounded-full bg-[#f5deb3]/80 ${d.size}`}
+                  style={{
+                    left: d.left,
+                    top: d.top,
+                    animation: `dustFloat ${d.dur} ease-in-out ${d.delay} infinite`,
+                  }}
+                />
+              ))}
             </div>
 
-            <div className="relative z-10 space-y-2.5 pb-2">
-              <p className="px-4 py-2 rounded-xl bg-[#1d1815]/82 border border-[#b88a3b]/60 text-xs font-serif leading-relaxed text-[#f5ecd7] shadow-lg">
-                {save.totalClears > 0
-                  ? "「また来てくれたのね。……今回も、書類の裏までしっかり見抜くわよ。」"
-                  : "「4枚の書類を見比べて、偽造と陽動を見抜きなさい。――さあ、窓口を開くわよ。」"}
-              </p>
+            {/* 上部：豪華なエンブレム調タイトルプレート */}
+            <div className="relative z-10 pt-5 title-enter">
+              <div className="title-plate-glow inline-block px-6 py-3.5 rounded-2xl bg-[#1a130f]/82 backdrop-blur-[3px] border-2 border-[#c99b49] relative">
+                {/* 四隅の真鍮ドット */}
+                <span className="absolute top-1.5 left-1.5 w-1.5 h-1.5 rounded-full bg-[#e6c27a]" />
+                <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#e6c27a]" />
+                <span className="absolute bottom-1.5 left-1.5 w-1.5 h-1.5 rounded-full bg-[#e6c27a]" />
+                <span className="absolute bottom-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#e6c27a]" />
+
+                <div className="flex items-center justify-center gap-2 text-[10px] font-bold tracking-[0.28em] text-[#e6d5b8]">
+                  <span className="h-[1px] w-6 bg-gradient-to-r from-transparent to-[#c99b49]" />
+                  <span>王都冒険者ギルド</span>
+                  <span className="h-[1px] w-6 bg-gradient-to-l from-transparent to-[#c99b49]" />
+                </div>
+
+                <h1 className="text-[42px] leading-none font-serif font-black tracking-[0.14em] mt-2 text-[#fbf3e2] drop-shadow-[0_3px_10px_rgba(0,0,0,0.9)]">
+                  第七窓口
+                </h1>
+
+                <div className="mt-2 flex items-center justify-center gap-2 text-[11px] font-serif font-bold tracking-[0.22em] text-[#e8b878]">
+                  <span className="w-1.5 h-1.5 rotate-45 bg-[#9e2f30] border border-[#d4a64a]" />
+                  <span>封蝋の向こう側</span>
+                  <span className="w-1.5 h-1.5 rotate-45 bg-[#9e2f30] border border-[#d4a64a]" />
+                </div>
+              </div>
+            </div>
+
+            {/* 下部：ボタン群のみ（セリフ枠なし） */}
+            <div className="relative z-10 space-y-2.5 pb-2 title-enter">
               <button
                 onClick={() => { foley.waxPress(); setScreen("MODES"); }}
-                className="w-full min-h-[46px] rounded-xl bg-[#8e2a2b] border-2 border-[#b88a3b] text-[#f5ecd7] font-serif font-black text-base active:scale-95 transition shadow-lg"
+                className="w-full min-h-[50px] rounded-xl bg-gradient-to-b from-[#a33234] to-[#7c2122] border-2 border-[#d4a64a] text-[#fbf3e2] font-serif font-black text-base tracking-[0.16em] active:scale-[0.98] transition shadow-[0_8px_20px_rgba(0,0,0,0.65)] flex items-center justify-center gap-2"
               >
-                窓口を開く
+                <Icon name="seal" className="w-4 h-4 text-[#f3d38b]" />
+                <span>窓口を開く</span>
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={startTutorial}
-                  className="w-full min-h-[42px] rounded-xl bg-[#1e4a50]/95 border border-[#b88a3b]/60 text-[#f5ecd7] font-bold text-sm active:scale-95 transition shadow"
+                  className="w-full min-h-[42px] rounded-xl bg-[#1a130f]/88 hover:bg-[#234f55]/95 border border-[#c99b49]/75 text-[#f5ecd7] font-bold text-sm active:scale-[0.98] transition shadow"
                 >
                   新人研修
                 </button>
                 <button
                   onClick={() => { foley.paperFlip(); setScreen("CODEX"); }}
-                  className="w-full min-h-[42px] rounded-xl bg-[#2e231c]/95 border border-[#5c4838] text-[#f5ecd7] text-xs font-bold flex items-center justify-center gap-1.5 shadow"
+                  className="w-full min-h-[42px] rounded-xl bg-[#1a130f]/88 hover:bg-[#2e231c]/95 border border-[#c99b49]/65 text-[#f5ecd7] text-xs font-bold flex items-center justify-center gap-1.5 shadow"
                 >
-                  <Icon name="book" className="w-4 h-4 text-[#b88a3b]" /> 図鑑 ({save.unlockedEndings.length}/{ENDINGS.length})
+                  <Icon name="book" className="w-4 h-4 text-[#d4a64a]" />
+                  <span>図鑑 ({save.unlockedEndings.length}/{ENDINGS.length})</span>
                 </button>
               </div>
             </div>
