@@ -694,6 +694,95 @@ const CedricPortrait = React.memo(function CedricPortrait({ size = "sm" }) {
   );
 });
 
+const TitleDustLayer = React.memo(function TitleDustLayer() {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let rafId = 0;
+    let width = 0;
+    let height = 0;
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = Math.max(1, rect.width);
+      height = Math.max(1, rect.height);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    resize();
+    window.addEventListener("resize", resize);
+
+    const particles = Array.from({ length: 28 }, (_, i) => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1.4 + (i % 4) * 0.85,
+      vx: (Math.random() - 0.35) * 0.018,
+      vy: -(0.022 + Math.random() * 0.032),
+      phase: Math.random() * Math.PI * 2,
+      speed: 1.2 + Math.random() * 1.8,
+    }));
+
+    let lastTime = performance.now();
+
+    const tick = (now) => {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      ctx.clearRect(0, 0, width, height);
+      for (const p of particles) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.phase += p.speed * dt;
+
+        if (p.y < -0.06) {
+          p.y = 1.06;
+          p.x = Math.random();
+        }
+        if (p.x < -0.06) p.x = 1.06;
+        if (p.x > 1.06) p.x = -0.06;
+
+        const px = p.x * width;
+        const py = p.y * height;
+        const alpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(p.phase));
+
+        const grad = ctx.createRadialGradient(px, py, 0, px, py, p.r * 4.2);
+        grad.addColorStop(0, `rgba(255, 244, 198, ${alpha})`);
+        grad.addColorStop(0.45, `rgba(235, 194, 108, ${alpha * 0.55})`);
+        grad.addColorStop(1, "rgba(235, 194, 108, 0)");
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(px, py, p.r * 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", resize);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 w-full h-full z-[5]"
+    />
+  );
+});
+
 function ParticleBurst({ x, y, color = "#8e2a2b", count = 10 }) {
   if (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     return null;
@@ -3114,34 +3203,8 @@ function GameApp() {
             {/* 空気感を作るグラデーション（中央のカウンターは生かしつつ上下を自然に締める） */}
             <div className="absolute inset-0 bg-gradient-to-b from-[#14100e]/55 via-[#14100e]/22 to-[#14100e]/85 pointer-events-none" />
 
-            {/* 窓から差し込む光の粒子（増量・発光あり） */}
-            <div className="pointer-events-none absolute inset-0 overflow-hidden z-[5]">
-              {[
-                { left: "12%", top: "30%", delay: "0s",   dur: "6.2s", size: "w-1.5 h-1.5" },
-                { left: "22%", top: "48%", delay: "1.1s", dur: "7.4s", size: "w-2 h-2" },
-                { left: "28%", top: "24%", delay: "2.3s", dur: "6.8s", size: "w-1.5 h-1.5" },
-                { left: "38%", top: "42%", delay: "0.6s", dur: "8.1s", size: "w-1.5 h-1.5" },
-                { left: "46%", top: "58%", delay: "3.2s", dur: "7.0s", size: "w-2 h-2" },
-                { left: "54%", top: "34%", delay: "1.9s", dur: "6.5s", size: "w-1.5 h-1.5" },
-                { left: "62%", top: "50%", delay: "4.0s", dur: "7.8s", size: "w-1.5 h-1.5" },
-                { left: "70%", top: "38%", delay: "0.3s", dur: "6.9s", size: "w-2 h-2" },
-                { left: "76%", top: "62%", delay: "2.7s", dur: "8.4s", size: "w-1.5 h-1.5" },
-                { left: "84%", top: "46%", delay: "1.5s", dur: "7.2s", size: "w-1.5 h-1.5" },
-                { left: "16%", top: "66%", delay: "3.6s", dur: "7.6s", size: "w-1.5 h-1.5" },
-                { left: "58%", top: "70%", delay: "2.1s", dur: "6.4s", size: "w-2 h-2" },
-              ].map((d, i) => (
-                <span
-                  key={i}
-                  className={`title-dust absolute rounded-full bg-[#fff2c2] ${d.size}`}
-                  style={{
-                    left: d.left,
-                    top: d.top,
-                    boxShadow: "0 0 8px 2px rgba(245, 210, 125, 0.85)",
-                    animation: `dustFloat ${d.dur} ease-in-out ${d.delay} infinite`,
-                  }}
-                />
-              ))}
-            </div>
+            {/* 窓から差し込む光の粒子（requestAnimationFrame描画） */
+            <TitleDustLayer />
 
             {/* 中央〜やや上寄り：豪華なエンブレム調タイトルプレート */}
             <div className="relative z-10 -mt-6 title-enter">
