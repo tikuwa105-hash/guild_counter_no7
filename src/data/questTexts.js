@@ -331,88 +331,8 @@ export const ATMOSPHERE_LINES = [
   "午後は雲が厚くなりそうな気配だ。",
 ];
 
-// ============================================================================
-// 案件名（タイトル）× 本文の食い違いペア（窓口の写し間違い・台帳取り違え）
-// ※ 特定語（猫・犬など）が含まれるだけで違和感扱いにはしない。
-//   通常票やフレーバーにも動物語は出るため、暗記ゲー化を抑えつつ
-//   「事務処理上の差し替え・誤記」として納得できる文面にする。
-// ============================================================================
-export const TITLE_BODY_MISMATCH_PAIRS = [
-  {
-    id: "dog_vs_cat",
-    matchTitle: "迷い犬の保護",
-    bodyOverride: "控えの写し違い：表題は犬の保護だが、本文は「迷い込んだ飼い猫を首輪の鈴を頼りに捜索せよ」と記されている。",
-    memo: "表題と本文の食い違い：案件名は「迷い犬の保護」だが、本文は「飼い猫の捜索」になっている",
-  },
-  {
-    id: "cat_vs_dog",
-    matchTitle: "野良猫被害の片付け",
-    bodyOverride: "台帳の取り違え：表題は猫被害の片付けだが、本文は「裏庭を荒らした大型犬を柵際から追い払え」と指示している。",
-    memo: "表題と本文の食い違い：案件名は「野良猫被害の片付け」だが、本文は「大型犬の対処」になっている",
-  },
-  {
-    id: "herb_vs_cargo",
-    matchTitle: "薬草採取と検分",
-    bodyOverride: "回送時の誤記：表題は薬草採取だが、本文は「倉庫着荷の積荷と荷札の点数を照合せよ」となっている。",
-    memo: "表題と本文の食い違い：案件名は「薬草採取と検分」だが、本文は「積荷と荷札の照合」になっている",
-  },
-  {
-    id: "night_vs_day",
-    matchTitle: "夜間倉庫の見回り",
-    bodyOverride: "シフト欄の食い違い：表題は夜間見回りだが、本文は「昼間の搬入立ち会いのみを実施せよ」と記載されている。",
-    memo: "表題と本文の食い違い：案件名は「夜間倉庫の見回り」だが、本文は「昼間の搬入立ち会い」になっている",
-  },
-  {
-    id: "sign_vs_chain",
-    matchTitle: "案内板の掛け直し",
-    bodyOverride: "控の差し替え：表題は案内板の掛け直しだが、本文は「係留鎖の錆び具合を点検せよ」と書き換えられている。",
-    memo: "表題と本文の食い違い：案件名は「案内板の掛け直し」だが、本文は「係留鎖の点検」になっている",
-  },
-  {
-    id: "lost_vs_leak",
-    matchTitle: "遺失物の回収",
-    bodyOverride: "受付票の混同：表題は遺失物の回収だが、本文は「雨漏り箇所の応急確認を優先せよ」となっている。",
-    memo: "表題と本文の食い違い：案件名は「遺失物の回収」だが、本文は「雨漏り箇所の点検」になっている",
-  },
-  {
-    id: "valve_vs_candle",
-    matchTitle: "排水弁の詰まり点検",
-    bodyOverride: "目録の取り違え：表題は排水弁の点検だが、本文は「儀礼用蝋燭の在庫数を数えよ」と記されている。",
-    memo: "表題と本文の食い違い：案件名は「排水弁の詰まり点検」だが、本文は「蝋燭の棚卸し」になっている",
-  },
-  {
-    id: "hymn_vs_windmill",
-    matchTitle: "行方不明の賛美歌集捜索",
-    bodyOverride: "写しの混入：表題は賛美歌集の捜索だが、本文は「軋み始めた風車の羽根を確認せよ」となっている。",
-    memo: "表題と本文の食い違い：案件名は「賛美歌集の捜索」だが、本文は「風車の羽根点検」になっている",
-  },
-  {
-    id: "paving_vs_escort",
-    matchTitle: "石畳の陥没測量",
-    bodyOverride: "手配欄のズレ：表題は陥没測量だが、本文は「荷馬車の搬入路を護衛せよ」と指示されている。",
-    memo: "表題と本文の食い違い：案件名は「石畳の陥没測量」だが、本文は「荷馬車の護衛」になっている",
-  },
-  {
-    id: "sound_vs_delivery",
-    matchTitle: "異音の出所調査",
-    bodyOverride: "回送票の取り違え：表題は異音調査だが、本文は「資材搬入の立ち会いを確認せよ」となっている。",
-    memo: "表題と本文の食い違い：案件名は「異音の出所調査」だが、本文は「資材搬入の立ち会い」になっている",
-  },
-  {
-    id: "border_vs_moss",
-    matchTitle: "境界線の巡察確認",
-    bodyOverride: "控の写し間違い：表題は境界巡察だが、本文は「古い道標の苔を落として確認せよ」と記されている。",
-    memo: "表題と本文の食い違い：案件名は「境界線の巡察確認」だが、本文は「道標の苔落とし」になっている",
-  },
-  {
-    id: "marker_vs_tag",
-    matchTitle: "坑道標識の塗り直し",
-    bodyOverride: "記入欄の食い違い：表題は標識の塗り直しだが、本文は「カモメに奪われた荷札を回収せよ」となっている。",
-    memo: "表題と本文の食い違い：案件名は「坑道標識の塗り直し」だが、本文は「荷札の回収」になっている",
-  },
-];
-
-export const CONTRADICTION_PAIRS = TITLE_BODY_MISMATCH_PAIRS;
+// ※ 案件名×本文の食い違いペア（TITLE_BODY_MISMATCH_PAIRS）は
+//   単一ソース管理のため src/data/quests.js 側へ統合済み。
 
 export function pickFrom(arr, rng = Math.random) {
   return arr[Math.floor(rng() * arr.length)];
@@ -436,6 +356,7 @@ export function composeQuestBodyText({
   subLoc,
   actionObj,
   clue,
+  clues,
   flavor,
   atmosphere,
   extraLine,
@@ -447,7 +368,14 @@ export function composeQuestBodyText({
     : style.lead(subLoc, actionObj.noun);
 
   const parts = [lead];
-  if (clue) parts.push(style.cluePrefix ? `${style.cluePrefix}${clue}` : clue);
+  const clueList = Array.isArray(clues)
+    ? clues.filter(Boolean)
+    : clue
+    ? [clue]
+    : [];
+  clueList.forEach((c, idx) => {
+    parts.push(idx === 0 && style.cluePrefix ? `${style.cluePrefix}${c}` : c);
+  });
   if (atmosphere && rng() < 0.45) parts.push(atmosphere);
   if (flavor && (style.id === "terse" ? rng() < 0.35 : rng() < 0.78)) {
     parts.push(style.flavorPrefix ? `${style.flavorPrefix}${flavor}` : flavor);
