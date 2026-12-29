@@ -126,6 +126,19 @@ export function buildCampaignCast(moleCount = 1) {
     Math.random() < 0.5 ? goods[3] : null,
   ].slice(0, 6).sort(() => Math.random() - 0.5);
 
+  // Eランクはランク詐称（-2）が下限1に張り付いて無意味になるため、D以上の枠と入れ替える
+  const fraudIdx = poolHidden.indexOf("fraud");
+  if (fraudIdx !== -1 && rankList[fraudIdx] === "E") {
+    const swapIdx = rankList.findIndex(
+      (r, i) => i !== fraudIdx && r !== "E" && poolHidden[i] !== "collusion"
+    );
+    if (swapIdx !== -1) {
+      const tmp = poolHidden[swapIdx];
+      poolHidden[swapIdx] = poolHidden[fraudIdx];
+      poolHidden[fraudIdx] = tmp;
+    }
+  }
+
   const areaIds = AREAS.map((a) => a.id);
   const members = allPrimary.map((pTrait, idx) => {
     const name = generateUniqueAdvName(usedNames);
@@ -246,6 +259,7 @@ export function evaluateParty(q, advs, relics) {
     hasHush: q.supplies.includes("hush"),
     hasGuardian: advs.some((a) => a.hidden === "guardian" && !a.guardianUsed),
     noPartnerFatigue: advs.some((a) => a.hidden === "caring"),
+    caringIds: advs.filter((a) => a.hidden === "caring").map((a) => a.id),
     noSelfFatigue: q.supplies.includes("tonic_buff"),
   };
 }
