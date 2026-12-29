@@ -211,10 +211,24 @@ const GLOBAL_STYLES = `
     }
   }
   @keyframes dustFloat {
-    0% { transform: translate3d(0, 0, 0); opacity: 0; }
-    20% { opacity: 0.75; }
-    80% { opacity: 0.45; }
-    100% { transform: translate3d(10px, -42px, 0); opacity: 0; }
+    0% {
+      transform: translate3d(0, 12px, 0) scale(0.7);
+      opacity: 0;
+    }
+    20% {
+      opacity: 0.95;
+    }
+    50% {
+      transform: translate3d(14px, -28px, 0) scale(1.1);
+      opacity: 0.75;
+    }
+    80% {
+      opacity: 0.9;
+    }
+    100% {
+      transform: translate3d(26px, -72px, 0) scale(0.6);
+      opacity: 0;
+    }
   }
   @keyframes slowPan {
     0%, 100% { transform: scale(1.03) translate3d(0, 0, 0); }
@@ -3088,7 +3102,7 @@ function GameApp() {
       >
         {/* ================= TITLE ================= */}
         {screen === "TITLE" && (
-          <div className="flex-1 relative overflow-hidden flex flex-col justify-between p-5 text-center">
+          <div className="flex-1 relative overflow-hidden flex flex-col justify-center items-center gap-14 px-5 py-8 text-center">
             {/* 背景（微パン＋ドット維持） */}
             <img
               src="/images/title_desk_empty.jpg"
@@ -3097,33 +3111,41 @@ function GameApp() {
               draggable={false}
             />
 
-            {/* 空気感を作るグラデーション（中央のカウンターは生かす） */}
-            <div className="absolute inset-0 bg-gradient-to-b from-[#14100e]/60 via-[#14100e]/10 to-[#14100e]/88 pointer-events-none" />
+            {/* 空気感を作るグラデーション（中央のカウンターは生かしつつ上下を自然に締める） */}
+            <div className="absolute inset-0 bg-gradient-to-b from-[#14100e]/55 via-[#14100e]/22 to-[#14100e]/85 pointer-events-none" />
 
-            {/* 窓から差し込む光の塵（控えめアニメ） */}
+            {/* 窓から差し込む光の粒子（増量・発光あり） */}
             <div className="pointer-events-none absolute inset-0 overflow-hidden z-[5]">
               {[
-                { left: "18%", top: "36%", delay: "0s", dur: "6.5s", size: "w-1 h-1" },
-                { left: "34%", top: "28%", delay: "1.8s", dur: "7.8s", size: "w-1.5 h-1.5" },
-                { left: "66%", top: "44%", delay: "3.1s", dur: "6.9s", size: "w-1 h-1" },
-                { left: "78%", top: "55%", delay: "0.9s", dur: "8.2s", size: "w-1 h-1" },
-                { left: "52%", top: "32%", delay: "4.4s", dur: "7.2s", size: "w-1 h-1" },
+                { left: "12%", top: "30%", delay: "0s",   dur: "6.2s", size: "w-1.5 h-1.5" },
+                { left: "22%", top: "48%", delay: "1.1s", dur: "7.4s", size: "w-2 h-2" },
+                { left: "28%", top: "24%", delay: "2.3s", dur: "6.8s", size: "w-1.5 h-1.5" },
+                { left: "38%", top: "42%", delay: "0.6s", dur: "8.1s", size: "w-1.5 h-1.5" },
+                { left: "46%", top: "58%", delay: "3.2s", dur: "7.0s", size: "w-2 h-2" },
+                { left: "54%", top: "34%", delay: "1.9s", dur: "6.5s", size: "w-1.5 h-1.5" },
+                { left: "62%", top: "50%", delay: "4.0s", dur: "7.8s", size: "w-1.5 h-1.5" },
+                { left: "70%", top: "38%", delay: "0.3s", dur: "6.9s", size: "w-2 h-2" },
+                { left: "76%", top: "62%", delay: "2.7s", dur: "8.4s", size: "w-1.5 h-1.5" },
+                { left: "84%", top: "46%", delay: "1.5s", dur: "7.2s", size: "w-1.5 h-1.5" },
+                { left: "16%", top: "66%", delay: "3.6s", dur: "7.6s", size: "w-1.5 h-1.5" },
+                { left: "58%", top: "70%", delay: "2.1s", dur: "6.4s", size: "w-2 h-2" },
               ].map((d, i) => (
                 <span
                   key={i}
-                  className={`absolute rounded-full bg-[#f5deb3]/80 ${d.size}`}
+                  className={`title-dust absolute rounded-full bg-[#fff2c2] ${d.size}`}
                   style={{
                     left: d.left,
                     top: d.top,
+                    boxShadow: "0 0 8px 2px rgba(245, 210, 125, 0.85)",
                     animation: `dustFloat ${d.dur} ease-in-out ${d.delay} infinite`,
                   }}
                 />
               ))}
             </div>
 
-            {/* 上部：豪華なエンブレム調タイトルプレート */}
-            <div className="relative z-10 pt-5 title-enter">
-              <div className="title-plate-glow inline-block px-6 py-3.5 rounded-2xl bg-[#1a130f]/82 backdrop-blur-[3px] border-2 border-[#c99b49] relative">
+            {/* 中央〜やや上寄り：豪華なエンブレム調タイトルプレート */}
+            <div className="relative z-10 -mt-6 title-enter">
+              <div className="title-plate-glow inline-block px-7 py-4 rounded-2xl bg-[#1a130f]/86 backdrop-blur-[3px] border-2 border-[#c99b49] relative">
                 {/* 四隅の真鍮ドット */}
                 <span className="absolute top-1.5 left-1.5 w-1.5 h-1.5 rounded-full bg-[#e6c27a]" />
                 <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#e6c27a]" />
@@ -3136,11 +3158,11 @@ function GameApp() {
                   <span className="h-[1px] w-6 bg-gradient-to-l from-transparent to-[#c99b49]" />
                 </div>
 
-                <h1 className="text-[42px] leading-none font-serif font-black tracking-[0.14em] mt-2 text-[#fbf3e2] drop-shadow-[0_3px_10px_rgba(0,0,0,0.9)]">
+                <h1 className="text-[44px] leading-none font-serif font-black tracking-[0.14em] mt-2 text-[#fbf3e2] drop-shadow-[0_3px_10px_rgba(0,0,0,0.9)]">
                   第七窓口
                 </h1>
 
-                <div className="mt-2 flex items-center justify-center gap-2 text-[11px] font-serif font-bold tracking-[0.22em] text-[#e8b878]">
+                <div className="mt-2.5 flex items-center justify-center gap-2 text-[11px] font-serif font-bold tracking-[0.22em] text-[#e8b878]">
                   <span className="w-1.5 h-1.5 rotate-45 bg-[#9e2f30] border border-[#d4a64a]" />
                   <span>封蝋の向こう側</span>
                   <span className="w-1.5 h-1.5 rotate-45 bg-[#9e2f30] border border-[#d4a64a]" />
@@ -3148,8 +3170,8 @@ function GameApp() {
               </div>
             </div>
 
-            {/* 下部：ボタン群のみ（セリフ枠なし） */}
-            <div className="relative z-10 space-y-2.5 pb-2 title-enter">
+            {/* 下部寄りの操作群（画面端に張り付きすぎない間隔） */}
+            <div className="relative z-10 w-full max-w-[380px] space-y-2.5 mt-6 title-enter">
               <button
                 onClick={() => { foley.waxPress(); setScreen("MODES"); }}
                 className="w-full min-h-[50px] rounded-xl bg-gradient-to-b from-[#a33234] to-[#7c2122] border-2 border-[#d4a64a] text-[#fbf3e2] font-serif font-black text-base tracking-[0.16em] active:scale-[0.98] transition shadow-[0_8px_20px_rgba(0,0,0,0.65)] flex items-center justify-center gap-2"
@@ -3160,13 +3182,13 @@ function GameApp() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={startTutorial}
-                  className="w-full min-h-[42px] rounded-xl bg-[#1a130f]/88 hover:bg-[#234f55]/95 border border-[#c99b49]/75 text-[#f5ecd7] font-bold text-sm active:scale-[0.98] transition shadow"
+                  className="w-full min-h-[42px] rounded-xl bg-[#1a130f]/90 hover:bg-[#234f55]/95 border border-[#c99b49]/75 text-[#f5ecd7] font-bold text-sm active:scale-[0.98] transition shadow"
                 >
                   新人研修
                 </button>
                 <button
                   onClick={() => { foley.paperFlip(); setScreen("CODEX"); }}
-                  className="w-full min-h-[42px] rounded-xl bg-[#1a130f]/88 hover:bg-[#2e231c]/95 border border-[#c99b49]/65 text-[#f5ecd7] text-xs font-bold flex items-center justify-center gap-1.5 shadow"
+                  className="w-full min-h-[42px] rounded-xl bg-[#1a130f]/90 hover:bg-[#2e231c]/95 border border-[#c99b49]/65 text-[#f5ecd7] text-xs font-bold flex items-center justify-center gap-1.5 shadow"
                 >
                   <Icon name="book" className="w-4 h-4 text-[#d4a64a]" />
                   <span>図鑑 ({save.unlockedEndings.length}/{ENDINGS.length})</span>
