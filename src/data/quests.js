@@ -1,4 +1,13 @@
 import { DAY_QUEST_TENDENCIES } from "./story";
+import {
+  ATMOSPHERE_LINES,
+  CONTRADICTION_PAIRS,
+  FLAVOR_LINES,
+  QUEST_STYLES,
+  buildHazardClueText,
+  composeQuestBodyText,
+  pickFrom,
+} from "./questTexts";
 
 export const RANKS = ["E", "D", "C", "B", "A"];
 export const rankVal = (r) => Math.max(1, RANKS.indexOf(r) + 1);
@@ -252,6 +261,15 @@ const CLIENT_PERSONA_MISMATCH = [
   "※実のところ酒場の常連同士で出し合った頼みだ、内密に頼む。",
 ];
 
+function appendSentenceClean(base, extra) {
+  if (!extra) return base;
+  const trimmedBase = String(base || "").trim();
+  const trimmedExtra = String(extra).trim();
+  if (!trimmedBase) return trimmedExtra;
+  const sep = /[。！？]$/.test(trimmedBase) ? " " : "。";
+  return `${trimmedBase}${sep}${trimmedExtra}`.replace(/。。+/g, "。");
+}
+
 function applyDateAreaAnomaly(areaObj, day, subLoc, bodyText) {
   const badDay = day === 1 ? 2 : Math.random() < 0.5 ? day - 1 : day + 1;
   return {
@@ -338,133 +356,10 @@ function buildClientAnomaly(areaObj, bodyText, isBait = false) {
   return {
     client: normalClient,
     clientStamp: areaObj.id,
-    bodyText: `${bodyText} ${mismatchLine}`,
+    bodyText: appendSentenceClean(bodyText, mismatchLine),
     memo: `名義の食い違い：依頼人欄は「${normalClient}」なのに、本文では別人を名乗っている`,
   };
 }
-
-const HAZARD_HINT_PARTS = {
-  poison: {
-    leads: ["先に入った人足が", "下見に向かった者が", "昨日立ち寄った荷運びが", "奥を覗いた見習いが", "作業を切り上げた職人が", "通りかかった巡回員が"],
-    symptoms: [
-      "喉を押さえて戻ったきり声が出ないらしい。",
-      "急に激しく咳き込み、半日ほど寝込んでしまった。",
-      "持ち込んだ銀貨が真っ黒に変色していたという。",
-      "目がしみる甘い臭いが抜けないと零していた。",
-      "濡れ布を口に巻かないと三分と立っていられないそうだ。",
-      "持ち歩いた金属の留め具が青く錆びて戻った。",
-    ],
-    asides: [
-      "帰還後のうがい薬はこちらで用意する。",
-      "カナリアの籠を一つ借りていくよう言伝てがある。",
-      "本人はただの風邪だと言い張っているが念のため。",
-      "風下に立たないよう申し送りがある。",
-      "",
-      "",
-    ],
-  },
-  dark: {
-    leads: ["現地は昼間でも", "奥の区画は", "例の現場は", "入口から十歩も入ると", "崩れた天井の先は", "霧が溜まる一帯は"],
-    symptoms: [
-      "持ち込んだ松明がすぐ落ちてしまうらしい。",
-      "油壺をいつもの倍は食うとのことだ。",
-      "先遣が方角を見失い、壁伝いに三時間かけて戻った。",
-      "提灯の火が心細く、足元すら覚束ないそうだ。",
-      "案内綱を絶対に手放すなと前の係から申し送りがある。",
-      "歩数を数えながらでないと出口へ戻れないと聞く。",
-    ],
-    asides: [
-      "予備の火打ち石を忘れるなと添え書きがある。",
-      "目の利く者を回してくれると助かる。",
-      "昼の便でも明かり持ちが必須とのこと。",
-      "影が濃くて荷札の字すら読みにくいらしい。",
-      "",
-      "",
-    ],
-  },
-  curse: {
-    leads: ["戻ってきた作業員が", "現場を片付けた者が", "先日入った調査役が", "立ち会った書記が", "奥の棚を触った者が", "見回りを終えた者が"],
-    symptoms: [
-      "同じうわ言を繰り返し、鏡をひどく怖がっている。",
-      "持ち帰った懐中時計だけ逆回りに進み始めたらしい。",
-      "誰もいない奥から自分の名を呼ばれたと言い張る。",
-      "箱の中身を絶対に数えるなと青ざめて書き残した。",
-      "理由もなく寒気が抜けないと言って休んでしまった。",
-      "古い札が剥がれてから鈴の音が止まらないと噂している。",
-    ],
-    asides: [
-      "作業前に塩を三つまいてから触れろとのこと。",
-      "鏡を背にして動けと奇妙な注意書きがある。",
-      "名を呼ばれても返事をするなと申し送りがある。",
-      "気休めでもいいのでお守りを持っていってほしい。",
-      "",
-      "",
-    ],
-  },
-  strong: {
-    leads: ["前回の見回りは", "先発の護衛班は", "昨日向かった腕利きは", "現場を覗いた荷役は", "一昨日入った巡察隊は", "様子を見に行った者は"],
-    symptoms: [
-      "道具だけ残して命からがら退却してきた。",
-      "石柱に背丈より高い爪痕を見つけて引き返した。",
-      "荷馬車の車輪を丸ごと砕かれて逃げ帰ったらしい。",
-      "剣の刃を途中で折られてしまったと報告がある。",
-      "鉄格子の歪みを見て一人では無理だと判断した。",
-      "奥から響く重い足音に気圧されて近寄れなかった。",
-    ],
-    asides: [
-      "荷車はいらない。代わりに予備の担架だけ頼む。",
-      "鉄盾の貸出枠を先に確認しておいてくれ。",
-      "逃げ道を一本先に空けておけと申し送りがある。",
-      "生半可な腕では止められないと現場が騒いでいる。",
-      "",
-      "",
-    ],
-  },
-};
-
-function buildHazardClue(tagKey, tier) {
-  const pool = HAZARD_HINT_PARTS[tagKey];
-  if (!pool) return null;
-  if (tier === "weird" && Math.random() < 0.45) {
-    const pureAsides = pool.asides.filter(Boolean);
-    return pick(pureAsides);
-  }
-  const lead = pick(pool.leads);
-  const sym = pick(pool.symptoms);
-  const aside = tier === "easy" ? pick(pool.asides.filter(Boolean)) : pick(pool.asides);
-  return aside ? `${lead}${sym}${aside}` : `${lead}${sym}`;
-}
-
-const FUN_FLAVOR_LINES = [
-  "昨夜の雨で道がぬかるんでいるので、靴だけ気をつけてほしい。",
-  "門番の犬が妙に懐きやすいので、弁当は高い所へ置くのが吉だ。",
-  "鍵は少し固いが、右へ二度回せば普通に開く。",
-  "角の鍛冶屋から煙が流れるが、ただの炭の匂いなので心配無用だ。",
-  "管理人は少し耳が遠い、はっきりした声で名乗ってくれ。",
-  "昼過ぎは市場が混み合うので、裏通りから回ると早い。",
-  "お礼代わりに、近くの焼きたて黒パンをひと斤持たせるつもりだ。",
-  "入口に居着いている三毛猫は機嫌がいいと道案内をしてくれるらしい。",
-  "腰掛ける場所がないので、休憩は石段になる点だけ容赦してほしい。",
-  "前回の担当が置き忘れた革手袋があれば、ついでに持ち帰ってくれ。",
-  "管理人は将棋好きだが、長話に付き合う必要はない。",
-  "風が強い日は控えの紙が飛びやすいので注意されたし。",
-  "作業が終わったら、道具は元の木箱へ戻しておいてくれ。",
-  "終わったら表通りの茶屋で一杯、こちらのツケにして構わない。",
-  "道中の花屋で赤い旗が出ていたら、その日は市場の安売り日だ。",
-  "距離は徒歩十五分ほどだが、帰り道だけ少し上り坂になる。",
-  "門番の機嫌が少し悪いので、挨拶だけは丁寧にしておくと通しやすい。",
-  "昼の鐘が鳴る頃には人通りが減るので、その時間帯が動きやすい。",
-  "軒先の燕が巣を作っているため、頭上だけそっと通ってほしい。",
-  "荷台の車輪が少し軋むが、油を差せば問題なく転がるはずだ。",
-];
-
-const DAILY_ATMOSPHERE = [
-  "朝から小雨が続いており紙端が少し湿っている。",
-  "港の霧が市街まで流れ込んでいる日だ。",
-  "祭りの準備で通りが賑わい、荷車の音が響く。",
-  "査察局の巡回強化により、今日は各窓口がピリピリしている。",
-  "風が強く、窓辺の封蝋皿がわずかに冷めやすい。",
-];
 
 const BAIT_BOASTS = [
   { noun: "最上級戦力による特別調査", verb: "一番の腕利きを至急送り込んで" },
@@ -497,49 +392,6 @@ const QUEST_ACTIONS = [
   { title: "道標の苔落とし", noun: "苔むした古い道標の清掃と確認", verb: "古い道標の苔を落として確かめて", areas: ["王都郊外"] },
   { title: "風車小屋の羽根点検", noun: "軋み始めた風車の羽根確認", verb: "軋み始めた風車の羽根を見て", areas: ["王都郊外"] },
 ];
-
-function composeQuestBody({ styleIdx, subLoc, actionObj, clue, flavor, extraLine }) {
-  const locNoun = `${subLoc}での${actionObj.noun}`;
-  const locVerb = `${subLoc}で${actionObj.verb}`;
-  const parts = [];
-
-  if (styleIdx === 0) {
-    parts.push(`一、標記の件。${locNoun}を至急手配ありたし。`);
-    if (clue) parts.push(`二、特記：${clue}`);
-    if (flavor) parts.push(`備考：${flavor}`);
-  } else if (styleIdx === 1) {
-    parts.push(`頼む、${locVerb}くれ。こっちは猫の手も借りたいくらい人手が足りねえんだ。`);
-    if (clue) parts.push(clue);
-    if (flavor) parts.push(flavor);
-  } else if (styleIdx === 2) {
-    parts.push(`値切りはしない。その代わり、${locVerb}もらいたい。`);
-    if (clue) parts.push(clue);
-    if (flavor) parts.push(`なお、${flavor}`);
-  } else if (styleIdx === 3) {
-    parts.push(`${locNoun}を頼む。急ぎだ。`);
-    if (clue) parts.push(clue);
-    if (flavor && Math.random() < 0.4) parts.push(flavor);
-  } else if (styleIdx === 4) {
-    parts.push(`どうかお力をお貸しください。${locVerb}いただきたいのです。`);
-    if (clue) parts.push(clue);
-    if (flavor) parts.push(flavor);
-  } else if (styleIdx === 5) {
-    parts.push(`昨夜の件の続報。前担当が不在につき第7窓口へ回送する。${locNoun}をお願いしたい。`);
-    if (clue) parts.push(`申し送り：${clue}`);
-    if (flavor) parts.push(flavor);
-  } else if (styleIdx === 6) {
-    parts.push(`いつも世話になってるな。今日は${locVerb}くれる人を探してるんだ。`);
-    if (clue) parts.push(clue);
-    if (flavor) parts.push(flavor);
-  } else {
-    parts.push(`【作業内容】${locNoun}。`);
-    if (clue) parts.push(`【現地情報】${clue}`);
-    if (flavor) parts.push(`【補足】${flavor}`);
-  }
-
-  if (extraLine) parts.push(extraLine);
-  return parts.join(" ");
-}
 
 export const RARE_DOCS = [
   { id: "r1", cond: (ctx) => ctx.eye >= 3, area: "教会区", title: "地下書庫・封じられた頁", rank: "C", reward: 80, tags: ["curse"], shady: true, text: "二年前と同じインクで書かれた頁が戻された。鏡を背にして作業せよ。名は呼ばれるな。" },
@@ -655,7 +507,48 @@ function applySubtleRewardAnomaly(type, rank) {
   };
 }
 
-export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
+function applyDailyContradiction(day, dayQuests) {
+  if (day < 2 || dayQuests.length < 2 || Math.random() > 0.35) return dayQuests;
+
+  const eligible = CONTRADICTION_PAIRS.filter((p) => {
+    if (!p.areas) return true;
+    return dayQuests.filter((q) => p.areas.includes(q.area)).length >= 2;
+  });
+  if (!eligible.length) return dayQuests;
+
+  const pair = pickFrom(eligible);
+  const pool = pair.areas
+    ? dayQuests.map((q, idx) => ({ q, idx })).filter(({ q }) => pair.areas.includes(q.area))
+    : dayQuests.map((q, idx) => ({ q, idx }));
+  if (pool.length < 2) return dayQuests;
+
+  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  const aIdx = shuffled[0].idx;
+  const bIdx = shuffled[1].idx;
+
+  return dayQuests.map((q, idx) => {
+    if (idx === aIdx) {
+      return { ...q, text: appendSentenceClean(q.text, pair.a.text) };
+    }
+    if (idx === bIdx) {
+      const zone = !q.anomalies?.body ? "body" : !q.anomalies?.date_area ? "date_area" : "reward";
+      const nextAnomalies = { ...(q.anomalies || {}) };
+      if (!nextAnomalies[zone]) {
+        nextAnomalies[zone] = { kind: "contradiction", memo: pair.memo };
+      }
+      return {
+        ...q,
+        text: appendSentenceClean(q.text, pair.b.text),
+        isShady: true,
+        shadyMemo: q.shadyMemo || pair.memo,
+        anomalies: nextAnomalies,
+      };
+    }
+    return q;
+  });
+}
+
+export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}) {
   const tier = day <= 2 ? "easy" : day <= 4 ? "med" : "weird";
   const tendency = DAY_QUEST_TENDENCIES[day] || {};
   const shadyChance = Math.min(0.95, rankCfg.shady + (tendency.shadyBoost || 0));
@@ -680,7 +573,12 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
   const baitProb = modeId !== "main" ? (day === 2 ? 1 : 0.55) : (tendency.baitChance ?? 0.62);
   const spawnBait = day >= 2 && Math.random() < baitProb;
   const rareCandidates = RARE_DOCS.filter((r) =>
-    r.cond({ eye: currentEye, maxTrust: ctxMeta.maxTrust, day, totalClears: ctxMeta.totalClears })
+    r.cond({
+      eye: currentEye,
+      maxTrust: ctxMeta.maxTrust || 0,
+      day,
+      totalClears: ctxMeta.totalClears || 0,
+    })
   );
   const chosenRare = rareCandidates.length > 0 && Math.random() < 0.35 ? pick(rareCandidates) : null;
 
@@ -762,7 +660,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
     const anomalies = {};
     let isShady = useRare ? chosenRare.shady : false;
 
-    const styleIdx = randInt(0, 7);
+    const styleIdx = randInt(0, QUEST_STYLES.length - 1);
     const chosenAction = pickActionForArea(areaObj.id);
     const baitAction = isBaitSlot ? pick(BAIT_BOASTS) : null;
     const title = isFinal
@@ -770,18 +668,18 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
       : useRare
       ? `${areaObj.id}：${chosenRare.title}`
       : `${areaObj.id}：${chosenAction.title}`;
-    const clueText = tags.length > 0 ? buildHazardClue(tags[0], tier) : null;
-    const flavorText = Math.random() < 0.35 ? pick(FUN_FLAVOR_LINES) : null;
-    const extraAtmo = Math.random() < 0.08 ? pick(DAILY_ATMOSPHERE) : null;
+    const clueText = tags.length > 0 ? buildHazardClueText(tags[0], tier) : null;
+    const flavorText = Math.random() < 0.42 ? pickFrom(FLAVOR_LINES) : null;
+    const extraAtmo = Math.random() < 0.12 ? pickFrom(ATMOSPHERE_LINES) : null;
     let bodyText = useRare
       ? chosenRare.text
-      : composeQuestBody({
+      : composeQuestBodyText({
           styleIdx,
           subLoc,
           actionObj: baitAction || chosenAction,
           clue: clueText,
           flavor: flavorText,
-          extraLine: extraAtmo,
+          atmosphere: extraAtmo,
         });
 
     let revealedTags = [];
@@ -792,7 +690,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
     }
 
     if (slot === 0) {
-      if (contradictionType === "area") bodyText += ` ${areaObj.notice}`;
+      if (contradictionType === "area") bodyText = appendSentenceClean(bodyText, areaObj.notice);
       else if (contradictionType === "serial") {
         headerStamp = `第7窓口・控-${sharedSerial}`;
         serialDupRole = "real";
@@ -844,7 +742,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
           const rAnom = applySubtleRewardAnomaly(rType, rank);
           reward = rAnom.reward; rewardDisplaySuffix = rAnom.rewardDisplaySuffix;
           rewardTamperIdx = rAnom.rewardTamperIdx; rewardFootnote = rAnom.rewardFootnote;
-          if (rAnom.bodyExtra) bodyText += ` ${rAnom.bodyExtra}`;
+          if (rAnom.bodyExtra) bodyText = appendSentenceClean(bodyText, rAnom.bodyExtra);
           anomalies.reward = { kind: "shady", memo: rAnom.memo };
         } else {
           const ra = buildReceiptAnomaly(areaObj, day, null, usedSerials);
@@ -917,7 +815,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
           const rAnom = applySubtleRewardAnomaly(rType, rank);
           reward = rAnom.reward; rewardDisplaySuffix = rAnom.rewardDisplaySuffix;
           rewardTamperIdx = rAnom.rewardTamperIdx; rewardFootnote = rAnom.rewardFootnote;
-          if (rAnom.bodyExtra) bodyText += ` ${rAnom.bodyExtra}`;
+          if (rAnom.bodyExtra) bodyText = appendSentenceClean(bodyText, rAnom.bodyExtra);
           anomalies.reward = { kind: "shady", memo: rAnom.memo };
         } else if (z === "seal") {
           sealVariant = pick(SEAL_ANOMALY_KEYS);
@@ -954,8 +852,10 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta) {
     };
   });
 
-  return rawQuests.sort(() => Math.random() - 0.5);
+  const shuffled = rawQuests.sort(() => Math.random() - 0.5);
+  return applyDailyContradiction(day, shuffled);
 }
+
 const NUANCE_POOLS = {
   neutral: [
     "……さっきの便と比べると、印の乾き方が少し違う気がするわね。",
