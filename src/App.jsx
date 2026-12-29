@@ -3203,7 +3203,7 @@ function GameApp() {
             {/* 空気感を作るグラデーション（中央のカウンターは生かしつつ上下を自然に締める） */}
             <div className="absolute inset-0 bg-gradient-to-b from-[#14100e]/55 via-[#14100e]/22 to-[#14100e]/85 pointer-events-none" />
 
-            {/* 窓から差し込む光の粒子（requestAnimationFrame描画） */
+            {/* 窓から差し込む光の粒子（requestAnimationFrame描画） */}
             <TitleDustLayer />
 
             {/* 中央〜やや上寄り：豪華なエンブレム調タイトルプレート */}
