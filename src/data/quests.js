@@ -216,18 +216,18 @@ export const WATCHLIST_ORGS = [
 ];
 
 export const DESK_RELICS = [
-  { id: "magnifier", name: "拡大鏡", desc: "書類検分を見事に的中させるたび報奨金+10G" },
-  { id: "inkwell", name: "予備インク壺", desc: "見送った不審・陽動書類ごとに整理手当+15G" },
-  { id: "rulebook", name: "ギルド規約集", desc: "二人組で送り出した際の連携力がさらに上がる" },
-  { id: "medbox", name: "応急薬箱", desc: "気付け薬湯が20G引き（20G）になる" },
-  { id: "rosterbook", name: "控え名簿", desc: "控えを呼ぶと最初から素性が分かり信頼も上がる" },
-  { id: "sealbox", name: "真鍮の印箱", desc: "本部の目が2以上の日の危険手当がさらに+15G" },
+  { id: "magnifier", name: "拡大鏡", desc: "書類検分を見事に的中させるたび報奨金+10G（1日3回まで）" },
+  { id: "inkwell", name: "予備インク壺", desc: "見送った不審・陽動書類ごとに整理手当+20G" },
+  { id: "rulebook", name: "ギルド規約集", desc: "二人組で送り出した際の連携力がさらに+1される" },
+  { id: "medbox", name: "応急薬箱", desc: "気付け薬湯が半額（15G）になり、1日の支給品上限（2個）の枠外で使える" },
+  { id: "rosterbook", name: "控え名簿", desc: "控え解放代が20G引き（30G）＆控え出身の雇い代-3G。呼び出し時に素性開示＆信頼+1" },
+  { id: "sealbox", name: "真鍮の印箱", desc: "本部の目が2以上の日の不審突破ごとに危険手当+15G" },
 ];
 
 export const SUPPLIES = [
-  { id: "tonic", name: "気付け薬湯", baseCost: 40, float: "+回復", desc: "負傷・疲労を全快（万全なら本日補強＆疲労予防）" },
-  { id: "gear", name: "特注装備", baseCost: 55, float: "+武装", desc: "この依頼の成功率と大成功の見込みを大きく底上げ" },
-  { id: "hush", name: "口止め茶菓子", baseCost: 45, float: "+保険", desc: "失敗時の負傷と信用印割れを防止・賠償半減" },
+  { id: "tonic", name: "気付け薬湯", baseCost: 30, float: "+回復", desc: "負傷・疲労を全快（万全なら本日補強＆疲労予防）" },
+  { id: "gear", name: "特注装備", baseCost: 45, float: "+武装", desc: "この依頼の成功率と大成功の見込みを大きく底上げ" },
+  { id: "hush", name: "口止め茶菓子", baseCost: 35, float: "+保険", desc: "失敗時の負傷・信用割れ防止＆賠償半減（成功時は全員の信頼+1）" },
 ];
 
 export const ASSESSMENT_RANKS = [
