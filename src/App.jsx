@@ -198,6 +198,10 @@ const GLOBAL_STYLES = `
     will-change: transform;
     animation: chloeShockOnce 240ms ease-out 1;
   }
+  .pixel-art {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
   .paper-grain {
     background-color: #f5ecd7;
     background-image: linear-gradient(180deg, #f8f1e2 0%, #efe3c6 100%);
@@ -589,81 +593,38 @@ function ClientApprovalStamp({ variant = "北坑道", size = 26 }) {
   );
 }
 
-// Hand-inked Etrian Odyssey-style Cute Calm Chloe Portrait (STRICTLY NO GLASSES)
-const AnimatedChloe = React.memo(function AnimatedChloe({ mood = "normal", speaking = false, shockOnce = false, size = "md", onClick }) {
-  const [blink, setBlink] = useState(false);
-  const [talkOpen, setTalkOpen] = useState(false);
+const CHLOE_IMAGES = {
+  normal: "/images/chloe_normal.jpg",
+  soft: "/images/chloe_normal.jpg",
+  smug: "/images/chloe_smug.jpg",
+  warn: "/images/chloe_warn.jpg",
+  think: "/images/chloe_think.jpg",
+  shock: "/images/chloe_shock.jpg",
+};
 
-  useEffect(() => {
-    let t1, t2;
-    const schedule = () => {
-      t1 = setTimeout(() => {
-        setBlink(true);
-        t2 = setTimeout(() => { setBlink(false); schedule(); }, 135);
-      }, 4000 + Math.random() * 2000);
-    };
-    schedule();
-    return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, []);
-
-  useEffect(() => {
-    if (!speaking) { setTalkOpen(false); return; }
-    const iv = setInterval(() => setTalkOpen((v) => !v), 140);
-    return () => clearInterval(iv);
-  }, [speaking]);
-
+const AnimatedChloe = React.memo(function AnimatedChloe({
+  mood = "normal",
+  speaking = false,
+  shockOnce = false,
+  size = "md",
+  onClick,
+}) {
   const dim = size === "lg" ? "w-28 h-28" : "w-16 h-16";
-  const browL = { normal: "M40 48 Q47 45 53 48", smug: "M40 49 Q47 46 53 48", warn: "M39 46 L53 51", think: "M40 46 Q47 48 53 46", shock: "M39 43 Q46 39 53 44", soft: "M40 49 Q47 46 53 48" }[mood] || "M40 48 Q47 45 53 48";
-  const browR = { normal: "M67 48 Q73 45 80 48", smug: "M67 47 Q73 42 81 46", warn: "M67 51 L81 46", think: "M67 46 Q74 44 81 48", shock: "M67 44 Q74 39 81 43", soft: "M67 48 Q73 46 80 49" }[mood] || "M67 48 Q73 45 80 48";
-  const mouthPath = { normal: "M54 71 Q60 74 66 71", smug: "M53 72 Q62 74 69 68", warn: "M54 73 Q60 71 66 73", think: "M55 72 Q60 71 64 72.5", soft: "M53 70 Q60 76 67 70" }[mood] || "M54 71 Q60 74 66 71";
+  const imgSrc = CHLOE_IMAGES[mood] || CHLOE_IMAGES.normal;
 
   return (
     <div
       onClick={onClick}
-      className={`relative ${dim} rounded-2xl overflow-hidden border-2 border-[#b88a3b] bg-gradient-to-b from-[#1e4a50] via-[#2e231c] to-[#1d1815] shadow-md shrink-0 ${
+      className={`relative ${dim} rounded-2xl overflow-hidden border-2 border-[#b88a3b] bg-[#1d1815] shadow-md shrink-0 ${
         shockOnce ? "chloe-shock-bump" : "chloe-calm-idle"
       } ${onClick ? "cursor-pointer" : ""}`}
     >
-      <svg viewBox="0 0 120 120" className="w-full h-full block">
-        <path d="M22 50 C18 22, 38 11, 60 11 C82 11, 102 22, 98 50 L102 89 C91 84, 83 89, 77 92 L43 92 C37 89, 29 84, 18 89 Z" fill="#4f3529" stroke="#2e231c" strokeWidth="2.4" strokeLinejoin="round" />
-        <path d="M21 120 C21 93, 39 83, 60 83 C81 83, 99 93, 99 120 Z" fill="#4e3a30" stroke="#2e231c" strokeWidth="2.4" />
-        <path d="M40 86 L60 84 L80 86 L74 120 L46 120 Z" fill="#1e4a50" stroke="#2e231c" strokeWidth="2" />
-        <path d="M47 84 L60 105 L73 84 Z" fill="#f5ecd7" stroke="#2e231c" strokeWidth="1.6" />
-        <path d="M51 90 L44 100 L54 98 L60 93 L66 98 L76 100 L69 90 Z" fill="#8e2a2b" stroke="#2e231c" strokeWidth="1.6" strokeLinejoin="round" />
-        <circle cx="60" cy="91" r="4.2" fill="#b88a3b" stroke="#2e231c" strokeWidth="1.4" />
-        <g transform="rotate(-14 96 72)">
-          <path d="M90 92 L98 48" stroke="#b88a3b" strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M98 48 C108 51, 108 69, 94 76 C92 67, 92 56, 98 48 Z" fill="#efe3c6" stroke="#2e231c" strokeWidth="1.6" strokeLinejoin="round" />
-        </g>
-        <rect x="52" y="74" width="16" height="14" rx="4" fill="#efd2b9" stroke="#2e231c" strokeWidth="2" />
-        <path d="M31 48 C31 70, 45 81, 60 81 C75 81, 89 70, 89 48 C89 28, 76 21, 60 21 C44 21, 31 28, 31 48 Z" fill="#f6dec7" stroke="#2e231c" strokeWidth="2.4" />
-        <ellipse cx="42" cy="64" rx="6.2" ry="3.4" fill="#d97b72" opacity={mood === "soft" ? 0.38 : 0.16} />
-        <ellipse cx="78" cy="64" rx="6.2" ry="3.4" fill="#d97b72" opacity={mood === "soft" ? 0.38 : 0.16} />
-        {blink ? (
-          <>
-            <path d="M40 57 Q47 61 54 57" stroke="#2e231c" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-            <path d="M66 57 Q73 61 80 57" stroke="#2e231c" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-          </>
-        ) : (
-          <>
-            <ellipse cx="47" cy="56.5" rx="4.9" ry={mood === "shock" ? 5.6 : mood === "warn" ? 3.8 : 4.8} fill="#1b7d7c" stroke="#2e231c" strokeWidth="1.6" />
-            <circle cx="48.6" cy="54.8" r="1.4" fill="#f5ecd7" />
-            <ellipse cx="73" cy="56.5" rx="4.9" ry={mood === "shock" ? 5.6 : mood === "warn" ? 3.8 : 4.8} fill="#1b7d7c" stroke="#2e231c" strokeWidth="1.6" />
-            <circle cx="74.6" cy="54.8" r="1.4" fill="#f5ecd7" />
-            <path d="M39 53 Q47 49.5 54.5 53" stroke="#2e231c" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-            <path d="M65.5 53 Q73 49.5 81 53" stroke="#2e231c" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-          </>
-        )}
-        <path d={browL} stroke="#3c261d" strokeWidth="2.1" fill="none" strokeLinecap="round" />
-        <path d={browR} stroke="#3c261d" strokeWidth="2.1" fill="none" strokeLinecap="round" />
-        <path d="M60 62 L59 65" stroke="#b58d70" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-        {mood === "shock" || talkOpen ? (
-          <ellipse cx="60" cy="72" rx={mood === "shock" ? 3.4 : 2.8} ry={mood === "shock" ? 4 : 2.4} fill="#8a3b34" stroke="#2e231c" strokeWidth="1.2" />
-        ) : (
-          <path d={mouthPath} stroke="#7d3b32" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-        )}
-        <path d="M27 46 C31 20, 50 13, 60 13 C73 13, 90 21, 93 46 C83 31, 75 28, 69 41 C63 27, 54 27, 48 43 C42 29, 34 34, 27 46 Z" fill="#614233" stroke="#2e231c" strokeWidth="2.2" strokeLinejoin="round" />
-      </svg>
+      <img
+        src={imgSrc}
+        alt="クロエ"
+        className="w-full h-full object-cover object-top pixel-art select-none"
+        draggable={false}
+      />
     </div>
   );
 });
@@ -3095,24 +3056,51 @@ function GameApp() {
       >
         {/* ================= TITLE ================= */}
         {screen === "TITLE" && (
-          <div className="flex-1 flex flex-col justify-center p-5 text-center">
-            <div className="paper-grain text-[#2e231c] border-2 border-[#b88a3b] rounded-2xl p-6 shadow-2xl">
-              <div className="text-[11px] font-bold tracking-[0.22em] text-[#7a5d3b]">王都冒険者ギルド</div>
-              <h1 className="text-3xl font-serif font-black tracking-wider mt-1">第七窓口</h1>
-              <p className="text-xs font-serif font-bold text-[#8e2a2b] tracking-[0.16em] mt-0.5">― 封蝋の向こう側 ―</p>
-              <div className="flex flex-col items-center my-5">
-                <AnimatedChloe mood="smug" size="lg" />
-                <p className="mt-3 px-4 py-2 rounded-xl bg-[#efe3c6] border border-[#d4c4a6] text-xs font-serif leading-relaxed">
-                  {save.totalClears > 0
-                    ? "「また来てくれたのね。……今回も、書類の裏までしっかり見抜くわよ。」"
-                    : "「4枚の書類を見比べて、偽造と陽動を見抜きなさい。――さあ、窓口を開くわよ。」"}
-                </p>
+          <div className="flex-1 relative overflow-hidden flex flex-col justify-between p-5 text-center">
+            <img
+              src="/images/title_desk_empty.jpg"
+              alt="第七窓口 受付"
+              className="absolute inset-0 w-full h-full object-cover object-center pixel-art select-none"
+              draggable={false}
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#14100e]/70 via-transparent to-[#14100e]/92 pointer-events-none" />
+
+            <div className="relative z-10 pt-3">
+              <div className="text-[11px] font-bold tracking-[0.26em] text-[#e6d5b8] drop-shadow">
+                王都冒険者ギルド
               </div>
-              <div className="space-y-2.5">
-                <button onClick={() => { foley.waxPress(); setScreen("MODES"); }} className="w-full min-h-[46px] rounded-xl bg-[#8e2a2b] border-2 border-[#b88a3b] text-[#f5ecd7] font-serif font-black text-base active:scale-95 transition">窓口を開く</button>
-                <button onClick={startTutorial} className="w-full min-h-[42px] rounded-xl bg-[#1e4a50] border border-[#b88a3b]/60 text-[#f5ecd7] font-bold text-sm active:scale-95 transition">新人研修</button>
-                <button onClick={() => { foley.paperFlip(); setScreen("CODEX"); }} className="w-full min-h-[40px] rounded-xl bg-[#2e231c] text-[#f5ecd7] text-xs font-bold flex items-center justify-center gap-1.5">
-                  <Icon name="book" className="w-4 h-4 text-[#b88a3b]" /> 結末図鑑 ({save.unlockedEndings.length} / {ENDINGS.length})
+              <h1 className="text-4xl font-serif font-black tracking-wider mt-1 text-[#f5ecd7] drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
+                第七窓口
+              </h1>
+              <p className="text-xs font-serif font-bold text-[#f2b880] tracking-[0.18em] mt-0.5 drop-shadow">
+                ― 封蝋の向こう側 ―
+              </p>
+            </div>
+
+            <div className="relative z-10 space-y-2.5 pb-2">
+              <p className="px-4 py-2 rounded-xl bg-[#1d1815]/82 border border-[#b88a3b]/60 text-xs font-serif leading-relaxed text-[#f5ecd7] shadow-lg">
+                {save.totalClears > 0
+                  ? "「また来てくれたのね。……今回も、書類の裏までしっかり見抜くわよ。」"
+                  : "「4枚の書類を見比べて、偽造と陽動を見抜きなさい。――さあ、窓口を開くわよ。」"}
+              </p>
+              <button
+                onClick={() => { foley.waxPress(); setScreen("MODES"); }}
+                className="w-full min-h-[46px] rounded-xl bg-[#8e2a2b] border-2 border-[#b88a3b] text-[#f5ecd7] font-serif font-black text-base active:scale-95 transition shadow-lg"
+              >
+                窓口を開く
+              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={startTutorial}
+                  className="w-full min-h-[42px] rounded-xl bg-[#1e4a50]/95 border border-[#b88a3b]/60 text-[#f5ecd7] font-bold text-sm active:scale-95 transition shadow"
+                >
+                  新人研修
+                </button>
+                <button
+                  onClick={() => { foley.paperFlip(); setScreen("CODEX"); }}
+                  className="w-full min-h-[42px] rounded-xl bg-[#2e231c]/95 border border-[#5c4838] text-[#f5ecd7] text-xs font-bold flex items-center justify-center gap-1.5 shadow"
+                >
+                  <Icon name="book" className="w-4 h-4 text-[#b88a3b]" /> 図鑑 ({save.unlockedEndings.length}/{ENDINGS.length})
                 </button>
               </div>
             </div>
