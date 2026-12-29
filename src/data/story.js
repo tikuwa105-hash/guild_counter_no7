@@ -23,7 +23,6 @@ const mkE = (id, cat, title, hint, epilogue, sceneKey = null) => ({
   epilogue,
   sceneKey,
 });
-
 export const ENDINGS = [
   mkE("T01", "TRUTH", "封蝋の向こう側", "証拠を揃え最終案件を突破する", "積み上げた証拠が二年間の不正を暴き、マルコ商会との癒着が公になった。クロエはようやく肩の荷を下ろし、隣で微笑んだ。", "ending_dawn"),
   mkE("T02", "TRUTH", "完全なる告発状", "多くの証拠と高い本部の目を越える", "地味な書類の照合が査察会議を動かした。第七窓口は以後、正式な特別監査窓口として昇格した。", "ending_dawn"),
