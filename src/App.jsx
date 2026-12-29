@@ -429,6 +429,12 @@ function GameApp() {
   const [ap, setAp] = useState(3);
   const [suppliesToday, setSuppliesToday] = useState([]);
   const [keenHitsToday, setKeenHitsToday] = useState(0);
+  const [keenStreakToday, setKeenStreakToday] = useState(0);
+  const [maxStreakToday, setMaxStreakToday] = useState(0);
+  const [missCountToday, setMissCountToday] = useState(0);
+  const [sealSerialAllFoundToday, setSealSerialAllFoundToday] = useState(true);
+  const [morningComboNote, setMorningComboNote] = useState(null);
+  const [reportTitles, setReportTitles] = useState([]);
   const [quests, setQuests] = useState([]);
   const [selIdx, setSelIdx] = useState(0);
   const [inspectMode, setInspectMode] = useState(false);
@@ -664,6 +670,10 @@ function GameApp() {
     setModal(null);
     clearCardEffects();
     setKeenHitsToday(0);
+    setKeenStreakToday(0);
+    setMaxStreakToday(0);
+    setMissCountToday(0);
+    setSealSerialAllFoundToday(true);
     setQuests(qs);
     setSelIdx(0);
 
@@ -673,7 +683,9 @@ function GameApp() {
 
     const morning = getMorningStory(mId, nextDay, { totalClears: curClears || 0 });
     const firstLine = morning.lines?.[0] || { speaker: "クロエ", mood: "normal", text: "" };
-    updateMsg(firstLine.speaker, firstLine.mood, firstLine.text, firstLine.mood === "shock");
+    const comboSuffix = morningComboNote ? `（${morningComboNote}）` : "";
+    updateMsg(firstLine.speaker, firstLine.mood, `${firstLine.text}${comboSuffix}`, firstLine.mood === "shock");
+    if (morningComboNote) setMorningComboNote(null);
     if (!isTut && morning.sceneKey) {
       setSceneModal({
         sceneKey: morning.sceneKey,
@@ -811,6 +823,14 @@ function GameApp() {
       setGold((g) => g + 10);
       setNetRevenue((r) => r + 10);
       setKeenHitsToday((c) => c + 1);
+      setKeenStreakToday((s) => {
+        const nextS = s + 1;
+        setMaxStreakToday((m) => Math.max(m, nextS));
+        return nextS;
+      });
+      if (zoneKey === "seal" || zoneKey === "header_stamp") {
+        // Tracked when closing desk via remaining unfound seal/header_stamp anomalies
+      }
       setStats((s) => ({ ...s, keenTotal: s.keenTotal + 1 }));
       if (relics.includes("magnifier")) { setGold((g) => g + 10); setNetRevenue((r) => r + 10); foley.coinClink(); }
 
@@ -893,6 +913,8 @@ function GameApp() {
       if (isTut && tutStep === 4 && selIdx === 2 && zoneKey === "body") setTutStep(5);
     } else {
       foley.spotMiss(); triggerCardShake(); showFloat("見誤り・直接検分終了", "#f87171");
+      setMissCountToday((m) => m + 1);
+      setKeenStreakToday(0);
       setQuests((prev) => prev.map((q, i) => (i === selIdx ? {
         ...q, missCount: (q.missCount || 0) + 1,
         missedZones: (q.missedZones || []).includes(zoneKey) ? q.missedZones : [...(q.missedZones || []), zoneKey],
@@ -1192,7 +1214,40 @@ function GameApp() {
     const allSkippedToday = dispatchedSet.size === 0;
     if (allSkippedToday) { nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock(); bonuses.push("全件見送りにより信用印 -1"); }
     if (solvedToday === 3 && failsToday === 0) { dGold += 20; dNet += 20; bonuses.push("満点処理（3件全勝） +20G"); scheduleTimer(() => foley.fanfare(), 550); }
-    if (keenHitsToday >= 2) { dGold += 15; dNet += 15; bonuses.push(`慧眼査定（検分${keenHitsToday}回的中） +15G`); }
+    if (keenHitsToday >= 1) {
+      const keenBonus = keenHitsToday * 5 + (keenHitsToday >= 5 ? 10 : 0);
+      dGold += keenBonus;
+      dNet += keenBonus;
+      bonuses.push(
+        keenHitsToday >= 5
+          ? `慧眼査定（検分${keenHitsToday}回的中・特別賞+10G） +${keenBonus}G`
+          : `慧眼査定（検分${keenHitsToday}回的中） +${keenBonus}G`
+      );
+    }
+
+    const titles = [];
+    if (missCountToday === 0 && keenHitsToday >= 1) titles.push("無傷の眼");
+    const sealSerialAnoms = quests.flatMap((q) =>
+      ["seal", "header_stamp"]
+        .filter((zk) => q.anomalies?.[zk])
+        .map((zk) => ({ q, zk }))
+    );
+    const allSealSerialCovered =
+      sealSerialAnoms.length >= 2 &&
+      sealSerialAnoms.every(({ q, zk }) => q.foundZones.includes(zk) || q.inspected);
+    if (allSealSerialCovered) titles.push("蝋と控の番人");
+    if (maxStreakToday >= 3) titles.push("見抜き通し");
+    setReportTitles(titles);
+    if (titles.length > 0) {
+      const speakerName = modeId === "prequel" ? "セドリック" : "クロエ";
+      setMorningComboNote(
+        modeId === "prequel"
+          ? `${speakerName}：昨日の「${titles[0]}」、悪くなかったぞ。`
+          : `${speakerName}：昨日の「${titles[0]}」、少しだけ見直したわ。`
+      );
+    } else {
+      setMorningComboNote(null);
+    }
     if (!allSkippedToday && shadyHandled === 0 && failsToday === 0 && nextEye > 0) pushEye("平穏営業（監視が緩む）", -1);
 
     setRoster((prev) => prev.map((a) => (rPatch[a.id] ? { ...a, ...rPatch[a.id] } : !dispatchedSet.has(a.id) ? { ...a, status: a.status === "injured" ? "tired" : "fresh" } : a)));
@@ -1894,6 +1949,16 @@ function GameApp() {
               <div className="mb-2 space-y-1">
                 {dayBonuses.map((b, i) => (
                   <div key={i} className="px-2.5 py-1.5 rounded-xl bg-[#b88a3b] text-[#1d1815] text-center font-serif font-black text-xs border border-[#f5ecd7]">★ {b} ★</div>
+                ))}
+              </div>
+            )}
+
+            {revealedCount >= reportRows.length && reportTitles.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-1.5 justify-center">
+                {reportTitles.map((t, i) => (
+                  <span key={i} className="px-2.5 py-0.5 rounded-full bg-[#1e4a50] border border-[#2dd4bf]/60 text-[#f5ecd7] text-[10.5px] font-serif font-black tracking-wide">
+                    ❖ 称号：{t}
+                  </span>
                 ))}
               </div>
             )}
