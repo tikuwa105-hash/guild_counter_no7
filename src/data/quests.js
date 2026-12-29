@@ -237,8 +237,8 @@ export const ASSESSMENT_RANKS = [
 ];
 
 export const SPECIAL_OPS = [
-{ id: "prequel", title: "外伝：消された名簿", days: 7, stamps: 3, startGold: 95, startEye: 0, goalText: "証拠 3件以上", moleCount: 1, badge: "7日間・セドリック", desc: "二年前の北坑道事故。クロエと元相棒セドリックが追った名簿の闇を辿り、7日間で証拠3件以上を集める。" },
-{
+  { id: "prequel", title: "外伝：消された名簿", days: 7, stamps: 3, startGold: 95, startEye: 0, goalText: "証拠 3件以上", moleCount: 1, badge: "7日間・セドリック", desc: "二年前の北坑道事故。クロエと元相棒セドリックが追った名簿の闇を辿り、7日間で証拠3件以上を集める。" },
+  {
     id: "first_window",
     locked: true,
     title: "外伝：第一窓口の華",
@@ -439,14 +439,13 @@ function buildReceiptAnomaly(areaObj, day, sharedSerial = null, usedSerials = ne
   const baseSerial = sharedSerial || nextUniqueSerial(areaObj.code, day, usedSerials);
   const num = Number(baseSerial.slice(-2)) || randInt(10, 95);
   if (sharedSerial) {
-    const faintStamp = Math.random() < 0.5 ? pick(["写", "差戻"]) : null;
     return {
       headerStamp: `第7窓口・控-${sharedSerial}`,
-      headerAnom: true, serialTamperIdx: -1, statusStamp: faintStamp, kind: "contradiction",
+      headerAnom: true, serialTamperIdx: -1, statusStamp: null, kind: "contradiction",
       memo: `他依頼と控番号（${sharedSerial}）が重複している（二重持ち込みの疑い）`,
     };
   }
-  const type = pick(["code_mismatch", "window_mismatch", "band_mismatch", "format_typo", "status_stamp", "ink_tamper"]);
+  const type = pick(["code_mismatch", "window_mismatch", "band_mismatch", "format_typo", "ink_tamper"]);
   if (type === "code_mismatch") {
     const other = pick(AREAS.filter((a) => a.id !== areaObj.id));
     return {
@@ -480,14 +479,6 @@ function buildReceiptAnomaly(areaObj, day, sharedSerial = null, usedSerials = ne
     ];
     const v = pick(variants);
     return { headerStamp: v.str, headerAnom: true, serialTamperIdx: -1, statusStamp: null, kind: "shady", memo: `書式・誤字偽造：${v.note}` };
-  }
-  if (type === "status_stamp") {
-    const st = pick(["却下", "差戻", "写", "廃番"]);
-    return {
-      headerStamp: `第7窓口・控-${baseSerial}`,
-      headerAnom: true, serialTamperIdx: -1, statusStamp: st, kind: "shady",
-      memo: `受付印の端に「${st}」の薄い裏印が残っている`,
-    };
   }
   return {
     headerStamp: `第7窓口・控-${baseSerial}`,
