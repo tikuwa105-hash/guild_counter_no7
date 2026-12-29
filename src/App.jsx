@@ -21,6 +21,7 @@ import {
   TRAIT_TO_TAG,
   WATCHLIST_ORGS,
   clamp,
+  buildChloeNuance,
   generateDayQuests,
   rankVal,
 } from "./data/quests";
@@ -1480,6 +1481,9 @@ function GameApp() {
                       onClick={() => {
                         if (isTut && activeTut && i !== selIdx && !isTutTabTarget && activeTut.target !== "close") return blockTutOffTarget();
                         foley.paperFlip(); clearCardEffects(); setSelIdx(i);
+                        if (!isTut && quests[i]) {
+                          updateMsg("クロエ", "think", buildChloeNuance(quests[i], { day, allQuests: quests }), false);
+                        }
                         if (isTut && tutStep === 1 && i === 1) setTutStep(2);
                         if (isTut && tutStep === 3 && i === 2) setTutStep(4);
                       }}
