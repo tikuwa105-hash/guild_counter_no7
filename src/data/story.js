@@ -59,10 +59,6 @@ export const ENDINGS = [
   mkE("X06", "CLOSE", "静かなる幕引き", "後半で力尽き窓口が閉じる", "あと一歩というところで、第七窓口の灯は静かに落とされた。"),
 ];
 
-/**
- * ランダム生成を壊さない「日替わり傾向（出現率補正）」
- * 固定の1枚を決め打ちせず、その日の物語テーマと検分ギミックを同期させる。
- */
 export const DAY_QUEST_TENDENCIES = {
   1: { shadyBoost: 0.0, baitChance: 0.0, contradictionBias: ["area", "client", "none_same_area"] },
   2: { shadyBoost: 0.08, baitChance: 0.35, contradictionBias: ["serial", "area", "client"] },
@@ -77,99 +73,109 @@ export const STORY_DAYS = {
   1: {
     chapter: "第1幕：冷めた珈琲と最初の綻び",
     sceneKey: "day1_meet",
-    speaker: "クロエ",
-    mood: "warn",
-    intro: "吹き溜まりの第七窓口へようこそ。毎朝4件届くけど受けられるのは3件まで。怪しい箇所は直接押さえなさい。",
-    introReturning: "また戻ってきたのね。……今回も、書類の裏にある綻びを見逃さないでちょうだい。",
+    lines: [
+      { speaker: "クロエ", mood: "warn", text: "……遅いわよ。吹き溜まりの第七窓口へようこそ。左遷組の相手をするために、私の羽根ペンがあるわけじゃないの。" },
+      { speaker: "クロエ", mood: "smug", text: "ほら、机の隅の珈琲はもう冷めてるわ。毎朝4件届くけど、受けられるのは3件まで。怪しい箇所は直接押さえなさい。" },
+      { speaker: "クロエ", mood: "normal", text: "……まあ、初日から逃げ出さなかったことだけは、少しだけ認めてあげるわ。" },
+    ],
+    returningLines: [
+      { speaker: "クロエ", mood: "smug", text: "あら、またこの埃っぽい窓口に戻ってきたのね。……嫌いじゃないんでしょ、こういう面倒くさい仕事。" },
+      { speaker: "クロエ", mood: "soft", text: "今回も書類の裏にある綻び、あんたの目で見逃さないでちょうだい。" },
+    ],
   },
   2: {
     chapter: "第2幕：二重の帳簿",
     sceneKey: null,
-    speaker: "クロエ",
-    mood: "smug",
-    intro: "今朝、窓口の敷居に二重の足跡があったわ。控番号の重複や名義の食い違いが増えてきそうよ。",
+    lines: [
+      { speaker: "クロエ", mood: "warn", text: "今朝、開門前に敷居を拭いていたらね。二重の足跡が残っていたの。しかも、片方は革靴の踵がすり減ってる。" },
+      { speaker: "クロエ", mood: "smug", text: "控番号の重複や名義の食い違いが増えてきそうよ。数字の嘘にだけは、あんたも騙されないでね。" },
+    ],
   },
   3: {
     chapter: "第3幕：封鎖線と釣り餌",
     sceneKey: null,
-    speaker: "クロエ",
-    mood: "warn",
-    intro: "北坑道の封鎖の噂が街を回っているわ。高すぎる報酬や大げさな文面には、腕利きを釘付けにする罠が混ざるわよ。",
+    lines: [
+      { speaker: "クロエ", mood: "warn", text: "北坑道の封鎖の噂、もう酒場まで回っているわ。現場が止まれば、焦った連中が甘い餌を撒き始める。" },
+      { speaker: "クロエ", mood: "think", text: "高すぎる報酬や大げさな文面には、腕利きを釘付けにする罠が混ざるわよ。……あんた、そういうのに弱そうだから釘を刺しておくわ。" },
+    ],
   },
   4: {
     chapter: "第4幕：二年前の遺留品",
     sceneKey: "day4_coffee",
-    speaker: "クロエ",
-    mood: "soft",
-    intro: "……少しはマシになったみたいね。ほら、冷める前に飲みなさい。二年前の事故の控が、また動き始めているわ。",
+    lines: [
+      { speaker: "クロエ", mood: "soft", text: "……少しはマシになったみたいね。昨日の書類の揃え方、悪くなかったわ。" },
+      { speaker: "クロエ", mood: "soft", text: "ほら、淹れたてよ。冷める前に飲みなさい。……二年前の事故の控が、また静かに動き始めているの。" },
+      { speaker: "クロエ", mood: "warn", text: "あの頃、私は何も言えなかった。だから今度こそ、あんたと一緒に見届けたいの。" },
+    ],
   },
   5: {
     chapter: "第5幕：査問の朝",
     sceneKey: "day5_vaud",
-    speaker: "クロエ",
-    mood: "shock",
-    intro: "査察局が本腰を入れてきたわ。内部にマルコ商会と通じる影があるなら、今日のうちにケリをつける必要がある。",
+    lines: [
+      { speaker: "クロエ", mood: "shock", text: "……来たわ。査察局が本腰を入れてきた。廊下の足音まで、いつもより重たい。" },
+      { speaker: "クロエ", mood: "warn", text: "内部にマルコ商会と通じる影があるなら、今日のうちにケリをつける必要があるわ。震えてる暇はないわよ。" },
+    ],
   },
   6: {
     chapter: "第6幕：包囲網と羽根ペン",
     sceneKey: null,
-    speaker: "クロエ",
-    mood: "warn",
-    intro: "本部の目が光りすぎているわ。ここで引けば二年前と同じ――明日の査察同行までに、残せる証拠を揃えなさい。",
+    lines: [
+      { speaker: "クロエ", mood: "warn", text: "本部の目が張り付いているわ。……さっきね、あんたの分も予備のインク壺を棚の奥に忍ばせておいたの。" },
+      { speaker: "クロエ", mood: "soft", text: "ここで引けば二年前と同じ。明日の査察同行までに、残せる証拠をひとつでも多く揃えなさい。" },
+    ],
   },
   7: {
     chapter: "最終幕：封蝋の向こう側",
     sceneKey: "day4_coffee",
-    speaker: "クロエ",
-    mood: "soft",
-    intro: "いよいよ最終日ね。封鎖線の向こうに何が眠っているか、あんたの目で確かめてきなさい。",
+    lines: [
+      { speaker: "クロエ", mood: "soft", text: "いよいよ最終日ね。……なんだか、あんたが隣にいない朝の想像が、もうできなくなってるわ。" },
+      { speaker: "クロエ", mood: "smug", text: "封鎖線の向こうに何が眠っているか、あんたの目で確かめてきなさい。無事に帰ってきたら、今度こそ温かい珈琲を淹れてあげる。" },
+    ],
   },
 };
 
 export function getMorningStory(modeId, day, { totalClears = 0 } = {}) {
   if (modeId === "prequel") {
-    const isCedricTurn = day % 2 === 0;
     return {
       chapter: `外伝・第${day}日：消された名簿`,
       sceneKey: day === 1 ? "prequel_rain" : null,
-      speaker: isCedricTurn ? "セドリック" : "クロエ",
-      mood: isCedricTurn ? "normal" : "smug",
-      text: isCedricTurn
-        ? "控番号の規則が乱れている票がある。雨に濡れる前に片付けるぞ。"
-        : `二年前・第${day}日。セドリックと追った名簿の違和感を見抜きなさい。`,
+      lines: [
+        { speaker: "セドリック", mood: "normal", text: "雨脚が強まってきたな。控番号の規則が乱れている票がある、濡れる前に片付けるぞ。" },
+        { speaker: "クロエ", mood: "smug", text: "セドリック、あんたは相変わらず段取りが荒いわね。……でも、その背中があると少しだけ息がしやすいわ。" },
+      ],
     };
   }
   if (modeId === "audit") {
     return {
       chapter: `特別監査・第${day}日`,
       sceneKey: day === 1 ? "day5_vaud" : null,
-      speaker: "クロエ",
-      mood: "smug",
-      text: `特別監査・第${day}日。雇い代を差し引いた収支で240Gを示してみせるわよ。`,
+      lines: [
+        { speaker: "クロエ", mood: "smug", text: `特別監査・第${day}日。雇い代を差し引いた収支で240Gを示してみせるわよ。` },
+        { speaker: "クロエ", mood: "warn", text: "査察の目はごまかせないわ。無駄な出費を削って、第七窓口の意地を見せなさい。" },
+      ],
     };
   }
   if (modeId === "forgery") {
     return {
       chapter: `一斉摘発・第${day}日`,
       sceneKey: day === 1 ? "day5_vaud" : null,
-      speaker: "クロエ",
-      mood: "warn",
-      text: `一斉摘発・第${day}日。内通者2名と陽動の細工に気をつけなさい。`,
+      lines: [
+        { speaker: "クロエ", mood: "warn", text: `一斉摘発・第${day}日。内通者2名と陽動の細工に気をつけなさい。` },
+        { speaker: "クロエ", mood: "smug", text: "焦って空振りしたら元も子もないわ。書類の隅まで、じっくり炙り出してやりましょ。" },
+      ],
     };
   }
 
   const entry = STORY_DAYS[day] || STORY_DAYS[1];
-  const text =
-    day === 1 && totalClears > 0 && entry.introReturning
-      ? entry.introReturning
-      : entry.intro;
+  const lines =
+    day === 1 && totalClears > 0 && entry.returningLines
+      ? entry.returningLines
+      : entry.lines;
 
   return {
     chapter: entry.chapter,
     sceneKey: entry.sceneKey,
-    speaker: entry.speaker,
-    mood: entry.mood,
-    text,
+    lines,
   };
 }
 
@@ -178,7 +184,7 @@ export function getEveningStory({ modeId, day, maxDays, recordsCount = 0, eye = 
     return {
       speaker: "クロエ",
       mood: "shock",
-      text: "……信用印が尽きたわ。第七窓口の灯は、ここで落とされるみたいね。",
+      text: "……信用印が尽きたわ。第七窓口の灯は、ここで落とされるみたいね。……ごめん、もう少しだけ一緒にやりたかったわ。",
     };
   }
   if (modeId === "prequel") {
@@ -186,7 +192,7 @@ export function getEveningStory({ modeId, day, maxDays, recordsCount = 0, eye = 
       speaker: "セドリック",
       mood: "normal",
       text: recordsCount >= 3
-        ? "悪くない収穫だ。この控えがあれば、上の連中も黙ってはいない。"
+        ? "悪くない収穫だ。この控えがあれば、上の連中も黙ってはいない。クロエ、次も頼む。"
         : "まだ足りない。消された名簿の痕跡を、もう一歩掘り起こす必要がある。",
     };
   }
@@ -195,34 +201,34 @@ export function getEveningStory({ modeId, day, maxDays, recordsCount = 0, eye = 
       speaker: "クロエ",
       mood: recordsCount >= 3 ? "soft" : "normal",
       text: recordsCount >= 3
-        ? "証拠は揃ったわね。……さあ、封蝋の向こう側へ行きましょう。"
-        : "七日間、お疲れさま。残った記録も、きっと次の朝へ繋がるわ。",
+        ? "証拠は揃ったわね。……さあ、封蝋の向こう側へ行きましょう。あんたとなら、どこへでも行けそうよ。"
+        : "七日間、お疲れさま。残った記録も、きっと次の朝へ繋がるわ。……今夜はゆっくり休みなさい。",
     };
   }
   if (eye >= 4) {
     return {
       speaker: "クロエ",
       mood: "shock",
-      text: "本部の目が張り付いているわ……明日からは、踏み込むタイミングを誤らないで。",
+      text: "本部の目が張り付いているわ……帰りの廊下も気をつけて。明日からは、踏み込むタイミングを誤らないで。",
     };
   }
   if (failsToday > 0) {
     return {
       speaker: "クロエ",
       mood: "warn",
-      text: "傷を負わせてしまったわね。明日の朝は、誰を休ませるかよく考えなさい。",
+      text: "傷を負わせてしまったわね。……あんたまで無理して顔色悪くしないで。明日の朝は、誰を休ませるかよく考えなさい。",
     };
   }
   if (recordsCount >= 3 && day >= 4) {
     return {
       speaker: "クロエ",
       mood: "soft",
-      text: "証拠が繋がってきたわね。……あんたが来てから、この机も少しだけ息ができるわ。",
+      text: "証拠が繋がってきたわね。……あんたが来てから、この机も、私自身の息も、少しだけ楽になった気がするわ。",
     };
   }
   return {
     speaker: "クロエ",
     mood: "smug",
-    text: `第${day}日の控えは閉じたわ。集めた証拠は${recordsCount}件――油断しないで、明日も書類を見比べなさい。`,
+    text: `第${day}日の控えは閉じたわ。集めた証拠は${recordsCount}件――油断しないで、明日も書類を見比べなさい。……ほら、帰る支度よ。`,
   };
 }
