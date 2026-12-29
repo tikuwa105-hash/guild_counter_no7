@@ -313,6 +313,13 @@ const CHLOE_IMAGES = {
   shock: "/images/chloe_shock.jpg",
 };
 
+const CEDRIC_IMAGES = {
+  normal: "/images/cedric_normal.jpg",
+  soft: "/images/cedric_soft.jpg",
+  warn: "/images/cedric_warn.jpg",
+  think: "/images/cedric_think.jpg",
+};
+
 const AnimatedChloe = React.memo(function AnimatedChloe({ mood = "normal", shockOnce = false, size = "md", onClick }) {
   const dim = size === "lg" ? "w-28 h-28" : "w-16 h-16";
   const imgSrc = CHLOE_IMAGES[mood] || CHLOE_IMAGES.normal;
@@ -328,21 +335,17 @@ const AnimatedChloe = React.memo(function AnimatedChloe({ mood = "normal", shock
   );
 });
 
-const CedricPortrait = React.memo(function CedricPortrait({ size = "sm" }) {
+const CedricPortrait = React.memo(function CedricPortrait({ mood = "normal", size = "sm", onClick }) {
   const dim = size === "lg" ? "w-28 h-28" : "w-16 h-16";
+  const imgSrc = CEDRIC_IMAGES[mood] || CEDRIC_IMAGES.normal;
   return (
-    <div className={`${dim} rounded-2xl overflow-hidden border-2 border-[#2dd4bf] bg-gradient-to-b from-[#1d3b3c] to-[#181310] shrink-0`}>
-      <svg viewBox="0 0 120 120" className="w-full h-full block">
-        <path d="M18 120 C22 86, 40 78, 60 78 C80 78, 98 86, 102 120 Z" fill="#294344" stroke="#1c1612" strokeWidth="2.2" />
-        <path d="M46 80 L60 100 L74 80 Z" fill="#efe3c6" stroke="#1c1612" strokeWidth="1.5" />
-        <ellipse cx="60" cy="50" rx="20" ry="23" fill="#eed6c2" stroke="#2e231c" strokeWidth="2.2" />
-        <path d="M36 45 C38 19, 82 19, 84 45 C75 29, 62 28, 51 35 C44 29, 39 36, 36 45 Z" fill="#4e3d33" stroke="#2e231c" strokeWidth="2" />
-        <path d="M40 47 Q47 45 53 47" stroke="#2e231c" strokeWidth="2" fill="none" />
-        <path d="M67 47 Q73 45 80 47" stroke="#2e231c" strokeWidth="2" fill="none" />
-        <circle cx="47" cy="53" r="2.7" fill="#1e4a50" />
-        <circle cx="73" cy="53" r="2.7" fill="#1e4a50" />
-        <path d="M52 67 Q60 69 68 67" stroke="#6f4f42" strokeWidth="2" fill="none" strokeLinecap="round" />
-      </svg>
+    <div
+      onClick={onClick}
+      className={`${dim} rounded-2xl overflow-hidden border-2 border-[#2dd4bf] bg-[#181310] shadow-md shrink-0 ${
+        onClick ? "cursor-pointer" : ""
+      }`}
+    >
+      <img src={imgSrc} alt="セドリック" className="w-full h-full object-cover object-top pixel-art select-none" draggable={false} />
     </div>
   );
 });
@@ -448,6 +451,7 @@ function GameApp() {
     preloadImages([
       "/images/title_desk_empty.jpg",
       ...Object.values(CHLOE_IMAGES),
+      ...Object.values(CEDRIC_IMAGES),
       ...Object.values(SCENE_IMAGES),
     ]);
   }, []);
@@ -564,6 +568,15 @@ function GameApp() {
   const scanTimerRef = useRef(null);
   const shakeCardTimerRef = useRef(null);
   const fxSeqRef = useRef(0);
+
+  const isPrequel = modeId === "prequel";
+  const sayLine = useCallback((mood, text, chloeText = null, chloeMood = "warn", trueShock = false) => {
+    if (isPrequel) {
+      updateMsg("セドリック", mood, text, false);
+    } else {
+      updateMsg("クロエ", chloeMood, chloeText ?? text, trueShock);
+    }
+  }, [isPrequel, updateMsg]);
 
   const clearCardEffects = useCallback(() => {
     if (burstTimerRef.current) { clearTimeout(burstTimerRef.current); burstTimerRef.current = null; }
@@ -789,7 +802,7 @@ function GameApp() {
       const fakeIdx = quests.findIndex((q) => q.serialDupRole === "fake" && q.serialDupCode === activeQuest.serialDupCode);
       if (activeQuest.serialDupResolved) {
         foley.paperFlip();
-        updateMsg("クロエ", "normal", fakeIdx >= 0 ? `この票の控番号は正規よ。重複していた【依頼${fakeIdx + 1}】のほうを確認しなさい。` : "この票の控番号は正規よ。重複していた別票のほうを確認しなさい。", false);
+        sayLine("think", fakeIdx >= 0 ? `この票の控番号は正規だ。重複していた【依頼${fakeIdx + 1}】のほうを洗うぞ。` : "この票の控番号は正規だ。重複していた別票のほうを洗うぞ。", fakeIdx >= 0 ? `この票の控番号は正規よ。重複していた【依頼${fakeIdx + 1}】のほうを確認しなさい。` : "この票の控番号は正規よ。重複していた別票のほうを確認しなさい。", "normal", false);
         return;
       }
       foley.contradictionDing();
@@ -815,7 +828,7 @@ function GameApp() {
         }
         return q;
       }));
-      updateMsg("クロエ", "soft", fakeIdx >= 0 ? `お見事！ 控を照合したら、こちらは正規の控えよ。重複していた【依頼${fakeIdx + 1}】が複写の偽物だったわ！` : "お見事！ 控の重複を見抜いたわね。別票の偽造を暴いたわ！", false);
+      sayLine("soft", fakeIdx >= 0 ? `いい目だ。照合してみたら、重複していた【依頼${fakeIdx + 1}】が複写の偽物だったぞ。` : "いい目だ。控の重複を見抜いたな。", fakeIdx >= 0 ? `お見事！ 控を照合したら、こちらは正規の控えよ。重複していた【依頼${fakeIdx + 1}】が複写の偽物だったわ！` : "お見事！ 控の重複を見抜いたわね。別票の偽造を暴いたわ！", "soft", false);
       return;
     }
 
@@ -863,18 +876,18 @@ function GameApp() {
       if (relics.includes("magnifier")) { setGold((g) => g + 10); setNetRevenue((r) => r + 10); foley.coinClink(); }
 
       if (revealBait && !activeQuest.baitRevealed) {
-        updateMsg("クロエ", "smug", "……やけに大げさな依頼文ね。腕利きをここに釘付けにするための釣りかもしれないわよ。断るか、手が空いた子に軽く流させましょ。", false);
+        sayLine("warn", "……派手すぎる文面だ。腕利きを釘付けにする釣りかもしれない。断るか、手が空いた者に軽く流させよう。", "……やけに大げさな依頼文ね。腕利きをここに釘付けにするための釣りかもしれないわよ。断るか、手が空いた子に軽く流させましょ。", "smug", false);
       } else if (isContra) {
-        updateMsg("クロエ", "soft", `お見事！ ${anom.memo}！ 他の依頼と見比べて矛盾を暴いたわね。`, false);
+        sayLine("soft", `見つけたな。${anom.memo}。他の票と突き合わせた甲斐があった。`, `お見事！ ${anom.memo}！ 他の依頼と見比べて矛盾を暴いたわね。`, "soft", false);
       } else if (zoneKey === "seal" && anom.sealVariant && SEAL_ANOMALIES[anom.sealVariant]) {
-        updateMsg("クロエ", "soft", SEAL_ANOMALIES[anom.sealVariant].praise, false);
+        sayLine("warn", `封蝋に引っかかる点がある。${anom.memo}。`, SEAL_ANOMALIES[anom.sealVariant].praise, "soft", false);
       } else if (isHazardOnly) {
         const extraHint = !allFound ? " ……ついでに書類の別の箇所も念のため見ておきなさい。" : "";
-        updateMsg("クロエ", "smug", `ちゃんと読み取ったわね、タグの書き漏れよ。${anom.memo}${extraHint}`, false);
+        sayLine("think", `書き漏れを拾ったな。${anom.memo}${extraHint}`, `ちゃんと読み取ったわね、タグの書き漏れよ。${anom.memo}${extraHint}`, "smug", false);
       } else if (allFound) {
-        updateMsg("クロエ", "soft", `よく見抜いたわね。${anom.memo}。余計な手間をかけずに済んだわ。`, false);
+        sayLine("soft", `押さえたぞ。${anom.memo}。無駄足を踏まずに済む。`, `よく見抜いたわね。${anom.memo}。余計な手間をかけずに済んだわ。`, "soft", false);
       } else {
-        updateMsg("クロエ", "smug", `目が利くじゃない。${anom.memo}。……まだ別の箇所にも気になるところがありそうね。`, false);
+        sayLine("think", `悪くない。${anom.memo}。……まだ別の箇所にも引っかかりがあるな。`, `目が利くじゃない。${anom.memo}。……まだ別の箇所にも気になるところがありそうね。`, "smug", false);
       }
       if (isTut && tutStep === 2 && selIdx === 1 && (zoneKey === "header_stamp" || zoneKey === "seal" || zoneKey === "client")) setTutStep(3);
       if (isTut && tutStep === 4 && selIdx === 2 && zoneKey === "body") setTutStep(5);
@@ -884,7 +897,7 @@ function GameApp() {
         ...q, missCount: (q.missCount || 0) + 1,
         missedZones: (q.missedZones || []).includes(zoneKey) ? q.missedZones : [...(q.missedZones || []), zoneKey],
       } : q)));
-      updateMsg("クロエ", "warn", ap > 0 ? "そこは問題なさそうね。この依頼の直接検分はここまでよ。続きが気になるなら【調べる◆】で裏を取りなさい。" : "そこは問題なさそうね。今日はもう調査の余力がないから、今ある材料で決めなさい。", false);
+      sayLine("think", ap > 0 ? "そこは外れだ。直接の検分はここまでにして、裏を取るなら【調べる◆】を使え。" : "そこは外れだ。余力もない、今ある材料で判断しよう。", ap > 0 ? "そこは問題なさそうね。この依頼の直接検分はここまでよ。続きが気になるなら【調べる◆】で裏を取りなさい。" : "そこは問題なさそうね。今日はもう調査の余力がないから、今ある材料で決めなさい。", "warn", false);
     }
   };
 
@@ -906,7 +919,7 @@ function GameApp() {
     } : q)));
     if (isTut && tutStep === 2 && selIdx === 1) setTutStep(3);
     if (isTut && tutStep === 4 && selIdx === 2) setTutStep(5);
-    updateMsg("クロエ", activeQuest.isBait || activeQuest.isShady ? "shock" : "smug", activeQuest.isBait ? "危なかったわね……大げさな依頼文は陽動の疑いよ。" : activeQuest.isShady ? "ここに首を突っ込むと、査察局に目をつけられるわよ。" : "確認完了。この書類に不自然な点はないわ。", false);
+    sayLine(activeQuest.isBait || activeQuest.isShady ? "warn" : "normal", activeQuest.isBait ? "危ないところだったな……大げさな依頼文は陽動の匂いがする。" : activeQuest.isShady ? "厄介な筋だ。ここに深入りすると上の目が向く。" : "確認完了。表向きの書類に不自然な点はない。", activeQuest.isBait ? "危なかったわね……大げさな依頼文は陽動の疑いよ。" : activeQuest.isShady ? "ここに首を突っ込むと、査察局に目をつけられるわよ。" : "確認完了。この書類に不自然な点はないわ。", activeQuest.isBait || activeQuest.isShady ? "shock" : "smug", false);
   };
 
   const actPrep = () => {
@@ -915,7 +928,7 @@ function GameApp() {
     const tag = activeQuest.revealedTags[0];
     foley.slash(); fireBurst("#b88a3b", "38%", "55%"); showFloat(`-${DANGER_TAGS[tag].label}`, "#b88a3b");
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, preppedTag: tag } : q)));
-    updateMsg("クロエ", "smug", `先遣を出して、${DANGER_TAGS[tag].label}の懸念を潰しておいたわ。`, false);
+    sayLine("normal", `先遣を回して、${DANGER_TAGS[tag].label}の芽は先に潰しておいた。`, `先遣を出して、${DANGER_TAGS[tag].label}の懸念を潰しておいたわ。`, "smug", false);
   };
 
   const actBackup = () => {
@@ -1455,7 +1468,7 @@ function GameApp() {
             <main className="flex-1 flex flex-col p-2 gap-1.5 overflow-hidden">
               <div onClick={finishTypingNow} className="min-h-[88px] h-auto shrink-0 flex items-center gap-2.5 bg-[#211914]/95 border border-[#3f3126] rounded-xl px-2.5 py-2 cursor-pointer">
                 {deskMsg.speaker === "セドリック" ? (
-                  <CedricPortrait size="md" />
+                  <CedricPortrait mood={deskMsg.mood} size="md" onClick={(e) => { e.stopPropagation(); foley.paperFlip(); updateMsg("セドリック", "soft", "焦るな。番号と印を突き合わせれば、必ず尻尾は掴める。", false); }} />
                 ) : (
                   <AnimatedChloe
                     mood={deskMsg.speaker === "クロエ" ? deskMsg.mood : "normal"}
@@ -1483,7 +1496,19 @@ function GameApp() {
                         if (isTut && activeTut && i !== selIdx && !isTutTabTarget && activeTut.target !== "close") return blockTutOffTarget();
                         foley.paperFlip(); clearCardEffects(); setSelIdx(i);
                         if (!isTut && quests[i]) {
-                          updateMsg("クロエ", "think", buildChloeNuance(quests[i], { day, allQuests: quests }), false);
+                          if (isPrequel) {
+                            const qSel = quests[i];
+                            const cedricText = qSel.declined
+                              ? "却下済みの控えだ。ここにこれ以上時間を食うな。"
+                              : qSel.isBait
+                              ? "条件がうますぎるな。裏があるか、軽く流すか見極めよう。"
+                              : qSel.tags?.length
+                              ? `${qSel.area}の匂いが濃い。現場の備えを怠るなよ。`
+                              : `${qSel.area}の票だ。控番号と名義の筋を通しておこう。`;
+                            updateMsg("セドリック", qSel.isBait ? "warn" : "normal", cedricText, false);
+                          } else {
+                            updateMsg("クロエ", "think", buildChloeNuance(quests[i], { day, allQuests: quests }), false);
+                          }
                         }
                         if (isTut && tutStep === 1 && i === 1) setTutStep(2);
                         if (isTut && tutStep === 3 && i === 2) setTutStep(4);
@@ -1793,7 +1818,7 @@ function GameApp() {
 
             {eveningStory && (
               <div className="mb-2 p-2.5 rounded-xl bg-[#211914] border border-[#b88a3b]/40 flex items-center gap-2.5">
-                {eveningStory.speaker === "セドリック" ? <CedricPortrait size="sm" /> : <AnimatedChloe mood={eveningStory.mood} size="sm" />}
+                {eveningStory.speaker === "セドリック" ? <CedricPortrait mood={eveningStory.mood} size="sm" /> : <AnimatedChloe mood={eveningStory.mood} size="sm" />}
                 <div className="min-w-0 flex-1">
                   <span className="inline-block px-1.5 rounded bg-[#8e2a2b] text-[9px] font-black mb-0.5">{eveningStory.speaker}</span>
                   <p className="text-[11.5px] font-serif leading-snug text-[#f5ecd7]">{eveningStory.text}</p>
