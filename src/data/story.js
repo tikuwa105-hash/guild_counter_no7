@@ -74,6 +74,65 @@ export const DAY_QUEST_TENDENCIES = {
   7: { shadyBoost: 0.14, baitChance: 0.55, contradictionBias: ["area", "serial", "client"] },
 };
 
+export const PREQUEL_DAYS = {
+  1: {
+    chapter: "外伝・第1幕：雨の北坑道",
+    sceneKey: "prequel_rain",
+    lines: [
+      { speaker: "セドリック", mood: "warn", text: "雨脚が強くなってきたな。北坑道から戻された控に、番号規則が乱れている票が混じっている。濡れる前に洗うぞ。" },
+      { speaker: "クロエ", mood: "smug", text: "セドリック、あんたは相変わらず段取りが荒いわね。……でも、その背中があると少しだけ息がしやすいわ。" },
+    ],
+  },
+  2: {
+    chapter: "外伝・第2幕：抜け落ちた頁",
+    sceneKey: "day2_ledger",
+    lines: [
+      { speaker: "セドリック", mood: "think", text: "昨夜の搬出控えを見比べたが、二枚だけ筆跡と控番号の帯がズレている。誰かが台帳から頁を抜いたな。" },
+      { speaker: "クロエ", mood: "warn", text: "こっちの控えもよ。承認印と区画コードが噛み合わない票が増えてきた。……いよいよ、ただの書き損じじゃなくなってきたわね。" },
+    ],
+  },
+  3: {
+    chapter: "外伝・第3幕：雨に紛れた釣り餌",
+    sceneKey: "day3_bait",
+    lines: [
+      { speaker: "セドリック", mood: "warn", text: "酒場で北坑道の封鎖話が出回り始めた。焦った連中が、高報酬の陽動を混ぜて俺たちの目を逸らそうとしている。" },
+      { speaker: "クロエ", mood: "think", text: "派手な文面に腕利きを釘付けにする手口ね。……あんたが現場の勘で拾って、私が帳簿の数字で弾く。いつもの分担で行くわよ。" },
+    ],
+  },
+  4: {
+    chapter: "外伝・第4幕：冷めかけた珈琲",
+    sceneKey: "day4_coffee",
+    lines: [
+      { speaker: "セドリック", mood: "soft", text: "ほら、淹れ直しておいたぞ。今日はやけに冷える。少しだけ手を休めろ、クロエ。" },
+      { speaker: "クロエ", mood: "soft", text: "……ありがと。あんた、こういう時だけ妙に気が利くのよね。二年前の事故の控、インクの乾き方が昨日と同じだったわ。" },
+    ],
+  },
+  5: {
+    chapter: "外伝・第5幕：重なる影",
+    sceneKey: "day5_vaud",
+    lines: [
+      { speaker: "セドリック", mood: "warn", text: "上層部の足音が近づいているな。内部にも、俺たちの動きを外へ流している影がいると見て間違いない。" },
+      { speaker: "クロエ", mood: "warn", text: "査察局が本気なら、ここで曖昧にした方が危ないわ。セドリック、いざという時は私が帳簿を押さえる。" },
+    ],
+  },
+  6: {
+    chapter: "外伝・第6幕：退路のない机",
+    sceneKey: "day6_ink",
+    lines: [
+      { speaker: "セドリック", mood: "think", text: "……聞いてくれ、クロエ。もし明日、上がこの窓口ごと叩き潰しに来たら、お前だけは残れ。俺が外へ出て流れを散らす。" },
+      { speaker: "クロエ", mood: "warn", text: "勝手なこと言わないでよ。……でも、あんたがそう決めた時の目は、昔から止まらないのよね。" },
+    ],
+  },
+  7: {
+    chapter: "外伝・最終幕：消された名簿の先へ",
+    sceneKey: "prequel_end",
+    lines: [
+      { speaker: "セドリック", mood: "soft", text: "これが最後の日だ。集めた控えは、お前の机の奥に預けておく。……もしまた雨が降ったら、この名簿の続きを誰かと見つけてくれ。" },
+      { speaker: "クロエ", mood: "soft", text: "……ええ。約束よ、セドリック。冷めた珈琲の続きは、いつかまた。" },
+    ],
+  },
+};
+
 export const STORY_DAYS = {
   1: {
     chapter: "第1幕：冷めた珈琲と最初の綻び",
@@ -141,13 +200,11 @@ export const STORY_DAYS = {
 
 export function getMorningStory(modeId, day, { totalClears = 0 } = {}) {
   if (modeId === "prequel") {
+    const entry = PREQUEL_DAYS[day] || PREQUEL_DAYS[1];
     return {
-      chapter: `外伝・第${day}日：消された名簿`,
-      sceneKey: day === 1 ? "prequel_rain" : null,
-      lines: [
-        { speaker: "セドリック", mood: "normal", text: "雨脚が強まってきたな。控番号の規則が乱れている票がある、濡れる前に片付けるぞ。" },
-        { speaker: "クロエ", mood: "smug", text: "セドリック、あんたは相変わらず段取りが荒いわね。……でも、その背中があると少しだけ息がしやすいわ。" },
-      ],
+      chapter: entry.chapter,
+      sceneKey: entry.sceneKey,
+      lines: entry.lines,
     };
   }
   if (modeId === "audit") {
@@ -193,12 +250,33 @@ export function getEveningStory({ modeId, day, maxDays, recordsCount = 0, eye = 
     };
   }
   if (modeId === "prequel") {
+    if (day >= maxDays) {
+      return {
+        speaker: "セドリック",
+        mood: "soft",
+        text: recordsCount >= 3
+          ? "上出来だ。この控えがあれば、いずれ誰かが蓋を開けられる。……じゃあな、クロエ。お前はここで前を向いてくれ。"
+          : "名簿の輪郭だけは残せた。俺は少しの間、表から離れる。……無茶はするなよ、クロエ。",
+      };
+    }
+    if (day === 6) {
+      return {
+        speaker: "セドリック",
+        mood: "warn",
+        text: "明日の朝には、おおかた決着がつく。今夜はよく休め。……今まで隣で組んでくれて、ありがとな。",
+      };
+    }
+    if (failsToday > 0) {
+      return {
+        speaker: "セドリック",
+        mood: "warn",
+        text: "少し無理をさせたな。負傷者が出た以上、明日は俺の目でもう一度見直す。気負いすぎるな。",
+      };
+    }
     return {
       speaker: "セドリック",
-      mood: "normal",
-      text: recordsCount >= 3
-        ? "悪くない収穫だ。この控えがあれば、上の連中も黙ってはいない。クロエ、次も頼む。"
-        : "まだ足りない。消された名簿の痕跡を、もう一歩掘り起こす必要がある。",
+      mood: recordsCount >= 2 ? "soft" : "normal",
+      text: `第${day}日の控えは閉じた。集めた証拠は${recordsCount}件――焦るな、俺とお前なら辿り着ける。`,
     };
   }
   if (day >= maxDays) {
