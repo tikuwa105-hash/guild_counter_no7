@@ -1704,6 +1704,7 @@ function GameApp() {
                           <ClientApprovalStamp variant={a.id} size={22} />
                           <span className="font-black leading-none">{a.id}</span>
                           <span className="text-[7.5px] text-[#5c4832] leading-none">{STAMP_LABELS[a.id]}</span>
+                          <span className="text-[8px] font-mono font-black text-[#1e4a50] leading-none mt-0.5">{a.code}</span>
                         </div>
                       ))}
                     </div>
