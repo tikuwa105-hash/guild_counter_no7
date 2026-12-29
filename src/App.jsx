@@ -558,13 +558,19 @@ function GameApp() {
     }
     return def.baseCost;
   }, [hasMedbox]);
-  const usedSupplySlots = useMemo(
-    () => (hasMedbox ? suppliesToday.filter((id) => id !== "tonic").length : suppliesToday.length),
-    [hasMedbox, suppliesToday]
+  const tonicUsedCount = useMemo(
+    () => suppliesToday.filter((id) => id === "tonic").length,
+    [suppliesToday]
   );
+  const maxTonicCount = hasMedbox ? 2 : 1;
+  const tonicRemaining = Math.max(0, maxTonicCount - tonicUsedCount);
   const canBuySupply = useCallback(
-    (id) => !suppliesToday.includes(id) && ((id === "tonic" && hasMedbox) || usedSupplySlots < 2),
-    [hasMedbox, suppliesToday, usedSupplySlots]
+    (id) => {
+      if (suppliesToday.length >= 2) return false;
+      if (id === "tonic") return tonicUsedCount < maxTonicCount;
+      return !suppliesToday.includes(id);
+    },
+    [suppliesToday, tonicUsedCount, maxTonicCount]
   );
   const acceptedCount = quests.filter((q) => !q.declined && q.assignedIds.length > 0).length;
   const isSlotFull = acceptedCount >= 3;
@@ -1176,7 +1182,7 @@ function GameApp() {
 
   const applyTonicBuff = () => {
     const cost = getSupplyCost("tonic");
-    if (!activeQuest || activeQuest.declined || gold < cost || !canBuySupply("tonic")) return;
+    if (!activeQuest || activeQuest.declined || activeQuest.supplies.includes("tonic_buff") || gold < cost || !canBuySupply("tonic")) return;
     foley.potionFizz(); setGold((g) => g - cost); setNetRevenue((r) => r - cost); setSuppliesToday((p) => [...p, "tonic"]);
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, supplies: [...q.supplies, "tonic_buff"] } : q)));
     setTonicOpen(false); setSupplyOpen(false); showFloat("+補強", "#b88a3b");
@@ -1185,7 +1191,10 @@ function GameApp() {
   const buySupply = (s) => {
     const cost = getSupplyCost(s);
     if (!activeQuest || activeQuest.declined || !canBuySupply(s.id) || gold < cost) return;
-    if (s.id === "tonic" && visibleAdvs.some((a) => a.status !== "fresh")) { setTonicOpen(true); return; }
+    if (s.id === "tonic") {
+      if (visibleAdvs.some((a) => a.status !== "fresh")) { setTonicOpen(true); return; }
+      if (activeQuest.supplies.includes("tonic_buff")) return;
+    }
     if (s.id === "gear") foley.coinClink(); else if (s.id === "tonic") foley.potionFizz(); else foley.whistle();
     setGold((g) => g - cost); setNetRevenue((r) => r - cost); setSuppliesToday((p) => [...p, s.id]);
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, supplies: [...q.supplies, s.id === "tonic" ? "tonic_buff" : s.id] } : q)));
@@ -1194,12 +1203,12 @@ function GameApp() {
 
   const applyTonicTo = (id) => {
     const cost = getSupplyCost("tonic");
-    if (gold < cost || !canBuySupply("tonic")) return;
     const target = rosterMap[id];
+    if (!target || target.status === "fresh" || gold < cost || !canBuySupply("tonic")) return;
     foley.potionFizz(); setGold((g) => g - cost); setNetRevenue((r) => r - cost); setSuppliesToday((p) => [...p, "tonic"]);
     setRoster((prev) => prev.map((a) => (a.id === id ? { ...a, status: "fresh", treatedByPotion: true } : a)));
     setTonicOpen(false); setSupplyOpen(false); showFloat("+全快", "#48a878");
-    if (target) updateMsg(target.name, "soft", "「助かった……！ これで今日も現場に出られる」", false);
+    updateMsg(target.name, "soft", "「助かった……！ これで今日も現場に出られる」", false);
   };
 
   const toggleDecline = () => {
@@ -2090,7 +2099,7 @@ function GameApp() {
                       <div className="text-[7.5px] opacity-80">危険1つ消去</div>
                     </button>
                     <button onClick={() => { foley.paperFlip(); setSupplyOpen(true); setTonicOpen(false); }} disabled={activeQuest.declined || (isTut && !!activeTut)} className="py-1 rounded-lg bg-[#efe3c6] text-[#2e231c] border border-[#b88a3b] disabled:opacity-40 text-center transition">
-                      <div className="text-[10px] font-black flex items-center justify-center gap-1"><Icon name="coin" className="w-[14px] h-[14px] text-[#b88a3b] shrink-0" /><span>支給品 {usedSupplySlots}/2</span></div>
+                      <div className="text-[10px] font-black flex items-center justify-center gap-1"><Icon name="coin" className="w-[14px] h-[14px] text-[#b88a3b] shrink-0" /><span>支給品 {suppliesToday.length}/2</span></div>
                       <div className="text-[7.5px] opacity-80">資金で備える</div>
                     </button>
                     <button onClick={toggleDecline} className={`py-1 rounded-lg border text-center transition ${activeTut?.target === "decline" && selIdx === 1 ? tutGuideRing : ""} ${activeQuest.declined ? "bg-[#2e231c] text-[#f5ecd7] border-[#2e231c]" : "bg-[#f5ecd7] text-[#8e2a2b] border-[#8e2a2b]"}`}>
@@ -2191,52 +2200,70 @@ function GameApp() {
               </div>
             )}
 
-            {supplyOpen && (
-              <div className="absolute inset-0 z-40 bg-black/60 flex items-end" onClick={() => setSupplyOpen(false)}>
-                <div className="w-full paper-grain text-[#2e231c] rounded-t-2xl border-t-2 border-[#b88a3b] p-3.5 space-y-2" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex items-center justify-between">
-                    <span className="font-serif font-black text-sm">支給品（本日 {usedSupplySlots}/2{hasMedbox ? "・薬湯枠外" : ""}）</span>
-                    <button onClick={() => setSupplyOpen(false)} className="w-6 h-6 rounded bg-[#2e231c] text-[#f5ecd7] flex items-center justify-center"><Icon name="x" className="w-3.5 h-3.5" /></button>
-                  </div>
-                  {SUPPLIES.map((s) => {
-                    const cost = getSupplyCost(s);
-                    const used = suppliesToday.includes(s.id);
-                    const freeSlot = s.id === "tonic" && hasMedbox;
-                    return (
-                      <button key={s.id} disabled={!canBuySupply(s.id) || gold < cost} onClick={() => buySupply(s)} className="w-full p-2.5 rounded-xl bg-[#efe3c6] border border-[#c8b89b] disabled:opacity-40 flex items-center justify-between text-left">
-                        <div><div className="text-xs font-black">{s.name}{used ? "（本日済）" : freeSlot ? "（枠外）" : ""}</div><div className="text-[10px] text-[#5a4232]">{s.desc}</div></div>
-                        <span className="text-xs font-black text-[#8e2a2b] shrink-0 flex items-center gap-0.5"><Icon name="coin" className="w-3.5 h-3.5" />{cost}G</span>
-                      </button>
-                    );
-                  })}
-                  {tonicOpen && (
-                    <div className="p-2 rounded-xl bg-[#2e231c] text-[#f5ecd7]">
-                      <div className="text-[9.5px] font-bold text-[#cbb899] mb-1.5">回復対象を選択（選んだ者を全快）</div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {visibleAdvs
-                          .filter((a) => a.status !== "fresh")
-                          .sort((a, b) => (a.status === "injured" ? 0 : 1) - (b.status === "injured" ? 0 : 1))
-                          .map((a) => {
-                            const isInjured = a.status === "injured";
-                            return (
-                              <button
-                                key={a.id}
-                                onClick={() => applyTonicTo(a.id)}
-                                className={`px-2.5 py-1 rounded text-[10px] font-bold ${
-                                  isInjured ? "bg-[#8e2a2b] text-[#f5ecd7]" : "bg-[#1e4a50] text-[#f5ecd7]"
-                                }`}
-                              >
-                                {a.name}（{a.rank}・{isInjured ? "負傷" : "疲労"}）
-                              </button>
-                            );
-                          })}
-                        <button onClick={applyTonicBuff} className="px-2.5 py-1 rounded bg-[#b88a3b] text-[#1d1815] text-[10px] font-black">この依頼に補強を付ける</button>
-                      </div>
+            {supplyOpen && (() => {
+              const hasRecoverableAdv = visibleAdvs.some((a) => a.status !== "fresh");
+              const activeHasTonicBuff = Boolean(activeQuest?.supplies?.includes("tonic_buff"));
+              return (
+                <div className="absolute inset-0 z-40 bg-black/60 flex items-end" onClick={() => setSupplyOpen(false)}>
+                  <div className="w-full paper-grain text-[#2e231c] rounded-t-2xl border-t-2 border-[#b88a3b] p-3.5 space-y-2" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center justify-between">
+                      <span className="font-serif font-black text-sm">支給品（本日 {suppliesToday.length}/2）</span>
+                      <button onClick={() => setSupplyOpen(false)} className="w-6 h-6 rounded bg-[#2e231c] text-[#f5ecd7] flex items-center justify-center"><Icon name="x" className="w-3.5 h-3.5" /></button>
                     </div>
-                  )}
+                    {SUPPLIES.map((s) => {
+                      const cost = getSupplyCost(s);
+                      const isTonic = s.id === "tonic";
+                      const usedUp = isTonic ? tonicRemaining <= 0 : suppliesToday.includes(s.id);
+                      const blockedBySameQuestBuff = isTonic && !hasRecoverableAdv && activeHasTonicBuff;
+                      const badgeText = usedUp
+                        ? "（本日済）"
+                        : blockedBySameQuestBuff
+                        ? "（この依頼は補強済）"
+                        : isTonic && hasMedbox
+                        ? `（残り${tonicRemaining}回）`
+                        : "";
+                      return (
+                        <button key={s.id} disabled={!canBuySupply(s.id) || blockedBySameQuestBuff || gold < cost} onClick={() => buySupply(s)} className="w-full p-2.5 rounded-xl bg-[#efe3c6] border border-[#c8b89b] disabled:opacity-40 flex items-center justify-between text-left">
+                          <div><div className="text-xs font-black">{s.name}{badgeText}</div><div className="text-[10px] text-[#5a4232]">{s.desc}</div></div>
+                          <span className="text-xs font-black text-[#8e2a2b] shrink-0 flex items-center gap-0.5"><Icon name="coin" className="w-3.5 h-3.5" />{cost}G</span>
+                        </button>
+                      );
+                    })}
+                    {tonicOpen && (
+                      <div className="p-2 rounded-xl bg-[#2e231c] text-[#f5ecd7]">
+                        <div className="text-[9.5px] font-bold text-[#cbb899] mb-1.5">回復対象を選択（選んだ者を全快）</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {visibleAdvs
+                            .filter((a) => a.status !== "fresh")
+                            .sort((a, b) => (a.status === "injured" ? 0 : 1) - (b.status === "injured" ? 0 : 1))
+                            .map((a) => {
+                              const isInjured = a.status === "injured";
+                              return (
+                                <button
+                                  key={a.id}
+                                  onClick={() => applyTonicTo(a.id)}
+                                  className={`px-2.5 py-1 rounded text-[10px] font-bold ${
+                                    isInjured ? "bg-[#8e2a2b] text-[#f5ecd7]" : "bg-[#1e4a50] text-[#f5ecd7]"
+                                  }`}
+                                >
+                                  {a.name}（{a.rank}・{isInjured ? "負傷" : "疲労"}）
+                                </button>
+                              );
+                            })}
+                          <button
+                            disabled={activeHasTonicBuff}
+                            onClick={applyTonicBuff}
+                            className="px-2.5 py-1 rounded bg-[#b88a3b] text-[#1d1815] text-[10px] font-black disabled:opacity-40"
+                          >
+                            {activeHasTonicBuff ? "この依頼は補強済" : "この依頼に補強を付ける"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {accusationOpen && (
               <div className="absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-3">
