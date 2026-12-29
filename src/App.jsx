@@ -40,7 +40,6 @@ import SceneCard from "./components/SceneCard";
 import EndingScreen from "./components/EndingScreen";
 import CodexScreen from "./components/CodexScreen";
 
-
 // ============================================================================
 // INLINE SVGs, SOLID 58x58 WAX SEAL & CALM ANIMATED CHLOE
 // ============================================================================
@@ -436,6 +435,7 @@ function GameApp() {
   const [maxStreakToday, setMaxStreakToday] = useState(0);
   const [missCountToday, setMissCountToday] = useState(0);
   const morningComboNoteRef = useRef(null);
+  const magnifierHitsRef = useRef(0);
   const usedRareIdsRef = useRef(new Set());
   const accusationPendingRef = useRef(false);
   const [reportTitles, setReportTitles] = useState([]);
@@ -544,10 +544,28 @@ function GameApp() {
   const visibleAdvs = useMemo(() => [...coreIds, ...unlockedReserveIds].map((id) => rosterMap[id]).filter(Boolean), [coreIds, unlockedReserveIds, rosterMap]);
   const remainingReserves = useMemo(() => reserveIds.filter((id) => !unlockedReserveIds.includes(id)).map((id) => rosterMap[id]).filter(Boolean), [reserveIds, unlockedReserveIds, rosterMap]);
   const callableReserves = useMemo(() => remainingReserves.filter((a) => a.status !== "injured"), [remainingReserves]);
+  const hasMedbox = relics.includes("medbox");
   const backupUnlockCost = useMemo(() => {
-    const baseCost = unlockedReserveIds.length === 0 ? 25 : 50;
-    return relics.includes("rosterbook") ? Math.max(10, baseCost - 10) : baseCost;
-  }, [unlockedReserveIds.length, relics]);
+    const baseCost = 50;
+    return relics.includes("rosterbook") ? Math.max(10, baseCost - 20) : baseCost;
+  }, [relics]);
+  const getSupplyCost = useCallback((supplyOrId) => {
+    const id = typeof supplyOrId === "string" ? supplyOrId : supplyOrId?.id;
+    const def = SUPPLIES.find((x) => x.id === id);
+    if (!def) return 0;
+    if (id === "tonic" && hasMedbox) {
+      return Math.floor(def.baseCost / 2);
+    }
+    return def.baseCost;
+  }, [hasMedbox]);
+  const usedSupplySlots = useMemo(
+    () => (hasMedbox ? suppliesToday.filter((id) => id !== "tonic").length : suppliesToday.length),
+    [hasMedbox, suppliesToday]
+  );
+  const canBuySupply = useCallback(
+    (id) => !suppliesToday.includes(id) && ((id === "tonic" && hasMedbox) || usedSupplySlots < 2),
+    [hasMedbox, suppliesToday, usedSupplySlots]
+  );
   const acceptedCount = quests.filter((q) => !q.declined && q.assignedIds.length > 0).length;
   const isSlotFull = acceptedCount >= 3;
   const isQuestAutoSkipped = (q) => isSlotFull && !q.declined && q.assignedIds.length === 0;
@@ -695,6 +713,7 @@ function GameApp() {
     setKeenStreakToday(0);
     setMaxStreakToday(0);
     setMissCountToday(0);
+    magnifierHitsRef.current = 0;
     setQuests(qs);
     setSelIdx(0);
 
@@ -741,6 +760,7 @@ function GameApp() {
     setRoster(initRoster); setCoreIds(cIds); setReserveIds(rIds); setSummonedIds([]); setUnlockedReserveIds([]);
     setAccusationDone(false); setAccusationOpen(false); setAccusationResult(null); setPendingEnding(null);
     morningComboNoteRef.current = null; setReportTitles([]);
+    magnifierHitsRef.current = 0;
     usedRareIdsRef.current = new Set();
     accusationPendingRef.current = false;
     setStats({ greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0, keenTotal: 0, garethMiyuWon: false, finalCleared: false, finalDeclined: false, earlyCause: null });
@@ -762,7 +782,7 @@ function GameApp() {
     ];
     setIsTut(true); setTutStep(1); setModeId("main"); setDiffRank(1);
     setDay(1); setMaxDays(7); setGold(140); setCredit(4); setMaxCredit(4); setEye(0); setAp(3);
-    setSuppliesToday([]); setRelics([]); setRecords([]); setKeenHitsToday(0); setKeenStreakToday(0); setMaxStreakToday(0); setMissCountToday(0); morningComboNoteRef.current = null; setReportTitles([]); usedRareIdsRef.current = new Set(); accusationPendingRef.current = false;
+    setSuppliesToday([]); setRelics([]); setRecords([]); setKeenHitsToday(0); setKeenStreakToday(0); setMaxStreakToday(0); setMissCountToday(0); morningComboNoteRef.current = null; setReportTitles([]); magnifierHitsRef.current = 0; usedRareIdsRef.current = new Set(); accusationPendingRef.current = false;
     setSceneModal(null); setEveningStory(null);
     setInspectMode(false); setSupplyOpen(false); setTonicOpen(false); setRulesOpen(false); setModal(null);
     clearCardEffects();
@@ -848,11 +868,14 @@ function GameApp() {
         sayLine("think", fakeIdx >= 0 ? `この票の控番号は正規だ。重複していた【依頼${fakeIdx + 1}】のほうを洗うぞ。` : "この票の控番号は正規だ。重複していた別票のほうを洗うぞ。", fakeIdx >= 0 ? `この票の控番号は正規よ。重複していた【依頼${fakeIdx + 1}】のほうを確認しなさい。` : "この票の控番号は正規よ。重複していた別票のほうを確認しなさい。", "normal", false);
         return;
       }
+      const magBonus = relics.includes("magnifier") && magnifierHitsRef.current < 3;
+      if (magBonus) magnifierHitsRef.current += 1;
       foley.contradictionDing();
       fireBurst("#b88a3b", "50%", "40%");
-      showFloat("重複発覚！ +10G", "#f59e0b");
-      setGold((g) => g + 10);
-      setNetRevenue((r) => r + 10);
+      showFloat(magBonus ? "重複発覚！ +20G（拡大鏡込）" : "重複発覚！ +10G", "#f59e0b");
+      setGold((g) => g + 10 + (magBonus ? 10 : 0));
+      setNetRevenue((r) => r + 10 + (magBonus ? 10 : 0));
+      if (magBonus) foley.coinClink();
       setKeenHitsToday((c) => c + 1);
       setKeenStreakToday((s) => {
         const nextS = s + 1;
@@ -860,7 +883,6 @@ function GameApp() {
         return nextS;
       });
       setStats((s) => ({ ...s, keenTotal: s.keenTotal + 1 }));
-      if (relics.includes("magnifier")) { setGold((g) => g + 10); setNetRevenue((r) => r + 10); foley.coinClink(); }
 
       setQuests((prev) => prev.map((q, i) => {
         if (i === selIdx) return { ...q, serialDupResolved: true };
@@ -928,23 +950,28 @@ function GameApp() {
       const isBaitZoneHit = anom.kind === "bait";
       const isBoost = activeQuest.baitType === "boost";
 
+      const magBonus = relics.includes("magnifier") && magnifierHitsRef.current < 3;
+      if (magBonus) magnifierHitsRef.current += 1;
+      const magSuffix = magBonus ? "（拡大鏡+10G）" : "";
+
       if (isBaitZoneHit && !activeQuest.baitRevealed) {
         if (isBoost) {
           foley.matchChime();
           fireBurst("#1e4a50", "50%", "40%");
-          showFloat("隠れ報奨を見抜いた！", "#5eead4");
+          showFloat(`隠れ報奨を見抜いた！${magSuffix}`, "#5eead4");
         } else {
           foley.baitReveal();
           fireBurst("#b88a3b", "50%", "40%");
-          showFloat("陽動を見抜いた！", "#f59e0b");
+          showFloat(`陽動を見抜いた！${magSuffix}`, "#f59e0b");
         }
       } else if (isContra) {
-        foley.contradictionDing(); fireBurst("#b88a3b", "50%", "40%"); showFloat("矛盾見破り！ +10G", "#f59e0b");
+        foley.contradictionDing(); fireBurst("#b88a3b", "50%", "40%");
+        showFloat(magBonus ? "矛盾見破り！ +20G（拡大鏡込）" : "矛盾見破り！ +10G", "#f59e0b");
         setGold((g) => g + 10); setNetRevenue((r) => r + 10);
       } else if (isHazardOnly) {
-        foley.spotHit(); fireBurst("#1e4a50", "50%", "45%"); showFloat("危険を察知！", "#5eead4");
+        foley.spotHit(); fireBurst("#1e4a50", "50%", "45%"); showFloat(`危険を察知！${magSuffix}`, "#5eead4");
       } else {
-        foley.spotHit(); fireBurst("#8e2a2b", "50%", "45%"); showFloat("不審を見抜いた！", "#f59e0b");
+        foley.spotHit(); fireBurst("#8e2a2b", "50%", "45%"); showFloat(`不審を見抜いた！${magSuffix}`, "#f59e0b");
       }
 
       const nextFound = [...activeQuest.foundZones, zoneKey];
@@ -978,7 +1005,7 @@ function GameApp() {
         return nextS;
       });
       setStats((s) => ({ ...s, keenTotal: s.keenTotal + 1 }));
-      if (relics.includes("magnifier")) { setGold((g) => g + 10); setNetRevenue((r) => r + 10); foley.coinClink(); }
+      if (magBonus) { setGold((g) => g + 10); setNetRevenue((r) => r + 10); foley.coinClink(); }
 
       if (revealBait && !activeQuest.baitRevealed) {
         if (isBoost) {
@@ -1148,28 +1175,28 @@ function GameApp() {
   };
 
   const applyTonicBuff = () => {
-    const cost = relics.includes("medbox") ? 20 : 40;
-    if (!activeQuest || activeQuest.declined || gold < cost || suppliesToday.includes("tonic") || suppliesToday.length >= 2) return;
-    foley.potionFizz(); setGold((g) => g - cost); setSuppliesToday((p) => [...p, "tonic"]);
+    const cost = getSupplyCost("tonic");
+    if (!activeQuest || activeQuest.declined || gold < cost || !canBuySupply("tonic")) return;
+    foley.potionFizz(); setGold((g) => g - cost); setNetRevenue((r) => r - cost); setSuppliesToday((p) => [...p, "tonic"]);
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, supplies: [...q.supplies, "tonic_buff"] } : q)));
     setTonicOpen(false); setSupplyOpen(false); showFloat("+補強", "#b88a3b");
   };
 
   const buySupply = (s) => {
-    const cost = s.id === "tonic" && relics.includes("medbox") ? 20 : s.baseCost;
-    if (!activeQuest || activeQuest.declined || suppliesToday.includes(s.id) || suppliesToday.length >= 2 || gold < cost) return;
+    const cost = getSupplyCost(s);
+    if (!activeQuest || activeQuest.declined || !canBuySupply(s.id) || gold < cost) return;
     if (s.id === "tonic" && visibleAdvs.some((a) => a.status !== "fresh")) { setTonicOpen(true); return; }
     if (s.id === "gear") foley.coinClink(); else if (s.id === "tonic") foley.potionFizz(); else foley.whistle();
-    setGold((g) => g - cost); setSuppliesToday((p) => [...p, s.id]);
+    setGold((g) => g - cost); setNetRevenue((r) => r - cost); setSuppliesToday((p) => [...p, s.id]);
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, supplies: [...q.supplies, s.id === "tonic" ? "tonic_buff" : s.id] } : q)));
     showFloat(s.float, "#b88a3b"); setSupplyOpen(false);
   };
 
   const applyTonicTo = (id) => {
-    const cost = relics.includes("medbox") ? 20 : 40;
-    if (gold < cost || suppliesToday.includes("tonic") || suppliesToday.length >= 2) return;
+    const cost = getSupplyCost("tonic");
+    if (gold < cost || !canBuySupply("tonic")) return;
     const target = rosterMap[id];
-    foley.potionFizz(); setGold((g) => g - cost); setSuppliesToday((p) => [...p, "tonic"]);
+    foley.potionFizz(); setGold((g) => g - cost); setNetRevenue((r) => r - cost); setSuppliesToday((p) => [...p, "tonic"]);
     setRoster((prev) => prev.map((a) => (a.id === id ? { ...a, status: "fresh", treatedByPotion: true } : a)));
     setTonicOpen(false); setSupplyOpen(false); showFloat("+全快", "#48a878");
     if (target) updateMsg(target.name, "soft", "「助かった……！ これで今日も現場に出られる」", false);
@@ -1250,15 +1277,18 @@ function GameApp() {
       const skipped = q.declined || q.assignedIds.length === 0;
       if (skipped) {
         if (q.isFinal) finalDeclined = true;
-        if (q.isBait && q.baitRevealed) {
-          const bonus = 10 + (relics.includes("inkwell") ? 15 : 0);
+        const inkBonus = relics.includes("inkwell") ? 20 : 0;
+        if (q.isBait && q.baitRevealed && q.baitType !== "boost") {
+          const bonus = 10 + inkBonus;
           dGold += bonus; dNet += bonus; nextRecords.push(`陽動阻止：${q.title}`);
           return { q, advs: [], stamp: "陽動却下", payLine: `妨害阻止報奨 +${bonus}G`, feeLine: null, net: bonus, note: "陽動工作を見抜いて却下した。" };
         }
-        if (q.shadyRevealed) {
-          const bonus = relics.includes("inkwell") ? 15 : 0;
-          if (bonus > 0) { dGold += bonus; dNet += bonus; }
-          return { q, advs: [], stamp: "見送り", payLine: bonus > 0 ? `整理手当 +${bonus}G` : "報酬 0G", feeLine: null, net: bonus, note: "不審な書類を安全に却下した。" };
+        if (q.shadyRevealed || (q.isBait && q.baitRevealed)) {
+          if (inkBonus > 0) { dGold += inkBonus; dNet += inkBonus; }
+          const skipNote = q.isBait && q.baitType === "boost"
+            ? "隠れ報奨を伴う不審票を見送った。"
+            : "不審な書類を安全に却下した。";
+          return { q, advs: [], stamp: "見送り", payLine: inkBonus > 0 ? `整理手当 +${inkBonus}G` : "報酬 0G", feeLine: null, net: inkBonus, note: skipNote };
         }
         return { q, advs: [], stamp: "見送り", payLine: "報酬 0G", feeLine: null, net: 0, note: "受付枠の上限につき見送った。" };
       }
@@ -1270,6 +1300,7 @@ function GameApp() {
         let f = a.fee;
         if (a.hidden === "thrifty") f = Math.max(3, Math.floor(f / 2));
         if (ev.connected && advs.length >= 2) f = Math.max(4, f - 4);
+        if (relics.includes("rosterbook") && reserveIds.includes(a.id)) f = Math.max(3, f - 3);
         return f;
       };
       const totalFee = advs.reduce((sum, a) => sum + calcAdvFee(a), 0);
@@ -1307,8 +1338,18 @@ function GameApp() {
             dGold += net; dNet += net;
             if (q.baitRevealed) { shadyHandled++; nextRecords.push(`証拠：隠れ報奨（${q.title}）`); pushEye("隠れ報奨案件の突破", 1); }
             else if (q.isShady) { shadyHandled++; pushEye("未検分の不審案件を通過", 1); }
-            advs.forEach((a, idx) => patchAdv(a.id, { status: ev.noSelfFatigue || a.hidden === "iron_lungs" || (idx === 1 && ev.noPartnerFatigue) ? "fresh" : "tired", trust: clamp(a.trust + 1, 0, 3), lastOutcome: isGreat ? "great" : "ok", treatedByPotion: false }));
-            return { q, advs, stamp: "隠れ報奨", payLine: `表示 ${q.reward}G → 実額 +${gross}G`, feeLine, net, note: isGreat ? "実力で押し切り、上乗せ手当まで満額回収した！" : "裏口の手当が上乗せされ実報酬が伸びた。" };
+            const boostTrustGain = 1 + (ev.hasHush ? 1 : 0);
+            const boostTags = [];
+            if (isGreat && ev.proFinisher) boostTags.push("仕事人+20G");
+            if (ev.sticky) boostTags.push("手癖-15G");
+            if (ev.hasHush) boostTags.push("茶菓子で信頼▲");
+            const boostSuffix = boostTags.length > 0 ? `（${boostTags.join("／")}）` : "";
+            advs.forEach((a) => {
+              const savedByCaring = ev.caringIds?.some((cid) => cid !== a.id);
+              const stayFresh = ev.noSelfFatigue || a.hidden === "iron_lungs" || savedByCaring;
+              patchAdv(a.id, { status: stayFresh ? "fresh" : "tired", trust: clamp(a.trust + boostTrustGain, 0, 3), lastOutcome: isGreat ? "great" : "ok", treatedByPotion: false });
+            });
+            return { q, advs, stamp: "隠れ報奨", payLine: `表示 ${q.reward}G → 実額 +${gross}G`, feeLine, net, note: (isGreat ? "実力で押し切り、上乗せ手当まで満額回収した！" : "裏口の手当が上乗せされ実報酬が伸びた。") + boostSuffix };
           }
           failsToday++;
           const isCrit = ev.margin <= -3 || ev.collusion;
@@ -1320,10 +1361,10 @@ function GameApp() {
             nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock(); injuredToday++;
             patchAdv(advs[0].id, { status: "injured", trust: Math.max(0, advs[0].trust - 1), lastOutcome: "injured", treatedByPotion: false });
           } else {
-            if (ev.hasGuardian) { const g = advs.find((a) => a.hidden === "guardian" && !a.guardianUsed); if (g) patchAdv(g.id, { guardianUsed: true }); }
+            if (ev.hasGuardian && !ev.hasHush) { const g = advs.find((a) => a.hidden === "guardian" && !a.guardianUsed); if (g) patchAdv(g.id, { guardianUsed: true }); }
             advs.forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close" }));
           }
-          return { q, advs, stamp: isCrit ? "大失敗" : "失敗", payLine: `報酬 0G（賠償 -${pen}G）`, feeLine, net, note: "隠れ報奨に挑んだが戦力が足りず撤退した。" };
+          return { q, advs, stamp: isCrit ? "大失敗" : "失敗", payLine: `報酬 0G（賠償 -${pen}G）`, feeLine, net, note: ev.collusion ? "内通者に工作された。" : blocked ? "備えで負傷と信用割れを防いだ。" : "隠れ報奨に挑んだが戦力が足りず撤退した。" };
         }
         const hasAce = advs.some((a) => a.rank === "B" || a.rank === "A");
         const net = q.trueBaitReward - totalFee;
@@ -1335,14 +1376,23 @@ function GameApp() {
         }
         solvedToday++;
         if (q.baitRevealed) { shadyHandled++; nextRecords.push(`証拠：陽動（${q.title}）`); }
-        advs.forEach((a) => patchAdv(a.id, { status: ev.noSelfFatigue ? "fresh" : "tired", trust: clamp(a.trust + 1, 0, 3), lastOutcome: "ok", treatedByPotion: false }));
-        return { q, advs, stamp: "陽動回避", payLine: `表示 ${q.reward}G → 実額 +${q.trueBaitReward}G`, feeLine, net, note: "低順位（E・D）で軽く流し、陽動を無力化した。" };
+        const trapTrustGain = 1 + (ev.hasHush ? 1 : 0);
+        advs.forEach((a) => patchAdv(a.id, { status: ev.noSelfFatigue ? "fresh" : "tired", trust: clamp(a.trust + trapTrustGain, 0, 3), lastOutcome: "ok", treatedByPotion: false }));
+        return { q, advs, stamp: "陽動回避", payLine: `表示 ${q.reward}G → 実額 +${q.trueBaitReward}G`, feeLine, net, note: "低順位（E・D）で軽く流し、陽動を無力化した。" + (ev.hasHush ? "（茶菓子で信頼▲）" : "") };
       }
 
       if (ev.isBondedPair && ev.margin >= 0) garethMiyuWon = true;
 
       const reqBonus = q.dispatchReq ? 10 : 0;
-      const trustGain = q.dispatchReq ? 2 : 1;
+      const trustGain = (q.dispatchReq ? 2 : 1) + (ev.hasHush ? 1 : 0);
+      const makeBonusSuffix = (isGreat) => {
+        const tags = [];
+        if (reqBonus > 0) tags.push(`手当+${reqBonus}G・信頼▲`);
+        if (isGreat && ev.proFinisher) tags.push("仕事人+20G");
+        if (ev.sticky) tags.push("手癖-15G");
+        if (ev.hasHush) tags.push("茶菓子で信頼▲");
+        return tags.length > 0 ? `（${tags.join("／")}）` : "";
+      };
 
       if (ev.margin >= 2) {
         greatToday++; solvedToday++; if (q.isFinal) finalCleared = true;
@@ -1352,7 +1402,11 @@ function GameApp() {
           shadyHandled++; nextRecords.push(`証拠：${q.title}`); pushEye("不審あり案件の突破", 1);
           if (!repairedToday && nextRepairs < 2 && nextCredit < maxCredit) { nextCredit++; nextRepairs++; repairedToday = true; }
         } else if (q.isShady) { shadyHandled++; pushEye("未検分の不審案件を通過", 1); }
-        advs.forEach((a, idx) => patchAdv(a.id, { status: ev.noSelfFatigue || a.hidden === "iron_lungs" || (idx === 1 && ev.noPartnerFatigue) ? "fresh" : "tired", trust: clamp(a.trust + trustGain, 0, 3), lastOutcome: "great", treatedByPotion: false }));
+        advs.forEach((a) => {
+          const savedByCaring = ev.caringIds?.some((cid) => cid !== a.id);
+          const stayFresh = ev.noSelfFatigue || a.hidden === "iron_lungs" || savedByCaring;
+          patchAdv(a.id, { status: stayFresh ? "fresh" : "tired", trust: clamp(a.trust + trustGain, 0, 3), lastOutcome: "great", treatedByPotion: false });
+        });
         return {
           q,
           advs,
@@ -1360,7 +1414,7 @@ function GameApp() {
           payLine: reqBonus > 0 ? `依頼報酬 +${gross}G（指定手当+${reqBonus}G込）` : `依頼報酬 +${gross}G`,
           feeLine,
           net,
-          note: reqBonus > 0 ? `見事な段取りで指定条件まで完遂した！（手当+${reqBonus}G・信頼▲）` : "見事な段取りで完遂した！",
+          note: (reqBonus > 0 ? "見事な段取りで指定条件まで完遂した！" : "見事な段取りで完遂した！") + makeBonusSuffix(true),
         };
       }
       if (ev.margin >= 0) {
@@ -1369,7 +1423,11 @@ function GameApp() {
         const net = gross - totalFee; dGold += net; dNet += net;
         if (q.shadyRevealed) { shadyHandled++; nextRecords.push(`証拠：${q.title}`); pushEye("不審あり案件の突破", 1); }
         else if (q.isShady) { shadyHandled++; pushEye("未検分の不審案件を通過", 1); }
-        advs.forEach((a, idx) => patchAdv(a.id, { status: ev.noSelfFatigue || (a.hidden === "iron_lungs" && Math.random() < 0.55) || (idx === 1 && ev.noPartnerFatigue) ? "fresh" : "tired", trust: clamp(a.trust + trustGain, 0, 3), lastOutcome: "ok", treatedByPotion: false }));
+        advs.forEach((a) => {
+          const savedByCaring = ev.caringIds?.some((cid) => cid !== a.id);
+          const stayFresh = ev.noSelfFatigue || (a.hidden === "iron_lungs" && Math.random() < 0.55) || savedByCaring;
+          patchAdv(a.id, { status: stayFresh ? "fresh" : "tired", trust: clamp(a.trust + trustGain, 0, 3), lastOutcome: "ok", treatedByPotion: false });
+        });
         return {
           q,
           advs,
@@ -1377,9 +1435,9 @@ function GameApp() {
           payLine: reqBonus > 0 ? `依頼報酬 +${gross}G（指定手当+${reqBonus}G込）` : `依頼報酬 +${gross}G`,
           feeLine,
           net,
-          note: reqBonus > 0
-            ? `${advs.map((a) => a.name).join("・")}が指定条件どおり完遂した！（手当+${reqBonus}G・信頼▲）`
-            : `${advs.map((a) => a.name).join("・")}が無事に役目を果たした。`,
+          note: (reqBonus > 0
+            ? `${advs.map((a) => a.name).join("・")}が指定条件どおり完遂した！`
+            : `${advs.map((a) => a.name).join("・")}が無事に役目を果たした。`) + makeBonusSuffix(false),
         };
       }
 
@@ -1393,7 +1451,7 @@ function GameApp() {
         nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock(); injuredToday++;
         patchAdv(advs[0].id, { status: "injured", trust: Math.max(0, advs[0].trust - 1), lastOutcome: "injured", treatedByPotion: false });
       } else {
-        if (ev.hasGuardian) { const g = advs.find((a) => a.hidden === "guardian" && !a.guardianUsed); if (g) patchAdv(g.id, { guardianUsed: true }); }
+        if (ev.hasGuardian && !ev.hasHush) { const g = advs.find((a) => a.hidden === "guardian" && !a.guardianUsed); if (g) patchAdv(g.id, { guardianUsed: true }); }
         advs.forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close" }));
       }
       return { q, advs, stamp: isCrit ? "大失敗" : "失敗", payLine: `報酬 0G（賠償 -${pen}G）`, feeLine, net, note: ev.collusion ? "内通者に工作された。" : blocked ? "備えで負傷と信用割れを防いだ。" : "撤退を余儀なくされた。" };
@@ -1504,7 +1562,10 @@ function GameApp() {
     if (credit <= 0) return triggerEnding(stats.earlyCause || "X01", false);
     if (day >= maxDays) return resolveFinal();
     if ((modeId === "main" && (day === 2 || day === 4)) || (modeId !== "main" && day === 2)) {
-      const pool = DESK_RELICS.filter((r) => !relics.includes(r.id)).sort(() => Math.random() - 0.5).slice(0, 3);
+      const pool = DESK_RELICS
+        .filter((r) => !relics.includes(r.id) && (r.id !== "rosterbook" || remainingReserves.length > 0))
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3);
       if (pool.length) { setRelicOptions(pool); setScreen("RELIC_PICK"); return; }
     }
     beginDay(day + 1, modeId, diffRank, eye, roster, save.totalClears);
@@ -2029,7 +2090,7 @@ function GameApp() {
                       <div className="text-[7.5px] opacity-80">危険1つ消去</div>
                     </button>
                     <button onClick={() => { foley.paperFlip(); setSupplyOpen(true); setTonicOpen(false); }} disabled={activeQuest.declined || (isTut && !!activeTut)} className="py-1 rounded-lg bg-[#efe3c6] text-[#2e231c] border border-[#b88a3b] disabled:opacity-40 text-center transition">
-                      <div className="text-[10px] font-black flex items-center justify-center gap-1"><Icon name="coin" className="w-[14px] h-[14px] text-[#b88a3b] shrink-0" /><span>支給品 {suppliesToday.length}/2</span></div>
+                      <div className="text-[10px] font-black flex items-center justify-center gap-1"><Icon name="coin" className="w-[14px] h-[14px] text-[#b88a3b] shrink-0" /><span>支給品 {usedSupplySlots}/2</span></div>
                       <div className="text-[7.5px] opacity-80">資金で備える</div>
                     </button>
                     <button onClick={toggleDecline} className={`py-1 rounded-lg border text-center transition ${activeTut?.target === "decline" && selIdx === 1 ? tutGuideRing : ""} ${activeQuest.declined ? "bg-[#2e231c] text-[#f5ecd7] border-[#2e231c]" : "bg-[#f5ecd7] text-[#8e2a2b] border-[#8e2a2b]"}`}>
@@ -2134,25 +2195,41 @@ function GameApp() {
               <div className="absolute inset-0 z-40 bg-black/60 flex items-end" onClick={() => setSupplyOpen(false)}>
                 <div className="w-full paper-grain text-[#2e231c] rounded-t-2xl border-t-2 border-[#b88a3b] p-3.5 space-y-2" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-between">
-                    <span className="font-serif font-black text-sm">支給品（本日 {suppliesToday.length}/2）</span>
+                    <span className="font-serif font-black text-sm">支給品（本日 {usedSupplySlots}/2{hasMedbox ? "・薬湯枠外" : ""}）</span>
                     <button onClick={() => setSupplyOpen(false)} className="w-6 h-6 rounded bg-[#2e231c] text-[#f5ecd7] flex items-center justify-center"><Icon name="x" className="w-3.5 h-3.5" /></button>
                   </div>
                   {SUPPLIES.map((s) => {
-                    const cost = s.id === "tonic" && relics.includes("medbox") ? 20 : s.baseCost;
+                    const cost = getSupplyCost(s);
                     const used = suppliesToday.includes(s.id);
+                    const freeSlot = s.id === "tonic" && hasMedbox;
                     return (
-                      <button key={s.id} disabled={used || suppliesToday.length >= 2 || gold < cost} onClick={() => buySupply(s)} className="w-full p-2.5 rounded-xl bg-[#efe3c6] border border-[#c8b89b] disabled:opacity-40 flex items-center justify-between text-left">
-                        <div><div className="text-xs font-black">{s.name}{used ? "（本日済）" : ""}</div><div className="text-[10px] text-[#5a4232]">{s.desc}</div></div>
+                      <button key={s.id} disabled={!canBuySupply(s.id) || gold < cost} onClick={() => buySupply(s)} className="w-full p-2.5 rounded-xl bg-[#efe3c6] border border-[#c8b89b] disabled:opacity-40 flex items-center justify-between text-left">
+                        <div><div className="text-xs font-black">{s.name}{used ? "（本日済）" : freeSlot ? "（枠外）" : ""}</div><div className="text-[10px] text-[#5a4232]">{s.desc}</div></div>
                         <span className="text-xs font-black text-[#8e2a2b] shrink-0 flex items-center gap-0.5"><Icon name="coin" className="w-3.5 h-3.5" />{cost}G</span>
                       </button>
                     );
                   })}
                   {tonicOpen && (
                     <div className="p-2 rounded-xl bg-[#2e231c] text-[#f5ecd7]">
+                      <div className="text-[9.5px] font-bold text-[#cbb899] mb-1.5">回復対象を選択（選んだ者を全快）</div>
                       <div className="flex flex-wrap gap-1.5">
-                        {visibleAdvs.filter((a) => a.status !== "fresh").map((a) => (
-                          <button key={a.id} onClick={() => applyTonicTo(a.id)} className="px-2.5 py-1 rounded bg-[#1e4a50] text-[10px] font-bold">{a.name}（全快）</button>
-                        ))}
+                        {visibleAdvs
+                          .filter((a) => a.status !== "fresh")
+                          .sort((a, b) => (a.status === "injured" ? 0 : 1) - (b.status === "injured" ? 0 : 1))
+                          .map((a) => {
+                            const isInjured = a.status === "injured";
+                            return (
+                              <button
+                                key={a.id}
+                                onClick={() => applyTonicTo(a.id)}
+                                className={`px-2.5 py-1 rounded text-[10px] font-bold ${
+                                  isInjured ? "bg-[#8e2a2b] text-[#f5ecd7]" : "bg-[#1e4a50] text-[#f5ecd7]"
+                                }`}
+                              >
+                                {a.name}（{a.rank}・{isInjured ? "負傷" : "疲労"}）
+                              </button>
+                            );
+                          })}
                         <button onClick={applyTonicBuff} className="px-2.5 py-1 rounded bg-[#b88a3b] text-[#1d1815] text-[10px] font-black">この依頼に補強を付ける</button>
                       </div>
                     </div>
