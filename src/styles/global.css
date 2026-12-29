@@ -63,10 +63,10 @@ button::before, button::after { content: none !important; }
 }
 @keyframes titleGlow {
   0%, 100% {
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(235, 198, 120, 0.35), inset 0 1px 0 rgba(255, 240, 200, 0.28);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(235, 198, 120, 0.28), inset 0 1px 0 rgba(255, 240, 200, 0.2);
   }
   50% {
-    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.78), 0 0 22px rgba(212, 166, 74, 0.35), inset 0 1px 0 rgba(255, 240, 200, 0.45);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.76), 0 0 10px rgba(212, 166, 74, 0.16), inset 0 1px 0 rgba(255, 240, 200, 0.28);
   }
 }
 @keyframes slowPan {
