@@ -7,6 +7,9 @@ import {
   composeQuestBodyText,
   pickFrom,
 } from "./questTexts";
+import { RARE_DOCS, RARE_TIER_META } from "./rareQuests";
+
+export { RARE_DOCS, RARE_TIER_META };
 
 export const RANKS = ["E", "D", "C", "B", "A"];
 export const rankVal = (r) => Math.max(1, RANKS.indexOf(r) + 1);
@@ -293,10 +296,12 @@ function applyDateAreaAnomaly(areaObj, day, subLoc, bodyText) {
   };
 }
 
-function buildClientAnomaly(areaObj, bodyText, isBait = false) {
+function buildClientAnomaly(areaObj, bodyText, isBait = false, allowPersonaMismatch = true) {
   const mode = pick(
     isBait
       ? ["wrong_stamp", "marco_stamp", "wrong_jurisdiction", "shady_org", "missing_stamp"]
+      : allowPersonaMismatch
+      ? ["wrong_stamp", "missing_stamp", "marco_stamp", "void_stamp", "wrong_jurisdiction", "anonymous", "shady_org", "persona_mismatch"]
       : ["wrong_stamp", "missing_stamp", "marco_stamp", "void_stamp", "wrong_jurisdiction", "anonymous", "shady_org"]
   );
   if (mode === "wrong_stamp") {
@@ -305,6 +310,7 @@ function buildClientAnomaly(areaObj, bodyText, isBait = false) {
       client: genClientForArea(areaObj),
       clientStamp: other.id,
       bodyText,
+      bodyModified: false,
       memo: `承認印違い：${areaObj.id}（${STAMP_LABELS[areaObj.id]}）ではなく、${other.id}（${STAMP_LABELS[other.id]}）の組合印が押されている`,
     };
   }
@@ -316,6 +322,7 @@ function buildClientAnomaly(areaObj, bodyText, isBait = false) {
       client,
       clientStamp: "none",
       bodyText,
+      bodyModified: false,
       memo: "承認印なし：依頼人欄に所属組合の承認印が押されていない",
     };
   }
@@ -324,6 +331,7 @@ function buildClientAnomaly(areaObj, bodyText, isBait = false) {
       client: genClientForArea(areaObj),
       clientStamp: "marco_stamp",
       bodyText,
+      bodyModified: false,
       memo: "不審な承認印：組合の紋章ではなく、マルコ商会系の菱紋印が紛れ込んでいる",
     };
   }
@@ -332,6 +340,7 @@ function buildClientAnomaly(areaObj, bodyText, isBait = false) {
       client: genClientForArea(areaObj),
       clientStamp: `void_stamp:${areaObj.id}`,
       bodyText,
+      bodyModified: false,
       memo: `失効印：${areaObj.id}の承認印に取り消し線が入っており、無効な旧印が使われている`,
     };
   }
@@ -341,6 +350,7 @@ function buildClientAnomaly(areaObj, bodyText, isBait = false) {
       client: w.client,
       clientStamp: w.otherArea,
       bodyText,
+      bodyModified: false,
       memo: isBait
         ? `管轄違い：${w.otherArea}の組織（${STAMP_LABELS[w.otherArea]}印）が${areaObj.id}へ高報酬で釣ろうとしている`
         : `管轄違い：${w.otherArea}の組織（${STAMP_LABELS[w.otherArea]}印）が${areaObj.id}の案件を承認している`,
@@ -348,7 +358,7 @@ function buildClientAnomaly(areaObj, bodyText, isBait = false) {
   }
   if (mode === "anonymous") {
     const a = pick(CLIENT_ANOMALY_ANON);
-    return { client: a.name, clientStamp: "none", bodyText, memo: a.memo };
+    return { client: a.name, clientStamp: "none", bodyText, bodyModified: false, memo: a.memo };
   }
   if (mode === "shady_org") {
     const s = pick(WATCHLIST_ORGS);
@@ -361,6 +371,7 @@ function buildClientAnomaly(areaObj, bodyText, isBait = false) {
       client: `${s.org}・${s.role}`,
       clientStamp: chosenStamp,
       bodyText,
+      bodyModified: false,
       memo,
     };
   }
@@ -370,6 +381,7 @@ function buildClientAnomaly(areaObj, bodyText, isBait = false) {
     client: normalClient,
     clientStamp: areaObj.id,
     bodyText: appendSentenceClean(bodyText, mismatchLine),
+    bodyModified: true,
     memo: `名義の食い違い：依頼人欄は「${normalClient}」なのに、本文では別人を名乗っている`,
   };
 }
@@ -379,6 +391,13 @@ const BAIT_BOASTS = [
   { noun: "一流どころ限定の危険区域検分", verb: "最強の切り札をここへ回して" },
   { noun: "主力級のみ参加可の緊急護衛", verb: "熟練の主力陣を最優先で派遣して" },
   { noun: "報奨無制限の大物討伐下見", verb: "命知らずのエース格を今すぐ寄越して" },
+];
+
+const BOOST_BOASTS = [
+  { noun: "表に出せない別口手当付きの回収", verb: "条件どおり静かに済ませて" },
+  { noun: "実額精算の緊急護送", verb: "端数切り上げで精算するから運んで" },
+  { noun: "内密案件の確認作業", verb: "口が堅い者に回して" },
+  { noun: "追加謝礼ありの夜間検分", verb: "無事に戻れば上乗せで払うから引き受けて" },
 ];
 
 const QUEST_ACTIONS = [
@@ -404,31 +423,6 @@ const QUEST_ACTIONS = [
   { title: "蝋燭倉庫の棚卸し", noun: "儀礼用蝋燭の在庫数え", verb: "儀礼用蝋燭の在庫を数えて", areas: ["教会区"] },
   { title: "道標の苔落とし", noun: "苔むした古い道標の清掃と確認", verb: "古い道標の苔を落として確かめて", areas: ["王都郊外"] },
   { title: "風車小屋の羽根点検", noun: "軋み始めた風車の羽根確認", verb: "軋み始めた風車の羽根を見て", areas: ["王都郊外"] },
-];
-
-export const RARE_DOCS = [
-  { id: "r1", cond: (ctx) => ctx.eye >= 3, area: "教会区", title: "地下書庫・封じられた頁", rank: "C", reward: 80, tags: ["curse"], shady: true, text: "二年前と同じインクで書かれた頁が戻された。鏡を背にして作業せよ。名は呼ばれるな。" },
-  { id: "r2", cond: (ctx) => ctx.eye >= 2, area: "港湾", title: "深夜桟橋・黒い木箱", rank: "C", reward: 85, tags: ["poison"], shady: true, text: "無記名の荷。カナリアの籠を一つ借りていけ。港湾組合の台帳には載っていない。" },
-  { id: "r3", cond: (ctx) => ctx.maxTrust >= 2, area: "王都郊外", title: "街道関所・古い恩返し", rank: "D", reward: 60, tags: [], shady: false, text: "こないだ助けられた御者だ。お礼代わりに、荷の確認を手伝ってくれる腕利きを頼みたい。" },
-  { id: "r4", cond: (ctx) => ctx.day >= 5, area: "北坑道", title: "第3縦坑・消えた番号札", rank: "B", reward: 115, tags: ["dark", "strong"], shady: true, text: "二年前の事故現場から番号札が見つかった。油壺を倍持て。予備の担架も用意しろ。" },
-  { id: "r5", cond: (ctx) => ctx.totalClears >= 1, area: "旧市街", title: "時計塔裏・二度目の封蝋", rank: "C", reward: 75, tags: ["curse"], shady: true, text: "以前お前が処理したはずの控が、なぜか再び第7へ回ってきた。箱の中身を絶対に数えるな。" },
-  { id: "r6", cond: (ctx) => ctx.day >= 3, area: "港湾", title: "旧灯台下・濡れた伝言", rank: "D", reward: 55, tags: ["dark"], shady: false, text: "潮が引く間だけ入れる。昼でも提灯が消えるから気を付けろ。" },
-  { id: "r7", cond: (ctx) => ctx.eye >= 3, area: "旧市街", title: "古市場跡・無印の帳簿", rank: "C", reward: 80, tags: [], shady: true, text: "マルコ商会の名前だけ黒く塗り潰された帳簿だ。急げ、見られている。" },
-  { id: "r8", cond: (ctx) => ctx.maxTrust >= 2, area: "教会区", title: "救護院・薬草の急配", rank: "E", reward: 40, tags: [], shady: false, text: "いつも丁寧に回してくださり感謝します。今日は静かな運搬ですので、どなたでも。" },
-  { id: "r9", cond: (ctx) => ctx.day >= 4, area: "北坑道", title: "旧排水路・銀貨の変色", rank: "C", reward: 70, tags: ["poison"], shady: false, text: "点検に入った者の銀貨が真っ黒になった。帰還後のうがい薬はこちらで用意する。" },
-  { id: "r10", cond: (ctx) => ctx.totalClears >= 1, area: "王都郊外", title: "森の廃屋・折れた剣", rank: "B", reward: 105, tags: ["strong"], shady: false, text: "先発隊の剣が途中で折れて戻った。逃げ道を一本先に空けておけ。" },
-  { id: "r11", cond: (ctx) => ctx.day >= 5, area: "港湾", title: "税関裏・差戻された控", rank: "D", reward: 60, tags: ["poison"], shady: true, text: "本来は税関が止めたはずの荷。濡れ布を口に巻くよう指示がある。" },
-  { id: "r12", cond: (ctx) => ctx.eye >= 4, area: "教会区", title: "礼拝堂裏・匿名の告発", rank: "C", reward: 85, tags: ["curse"], shady: true, text: "査察局の目が光っている。塩を三つまいてから、古い祭壇の下を確かめろ。" },
-  // 幾重にも増やしたレア枠（第2層：中盤〜条件複合）
-  { id: "r13", cond: (ctx) => ctx.day >= 2 && ctx.maxTrust >= 1, area: "旧市街", title: "水門番小屋・合言葉の控え", rank: "D", reward: 55, tags: [], shady: false, text: "合言葉は不要だ。古びた錠前を油で鳴らさず開けて、中の伝言だけ持ち帰ってくれ。" },
-  { id: "r14", cond: (ctx) => ctx.day >= 3 && ctx.eye >= 1, area: "港湾", title: "外洋防波堤・潮待ちの箱", rank: "C", reward: 80, tags: ["dark"], shady: true, text: "干潮の二十分だけ足場が出る。提灯の芯を短く切ってから降りろ。" },
-  { id: "r15", cond: (ctx) => ctx.totalClears >= 1 && ctx.maxTrust >= 1, area: "北坑道", title: "休止坑道・古い坑夫歌", rank: "C", reward: 85, tags: ["curse"], shady: false, text: "奥で歌が聞こえても返事をするな。道具箱の底に挟まった木札だけ回収してくれ。" },
-  { id: "r16", cond: (ctx) => ctx.day >= 4 && ctx.eye >= 2, area: "王都郊外", title: "古街道・検問抜きの荷札", rank: "B", reward: 110, tags: ["strong"], shady: true, text: "正規の通行証より先に荷札が回ってきた。見張りの視線が切れる隙を狙え。" },
-  // 幾重にも増やしたレア枠（第3層：高難度・周回特化）
-  { id: "r17", cond: (ctx) => ctx.totalClears >= 2 || (ctx.eye >= 3 && ctx.day >= 5), area: "教会区", title: "地下納骨堂・白蝋の署名", rank: "B", reward: 120, tags: ["curse", "dark"], shady: true, text: "署名欄が乾いていない。蝋燭を二本とも消してから、台帳の余白を写せ。" },
-  { id: "r18", cond: (ctx) => ctx.totalClears >= 2 && ctx.maxTrust >= 2, area: "港湾", title: "沈没船の船倉・真鍮の鍵", rank: "A", reward: 150, tags: ["poison", "dark"], shady: true, text: "水底から引き揚げた鍵だ。錆の粉を吸い込むな、息を継ぐ場所を先に決めろ。" },
-  { id: "r19", cond: (ctx) => ctx.day >= 6 && ctx.eye >= 3, area: "北坑道", title: "深部試掘坑・記録外の鉱脈", rank: "A", reward: 160, tags: ["strong", "poison"], shady: true, text: "どの地図にも載っていない試掘跡だ。帰還後の報告は口頭だけに留めろ。" },
-  { id: "r20", cond: (ctx) => ctx.totalClears >= 1 && ctx.eye >= 4, area: "旧市街", title: "査察控室・二重の封印", rank: "B", reward: 125, tags: ["curse"], shady: true, text: "本部の封蝋の上に別の印が重なっている。触れる前に必ず手袋を替えろ。" },
 ];
 
 function nextUniqueSerial(code, dayNum, usedSerials) {
@@ -497,8 +491,11 @@ function buildReceiptAnomaly(areaObj, day, sharedSerial = null, usedSerials = ne
 }
 
 function applySubtleRewardAnomaly(type, rank) {
+  const [lo, hi] = rankRewardRange(rank);
   if (type === "underpriced") {
-    const reward = pick([25, 30, 35]);
+    const minUnder = Math.max(10, Math.floor((lo * 0.35) / 5) * 5);
+    const maxUnder = Math.max(minUnder, Math.min(lo - 10, Math.floor((lo * 0.65) / 5) * 5));
+    const reward = randStep5(minUnder, maxUnder);
     return {
       reward,
       rewardDisplaySuffix: "G",
@@ -506,18 +503,20 @@ function applySubtleRewardAnomaly(type, rank) {
       rewardFootnote: null,
       bodyExtra: null,
       kind: "shady",
-      memo: `不当圧縮：${rank}ランクに対して報酬が安すぎる（${reward}G・中抜きの疑い）`,
+      memo: `不当圧縮：${rank}ランク基準（${lo}〜${hi}G）に対して安すぎる（${reward}G・中抜きの疑い）`,
     };
   }
-  const reward = randStep5(105, 135);
+  const minOver = hi + 20;
+  const maxOver = hi + 45;
+  const reward = randStep5(minOver, maxOver);
   return {
     reward,
     rewardDisplaySuffix: "G",
     rewardTamperIdx: -1,
     rewardFootnote: null,
     bodyExtra: null,
-    kind: "bait",
-    memo: `相場逸脱：${rank}ランクに対して報酬が高すぎる（${reward}G・陽動の疑い）`,
+    kind: "shady",
+    memo: `相場逸脱：${rank}ランク基準（${lo}〜${hi}G）に対して高すぎる（${reward}G・水増しの疑い）`,
   };
 }
 
@@ -590,6 +589,10 @@ function applyTitleBodyMismatch(day, dayQuests) {
   const isEligible = (q) =>
     !q.isFinal &&
     !q.isRare &&
+    !q.isBait &&
+    !q.bodyLocked &&
+    !q.serialDupRole &&
+    !q.clientDupRole &&
     !q.anomalies?.body &&
     Object.keys(q.anomalies || {}).length < 2;
 
@@ -611,6 +614,7 @@ function applyTitleBodyMismatch(day, dayQuests) {
         ...q,
         text: pair.bodyOverride,
         isShady: true,
+        bodyLocked: true,
         shadyMemo: q.shadyMemo || pair.memo,
         anomalies: nextAnomalies,
       };
@@ -630,7 +634,7 @@ function applyTitleBodyMismatch(day, dayQuests) {
     if (idx !== targetIdx) return q;
     const nextAnomalies = { ...(q.anomalies || {}) };
     nextAnomalies.body = { kind: "contradiction", memo };
-    return { ...q, text, isShady: true, shadyMemo: q.shadyMemo || memo, anomalies: nextAnomalies };
+    return { ...q, text, isShady: true, bodyLocked: true, shadyMemo: q.shadyMemo || memo, anomalies: nextAnomalies };
   });
 }
 
@@ -649,6 +653,10 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
   const usedTitles = new Set();
   const usedRewardTypes = new Set();
 
+  const usedRareSet = ctxMeta.usedRareIds instanceof Set
+    ? ctxMeta.usedRareIds
+    : new Set(Array.isArray(ctxMeta.usedRareIds) ? ctxMeta.usedRareIds : []);
+
   const pickUniqueRewardType = (candidates) => {
     const fresh = candidates.filter((t) => !usedRewardTypes.has(t));
     const chosen = pick(fresh.length ? fresh : candidates);
@@ -658,15 +666,18 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
 
   const baitProb = modeId !== "main" ? (day === 2 ? 1 : 0.55) : (tendency.baitChance ?? 0.62);
   const spawnBait = day >= 2 && Math.random() < baitProb;
-  const rareCandidates = RARE_DOCS.filter((r) =>
-    r.cond({
+
+  const rareCandidates = RARE_DOCS.filter((r) => {
+    if (usedRareSet.has(r.id)) return false;
+    if (contradictionType === "area" && r.area === sharedArea.id && r.subLoc === sharedArea.contradictSub) return false;
+    return r.cond({
       eye: currentEye,
       maxTrust: ctxMeta.maxTrust || 0,
       day,
       totalClears: ctxMeta.totalClears || 0,
-    })
-  );
-  const chosenRare = rareCandidates.length > 0 && Math.random() < 0.35 ? pick(rareCandidates) : null;
+    });
+  });
+  const chosenRare = rareCandidates.length > 0 && Math.random() < 0.5 ? pick(rareCandidates) : null;
 
   const pickActionForArea = (areaId) => {
     const matched = QUEST_ACTIONS.filter((a) => (!a.areas || a.areas.includes(areaId)) && !usedTitles.has(a.title));
@@ -679,7 +690,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
   const rawQuests = [0, 1, 2, 3].map((slot) => {
     const isFinal = modeId === "main" && day === 7 && slot === 2;
     const isBaitSlot = spawnBait && slot === 2 && !isFinal;
-    const useRare = chosenRare && slot === 3 && !isFinal;
+    const useRare = Boolean(chosenRare && slot === 3 && !isFinal);
 
     const areaObj = isFinal
       ? AREAS.find((a) => a.id === "北坑道") || AREAS[0]
@@ -689,14 +700,15 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       ? sharedArea
       : pick(AREAS);
 
-    const subLoc =
-      slot === 1 && contradictionType === "area"
-        ? areaObj.contradictSub
-        : contradictionType === "none_same_area" && areaObj.id === sharedArea.id
-        ? slot === 0 ? sharedSubsShuffled[0] : slot === 1 ? sharedSubsShuffled[1] : sharedSubsShuffled[2] || pick(sharedSubsShuffled)
-        : contradictionType === "area" && areaObj.id === sharedArea.id
-        ? pick(areaObj.subs.filter((s) => s !== areaObj.contradictSub))
-        : pick(areaObj.subs);
+    const subLoc = useRare
+      ? chosenRare.subLoc
+      : slot === 1 && contradictionType === "area"
+      ? areaObj.contradictSub
+      : contradictionType === "none_same_area" && areaObj.id === sharedArea.id
+      ? slot === 0 ? sharedSubsShuffled[0] : slot === 1 ? sharedSubsShuffled[1] : sharedSubsShuffled[2] || pick(sharedSubsShuffled)
+      : contradictionType === "area" && areaObj.id === sharedArea.id
+      ? pick(areaObj.subs.filter((s) => s !== areaObj.contradictSub))
+      : pick(areaObj.subs);
 
     const rank = isFinal ? "A"
       : isBaitSlot ? pick(["B", "C", "A"])
@@ -726,12 +738,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     let rewardTamperIdx = -1;
     let rewardFootnote = null;
     const isBoostBait = isBaitSlot && Math.random() < 0.35;
-    const trueBaitRank = isBaitSlot ? (isBoostBait ? rank : pick(["E", "D"])) : rank;
-    const trueBaitReward = isBaitSlot
-      ? (isBoostBait
-        ? Math.min(210, randStep5(reward + 25, reward + 55))
-        : Math.max(15, randStep5(Math.max(15, Math.floor(reward * 0.45)), Math.max(25, Math.floor(reward * 0.7)))))
-      : reward;
+    const baitType = isBaitSlot ? (isBoostBait ? "boost" : "trap") : null;
 
     let headerStamp = `第7窓口・控-${nextUniqueSerial(areaObj.code, day, usedSerials)}`;
     let headerAnom = false;
@@ -739,8 +746,13 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     let statusStamp = null;
     let serialDupRole = null;
     let serialDupCode = null;
+    let clientDupRole = null;
+    let officialNoticeType = null;
+    let officialNoticeRef = null;
+    let bodyLocked = useRare;
+
     let client = genClientForArea(areaObj);
-    if (slot >= 2 && contradictionType === "client" && client === sharedClient) {
+    if ((slot === 0 || slot >= 2) && contradictionType === "client" && client === sharedClient) {
       const altFactions = areaObj.factions.filter((f) => !sharedClient.startsWith(f));
       if (altFactions.length) client = `${pick(altFactions)}・${pick(CLIENT_TITLES)}`;
     }
@@ -753,13 +765,13 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
 
     const styleIdx = randInt(0, QUEST_STYLES.length - 1);
     const chosenAction = pickActionForArea(areaObj.id);
-    const baitAction = isBaitSlot ? pick(BAIT_BOASTS) : null;
+    const baitAction = isBaitSlot ? pick(isBoostBait ? BOOST_BOASTS : BAIT_BOASTS) : null;
     const title = isFinal
       ? "北坑道・封鎖線査察同行"
       : useRare
       ? `${areaObj.id}：${chosenRare.title}`
       : `${areaObj.id}：${chosenAction.title}`;
-    const clueText = tags.length > 0 ? buildHazardClueText(tags[0], tier) : null;
+    const clueList = useRare ? [] : tags.map((t) => buildHazardClueText(t, tier)).filter(Boolean);
     const flavorText = Math.random() < 0.42 ? pickFrom(FLAVOR_LINES) : null;
     const extraAtmo = Math.random() < 0.12 ? pickFrom(ATMOSPHERE_LINES) : null;
     let bodyText = useRare
@@ -768,25 +780,37 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
           styleIdx,
           subLoc,
           actionObj: baitAction || chosenAction,
-          clue: clueText,
+          clues: clueList,
           flavor: flavorText,
           atmosphere: extraAtmo,
         });
 
     let revealedTags = [];
-    if (slot === 2 && !isBaitSlot && tags.length === 2 && Math.random() < 0.25) {
+    if (useRare && chosenRare.tier === "high_risk" && tags.length >= 2) {
+      revealedTags = [tags[0]];
+    } else if (slot === 2 && !isBaitSlot && tags.length === 2 && Math.random() < 0.25) {
       revealedTags = [tags[0], tags[1]];
     } else if (tags.length >= 1 && Math.random() < 0.35) {
       revealedTags = [tags[0]];
     }
 
     if (slot === 0) {
-      if (contradictionType === "area") bodyText = appendSentenceClean(bodyText, areaObj.notice);
-      else if (contradictionType === "serial") {
+      if (contradictionType === "area") {
+        bodyText = appendSentenceClean(bodyText, areaObj.notice);
+        bodyLocked = true;
+        officialNoticeType = "area";
+        officialNoticeRef = areaObj.contradictSub;
+      } else if (contradictionType === "serial") {
         headerStamp = `第7窓口・控-${sharedSerial}`;
         serialDupRole = "real";
         serialDupCode = sharedSerial;
-      } else if (contradictionType === "client") client = sharedClient;
+      } else if (contradictionType === "client") {
+        bodyText = appendSentenceClean(bodyText, `※${sharedClient}より連絡：本日は定期会合のため新規依頼の持ち込みは行わない。`);
+        bodyLocked = true;
+        officialNoticeType = "client";
+        officialNoticeRef = sharedClient;
+        clientDupRole = "real";
+      }
     } else if (slot === 1 && contradictionType === "none_same_area") {
       if (tags.length > 0 && revealedTags.length < tags.length) {
         anomalies.body = { kind: "hazard", tags: [...tags], memo: `本文の記述から【${tags.map((t) => DANGER_TAGS[t].label).join("・")}】を察知した` };
@@ -804,9 +828,12 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
         anomalies.header_stamp = { kind: "contradiction", memo: ra.memo };
       } else {
         client = sharedClient;
-        const rAnom = applySubtleRewardAnomaly("overpriced", rank);
-        reward = rAnom.reward;
-        anomalies.reward = { kind: "contradiction", memo: rAnom.memo };
+        clientStamp = areaObj.id;
+        clientDupRole = "fake";
+        anomalies.client = {
+          kind: "contradiction",
+          memo: `他依頼の連絡と矛盾：本日持ち込みなしと通知された「${sharedClient}」の名義が使われている`,
+        };
       }
       if (tags.length > 0 && revealedTags.length < tags.length) {
         anomalies.body = { kind: "hazard", tags: [...tags], memo: `本文の記述から【${tags.map((t) => DANGER_TAGS[t].label).join("・")}】を察知した` };
@@ -820,8 +847,9 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
           sealVariant = pick(SEAL_ANOMALY_KEYS);
           anomalies.seal = { kind: "shady", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
         } else if (extra === "client") {
-          const ca = buildClientAnomaly(areaObj, bodyText, false);
+          const ca = buildClientAnomaly(areaObj, bodyText, false, true);
           client = ca.client; clientStamp = ca.clientStamp; bodyText = ca.bodyText;
+          if (ca.bodyModified) bodyLocked = true;
           anomalies.client = { kind: "shady", memo: ca.memo };
         } else if (extra === "date_area") {
           const da = applyDateAreaAnomaly(areaObj, day, subLoc, bodyText);
@@ -833,7 +861,6 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
           const rAnom = applySubtleRewardAnomaly(rType, rank);
           reward = rAnom.reward; rewardDisplaySuffix = rAnom.rewardDisplaySuffix;
           rewardTamperIdx = rAnom.rewardTamperIdx; rewardFootnote = rAnom.rewardFootnote;
-          if (rAnom.bodyExtra) bodyText = appendSentenceClean(bodyText, rAnom.bodyExtra);
           anomalies.reward = { kind: "shady", memo: rAnom.memo };
         } else {
           const ra = buildReceiptAnomaly(areaObj, day, null, usedSerials);
@@ -846,31 +873,32 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       anomalies.body = {
         kind: "bait",
         memo: isBoostBait
-          ? "破格の条件だが、裏に別口の手当や隠れ報奨が絡んでいる気配"
+          ? "控えめな表書きだが、裏に別口の手当や隠れ報奨が絡んでいる気配"
           : "大げさな文面で腕利きを釘付けにする陽動工作の疑い",
       };
       const secondTell = pick(["seal", "header_stamp", "reward", "client", "date_area"]);
       if (secondTell === "seal") {
         sealVariant = pick(["wrong_mark", "tilt", "double_press", "upside_down"]);
-        anomalies.seal = { kind: "bait", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
+        anomalies.seal = { kind: "shady", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
       } else if (secondTell === "header_stamp") {
         const ra = buildReceiptAnomaly(areaObj, day, null, usedSerials);
         headerStamp = ra.headerStamp; headerAnom = ra.headerAnom; serialTamperIdx = ra.serialTamperIdx; statusStamp = ra.statusStamp;
-        anomalies.header_stamp = { kind: "bait", memo: ra.memo };
+        anomalies.header_stamp = { kind: "shady", memo: ra.memo };
       } else if (secondTell === "date_area") {
         const da = applyDateAreaAnomaly(areaObj, day, subLoc, bodyText);
         dateDisplay = da.dateDisplay; areaDisplay = da.areaDisplay; bodyText = da.bodyText;
-        anomalies.date_area = { kind: "bait", memo: da.memo };
+        anomalies.date_area = { kind: "shady", memo: da.memo };
       } else if (secondTell === "reward") {
-        const rType = pickUniqueRewardType(["overpriced"]);
+        const rType = isBoostBait ? "underpriced" : "overpriced";
+        usedRewardTypes.add(rType);
         const rAnom = applySubtleRewardAnomaly(rType, rank);
         reward = rAnom.reward; rewardDisplaySuffix = rAnom.rewardDisplaySuffix;
         rewardTamperIdx = rAnom.rewardTamperIdx; rewardFootnote = rAnom.rewardFootnote;
-        anomalies.reward = { kind: "bait", memo: rAnom.memo };
+        anomalies.reward = { kind: "shady", memo: rAnom.memo };
       } else {
-        const ca = buildClientAnomaly(areaObj, bodyText, true);
+        const ca = buildClientAnomaly(areaObj, bodyText, true, false);
         client = ca.client; clientStamp = ca.clientStamp; bodyText = ca.bodyText;
-        anomalies.client = { kind: "bait", memo: ca.memo };
+        anomalies.client = { kind: "shady", memo: ca.memo };
       }
     } else if (slot === 2) {
       if (tags.length > 0 && revealedTags.length < tags.length) {
@@ -887,8 +915,9 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
           sealVariant = pick(SEAL_ANOMALY_KEYS);
           anomalies.seal = { kind: "shady", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
         } else if (pickZone === "client") {
-          const ca = buildClientAnomaly(areaObj, bodyText, false);
+          const ca = buildClientAnomaly(areaObj, bodyText, false, true);
           client = ca.client; clientStamp = ca.clientStamp; bodyText = ca.bodyText;
+          if (ca.bodyModified) bodyLocked = true;
           anomalies.client = { kind: "shady", memo: ca.memo };
         } else {
           const da = applyDateAreaAnomaly(areaObj, day, subLoc, bodyText);
@@ -897,52 +926,68 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
         }
       }
     } else if (slot === 3) {
-      const mustBeShady = Boolean(useRare && chosenRare.shady);
-      const makeSuspect = mustBeShady || modeId === "forgery" || Math.random() < shadyChance;
       if (tags.length > 0 && revealedTags.length < tags.length && !anomalies.body) {
         anomalies.body = { kind: "hazard", tags: [...tags], memo: `本文の記述から【${tags.map((t) => DANGER_TAGS[t].label).join("・")}】を察知した` };
       }
-      if (makeSuspect && (mustBeShady || Math.random() < 0.78)) {
-        isShady = true;
-        const z = pick(["reward", "seal", "header_stamp", "client", "date_area"]);
-        if (z === "reward") {
-          const cands = rank === "E" || rank === "D" ? ["overpriced", "underpriced"] : ["underpriced", "overpriced"];
-          const rType = pickUniqueRewardType(cands);
-          const rAnom = applySubtleRewardAnomaly(rType, rank);
-          reward = rAnom.reward; rewardDisplaySuffix = rAnom.rewardDisplaySuffix;
-          rewardTamperIdx = rAnom.rewardTamperIdx; rewardFootnote = rAnom.rewardFootnote;
-          if (rAnom.bodyExtra) bodyText = appendSentenceClean(bodyText, rAnom.bodyExtra);
-          anomalies.reward = { kind: "shady", memo: rAnom.memo };
-        } else if (z === "seal") {
-          sealVariant = pick(SEAL_ANOMALY_KEYS);
-          anomalies.seal = { kind: "shady", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
-        } else if (z === "date_area") {
-          const da = applyDateAreaAnomaly(areaObj, day, subLoc, bodyText);
-          dateDisplay = da.dateDisplay; areaDisplay = da.areaDisplay; bodyText = da.bodyText;
-          anomalies.date_area = { kind: "shady", memo: da.memo };
-        } else if (z === "header_stamp") {
-          const ra = buildReceiptAnomaly(areaObj, day, null, usedSerials);
-          headerStamp = ra.headerStamp; headerAnom = ra.headerAnom; serialTamperIdx = ra.serialTamperIdx; statusStamp = ra.statusStamp;
-          anomalies.header_stamp = { kind: ra.kind, memo: ra.memo };
-        } else {
-          const ca = buildClientAnomaly(areaObj, bodyText, false);
-          client = ca.client; clientStamp = ca.clientStamp; bodyText = ca.bodyText;
-          anomalies.client = { kind: "shady", memo: ca.memo };
+      if (useRare) {
+        // レア依頼は本文・報酬・現場・安全フラグを壊さない。shady: true の場合のみ seal / header_stamp / client に異常を付与
+        if (chosenRare.shady) {
+          isShady = true;
+          const z = pick(["seal", "header_stamp", "client"]);
+          if (z === "seal") {
+            sealVariant = pick(SEAL_ANOMALY_KEYS);
+            anomalies.seal = { kind: "shady", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
+          } else if (z === "header_stamp") {
+            const ra = buildReceiptAnomaly(areaObj, day, null, usedSerials);
+            headerStamp = ra.headerStamp; headerAnom = ra.headerAnom; serialTamperIdx = ra.serialTamperIdx; statusStamp = ra.statusStamp;
+            anomalies.header_stamp = { kind: ra.kind, memo: ra.memo };
+          } else {
+            const ca = buildClientAnomaly(areaObj, bodyText, false, false);
+            client = ca.client; clientStamp = ca.clientStamp;
+            anomalies.client = { kind: "shady", memo: ca.memo };
+          }
+        }
+      } else {
+        const makeSuspect = modeId === "forgery" || Math.random() < shadyChance;
+        if (makeSuspect && Math.random() < 0.78) {
+          isShady = true;
+          const z = pick(["reward", "seal", "header_stamp", "client", "date_area"]);
+          if (z === "reward") {
+            const cands = rank === "E" || rank === "D" ? ["overpriced", "underpriced"] : ["underpriced", "overpriced"];
+            const rType = pickUniqueRewardType(cands);
+            const rAnom = applySubtleRewardAnomaly(rType, rank);
+            reward = rAnom.reward; rewardDisplaySuffix = rAnom.rewardDisplaySuffix;
+            rewardTamperIdx = rAnom.rewardTamperIdx; rewardFootnote = rAnom.rewardFootnote;
+            anomalies.reward = { kind: "shady", memo: rAnom.memo };
+          } else if (z === "seal") {
+            sealVariant = pick(SEAL_ANOMALY_KEYS);
+            anomalies.seal = { kind: "shady", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
+          } else if (z === "date_area") {
+            const da = applyDateAreaAnomaly(areaObj, day, subLoc, bodyText);
+            dateDisplay = da.dateDisplay; areaDisplay = da.areaDisplay; bodyText = da.bodyText;
+            anomalies.date_area = { kind: "shady", memo: da.memo };
+          } else if (z === "header_stamp") {
+            const ra = buildReceiptAnomaly(areaObj, day, null, usedSerials);
+            headerStamp = ra.headerStamp; headerAnom = ra.headerAnom; serialTamperIdx = ra.serialTamperIdx; statusStamp = ra.statusStamp;
+            anomalies.header_stamp = { kind: ra.kind, memo: ra.memo };
+          } else {
+            const ca = buildClientAnomaly(areaObj, bodyText, false, true);
+            client = ca.client; clientStamp = ca.clientStamp; bodyText = ca.bodyText;
+            if (ca.bodyModified) bodyLocked = true;
+            anomalies.client = { kind: "shady", memo: ca.memo };
+          }
         }
       }
     }
 
-    const hasShadyAnom = Object.values(anomalies).some(
-      (a) => a.kind === "shady" || a.kind === "contradiction" || a.kind === "bait"
-    );
-    if (useRare && chosenRare.shady && !hasShadyAnom) {
-      if (!anomalies.seal) {
-        sealVariant = pick(SEAL_ANOMALY_KEYS);
-        anomalies.seal = { kind: "shady", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
-      } else if (!anomalies.body) {
-        anomalies.body = { kind: "shady", memo: "台帳の控えと照合できない不審な記述が残っている" };
-      }
-    }
+    // reward が secondTell 等で確定したあとに真の陽動報酬を計算
+    const trueBaitRank = isBaitSlot ? (isBoostBait ? rank : pick(["E", "D"])) : rank;
+    const trueBaitReward = isBaitSlot
+      ? isBoostBait
+        ? Math.min(220, Math.max(reward + 25, randStep5(lo + 25, hi + 40)))
+        : Math.max(15, randStep5(15, Math.min(40, Math.max(20, Math.floor(reward * 0.5)))))
+      : reward;
+
     const shadyEntry = Object.values(anomalies).find(
       (a) => a.kind === "shady" || a.kind === "contradiction" || a.kind === "bait"
     );
@@ -951,8 +996,14 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       id: isFinal ? "main_d7_final" : `q_${day}_${slot}_${Math.random().toString(36).slice(2, 6)}`,
       title, area: areaObj.id, areaCode: areaObj.code, areaDisplay, dateDisplay,
       headerStamp, headerAnom, serialTamperIdx, statusStamp, serialDupRole, serialDupCode, serialDupResolved: false,
+      clientDupRole, officialNoticeType, officialNoticeRef, bodyLocked,
       client, clientStamp, rank, reward, rewardDisplaySuffix, rewardTamperIdx, rewardFootnote,
-      sealVariant, text: bodyText, isFinal, isRare: Boolean(useRare), isBait: isBaitSlot, baitRevealed: false, trueBaitRank, trueBaitReward,
+      sealVariant, text: bodyText, isFinal,
+      isRare: useRare,
+      rareId: useRare ? chosenRare.id : null,
+      rareTier: useRare ? chosenRare.tier : null,
+      rareWarning: useRare ? (chosenRare.warning || null) : null,
+      isBait: isBaitSlot, baitType, baitRevealed: false, trueBaitRank, trueBaitReward,
       tags, revealedTags, isShady, shadyMemo: isShady ? (shadyEntry?.memo || "紙の裏にマルコ商会の封蝋跡が残っている") : null,
       shadyRevealed: false, inspected: false, inspectedStamp: null, anomalies, foundZones: [],
       missCount: 0, missedZones: [], assignedIds: [], supplies: [], preppedTag: null, declined: false,
@@ -986,11 +1037,15 @@ const NUANCE_POOLS = {
 export function buildChloeNuance(quest, context = {}) {
   if (!quest) return "書類を見比べなさい。";
   if (quest.declined) return "却下済みの控えよ。余計なAPは使わなくていいわ。";
+  if (quest.isRare && quest.rareWarning) return quest.rareWarning;
 
   const { day = 1, allQuests = [] } = context;
   const candidates = [...NUANCE_POOLS.neutral];
 
-  if (quest.reward >= 65 || quest.isBait) {
+  if (quest.isRare) {
+    candidates.push("少し珍しい依頼ね。条件と文面をじっくり読んでから決めなさい。");
+  }
+  if (quest.reward >= 65) {
     candidates.push(...NUANCE_POOLS.reward);
   }
   if (day >= 3 || allQuests.some((q) => q.id !== quest.id && q.area === quest.area)) {
