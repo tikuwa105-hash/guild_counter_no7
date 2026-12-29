@@ -232,3 +232,47 @@ export function getEveningStory({ modeId, day, maxDays, recordsCount = 0, eye = 
     text: `第${day}日の控えは閉じたわ。集めた証拠は${recordsCount}件――油断しないで、明日も書類を見比べなさい。……ほら、帰る支度よ。`,
   };
 }
+const NUANCE_POOLS = {
+  neutral: [
+    "……さっきの便と比べると、印の乾き方が少し違う気がするわね。",
+    "文面は整ってるけど、こういう穏やかな票ほど見落としが出やすいのよ。",
+    "昼と夜で人の出入りが変わる区画ね。今日の段取り次第で表情が変わるわ。",
+  ],
+  reward: [
+    "高めの報酬が並んでるけど、裏が取れてない案件は後で跳ねることがあるわ。",
+    "数字の丸め方が少し気にかかるわね。ただの端数処理かもしれないけれど。",
+  ],
+  area: [
+    "この辺りの区画は、封鎖や再編の噂が混ざって書類が荒れやすいのよね。",
+    "現場の空気と台帳の言葉が噛み合うかどうかは、送り出してみないと分からないわ。",
+  ],
+  hazard: [
+    "行間が少し重たいわ。罠かもしれないし、ただの書き手癖かもしれない。",
+    "備えを厚くするか、APを温存するか……あんたの腹ひとつね。",
+  ],
+};
+
+export function buildChloeNuance(quest, context = {}) {
+  if (!quest) return "書類を見比べなさい。";
+  if (quest.declined) return "却下済みの控えよ。余計なAPは使わなくていいわ。";
+
+  const { day = 1, allQuests = [] } = context;
+  const candidates = [...NUANCE_POOLS.neutral];
+
+  if (quest.reward >= 65 || quest.isBait) {
+    candidates.push(...NUANCE_POOLS.reward);
+  }
+  if (day >= 3 || allQuests.some((q) => q.id !== quest.id && q.area === quest.area)) {
+    candidates.push(...NUANCE_POOLS.area);
+  }
+  if ((quest.tags && quest.tags.length > 0) || day >= 2) {
+    candidates.push(...NUANCE_POOLS.hazard);
+  }
+
+  const seed = `${day}:${quest.id}:${quest.area}:${quest.rank}`;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return candidates[hash % candidates.length];
+}
