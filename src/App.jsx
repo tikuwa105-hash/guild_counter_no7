@@ -24,6 +24,7 @@ import {
   WATCHLIST_ORGS,
   clamp,
   buildChloeNuance,
+  checkDispatchRequirement,
   generateDayQuests,
   rankVal,
 } from "./data/quests";
@@ -38,7 +39,6 @@ import TitleScreen from "./components/TitleScreen";
 import SceneCard from "./components/SceneCard";
 import EndingScreen from "./components/EndingScreen";
 import CodexScreen from "./components/CodexScreen";
-
 
 // ============================================================================
 // INLINE SVGs, SOLID 58x58 WAX SEAL & CALM ANIMATED CHLOE
@@ -631,7 +631,7 @@ function GameApp() {
       const row = reportRows[revealedCount];
       if (row) {
         if (row.stamp === "大成功" || row.stamp === "陽動却下") foley.matchChime();
-        else if (row.stamp.includes("失敗") || row.stamp === "空振り") foley.crackGlass();
+        else if (row.stamp.includes("失敗") || row.stamp === "空振り" || row.stamp === "契約違反") foley.crackGlass();
         else foley.stampThud();
       }
       setRevealedCount((c) => c + 1);
@@ -660,18 +660,23 @@ function GameApp() {
   const beginDay = useCallback((nextDay, mId, dRank, curEye, curRoster, curClears, opts = {}) => {
     const cfg = ASSESSMENT_RANKS.find((r) => r.rank === dRank) || ASSESSMENT_RANKS[0];
     const maxTrust = curRoster ? Math.max(0, ...curRoster.map((a) => a.trust)) : 0;
+    const isTutNow = opts.isTutRun ?? isTut;
+    const accDoneNow = opts.accDoneNow ?? accusationDone;
+    const activeIds = opts.activeIds ?? [...coreIds, ...unlockedReserveIds];
+    const partyCount = opts.coreCount ?? activeIds.length;
+    const activeSet = new Set(activeIds);
+    const availableAdvs = (curRoster || []).filter((a) => activeSet.has(a.id) && a.status !== "injured");
+
     const qs = generateDayQuests(nextDay, mId, cfg, curEye, {
       maxTrust,
       totalClears: curClears || 0,
       usedRareIds: usedRareIdsRef.current,
+      availableAdvs,
+      accusationDone: accDoneNow,
     });
     qs.forEach((q) => {
       if (q.rareId) usedRareIdsRef.current.add(q.rareId);
     });
-
-    const isTutNow = opts.isTutRun ?? isTut;
-    const accDoneNow = opts.accDoneNow ?? accusationDone;
-    const partyCount = opts.coreCount ?? [...coreIds, ...unlockedReserveIds].length;
 
     setDay(nextDay);
     setAp(3);
@@ -742,6 +747,7 @@ function GameApp() {
       isTutRun: false,
       accDoneNow: false,
       coreCount: cIds.length,
+      activeIds: cIds,
     });
   };
 
@@ -899,6 +905,22 @@ function GameApp() {
       }
     }
 
+    if (!anom && zoneKey === "body" && activeQuest.dispatchReq) {
+      foley.paperFlip();
+      if (!activeQuest.reqRevealed) {
+        setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, reqRevealed: true } : q)));
+        showFloat(`条件確認：${activeQuest.dispatchReq.shortLabel}`, "#2dd4bf");
+      }
+      sayLine(
+        "think",
+        `それは偽造じゃない、依頼主からの正規の条件だ。「${activeQuest.dispatchReq.label}」を守って編成しろ。`,
+        `それは偽造じゃなくて、依頼主からの正規の指定条件よ。「${activeQuest.dispatchReq.label}」を守って送り出しなさい。`,
+        "normal",
+        false
+      );
+      return;
+    }
+
     if (anom) {
       const isHazardOnly = anom.kind === "hazard";
       const isContra = anom.kind === "contradiction";
@@ -940,6 +962,7 @@ function GameApp() {
           return {
             ...q, foundZones: nextFound, revealedTags: nextTags, shadyRevealed: nextShady, shadyMemo: nextMemo,
             baitRevealed: revealBait, serialDupResolved: resolvedDup ? true : q.serialDupResolved,
+            reqRevealed: q.reqRevealed || (zoneKey === "body" && Boolean(q.dispatchReq)),
             inspected: allFound, inspectedStamp: allFound ? doneStamp : q.inspectedStamp,
           };
         }
@@ -1016,6 +1039,7 @@ function GameApp() {
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? {
       ...q, inspected: true, inspectedStamp: q.isBait ? (q.baitType === "boost" ? "boost" : "bait") : isClean ? "clean" : isHazardOnly ? "hazard" : "found",
       baitRevealed: q.isBait, revealedTags: [...q.tags], shadyRevealed: q.isShady, foundZones: allKeys,
+      reqRevealed: Boolean(q.dispatchReq),
     } : q)));
     if (isTut && tutStep === 2 && selIdx === 1) setTutStep(3);
     if (isTut && tutStep === 4 && selIdx === 2) setTutStep(5);
@@ -1028,6 +1052,8 @@ function GameApp() {
         ? "危ないところだったな……大げさな依頼文は陽動の匂いがする。"
         : activeQuest.isShady
         ? "厄介な筋だ。ここに深入りすると上の目が向く。"
+        : activeQuest.dispatchReq
+        ? `確認完了。不審な点はないが、「${activeQuest.dispatchReq.label}」の指定条件があるぞ。`
         : "確認完了。表向きの書類に不自然な点はない。",
       isBoost
         ? "当たりを引いたわね。表向きは控えめだけど、裏に別口の手当が付いてるわ。"
@@ -1035,6 +1061,8 @@ function GameApp() {
         ? "危なかったわね……大げさな依頼文は陽動の疑いよ。"
         : activeQuest.isShady
         ? "ここに首を突っ込むと、査察局に目をつけられるわよ。"
+        : activeQuest.dispatchReq
+        ? `確認完了。不審な点はないけど、「${activeQuest.dispatchReq.label}」の指定条件があるから見落とさないでね。`
         : "確認完了。この書類に不自然な点はないわ。",
       isBoost ? "smug" : activeQuest.isBait || activeQuest.isShady ? "shock" : "smug",
       false
@@ -1246,6 +1274,26 @@ function GameApp() {
       const totalFee = advs.reduce((sum, a) => sum + calcAdvFee(a), 0);
       const feeLine = `雇い代: ${advs.map((a) => `${a.name}(-${calcAdvFee(a)}G)`).join("・")}`;
 
+      const reqCheck = checkDispatchRequirement(q.dispatchReq, advs);
+      if (q.dispatchReq && !reqCheck.ok) {
+        failsToday++;
+        const pen = 20;
+        const net = -pen - totalFee;
+        dGold += net; dNet += net;
+        nextCredit = Math.max(0, nextCredit - 1);
+        setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock();
+        advs.forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close", treatedByPotion: false }));
+        return {
+          q,
+          advs,
+          stamp: "契約違反",
+          payLine: `報酬 0G（違約賠償 -${pen}G）`,
+          feeLine,
+          net,
+          note: reqCheck.reason,
+        };
+      }
+
       if (q.isBait) {
         const isBoostBait = q.baitType === "boost" || (q.trueBaitReward ?? q.reward) > q.reward;
         if (isBoostBait) {
@@ -1292,25 +1340,46 @@ function GameApp() {
 
       if (ev.isBondedPair && ev.margin >= 0) garethMiyuWon = true;
 
+      const reqBonus = q.dispatchReq ? 10 : 0;
+      const trustGain = q.dispatchReq ? 2 : 1;
+
       if (ev.margin >= 2) {
         greatToday++; solvedToday++; if (q.isFinal) finalCleared = true;
-        const gross = q.reward + 20 + (ev.proFinisher ? 20 : 0) + (q.shadyRevealed ? allow : 0) - (ev.sticky ? 15 : 0);
+        const gross = q.reward + 20 + reqBonus + (ev.proFinisher ? 20 : 0) + (q.shadyRevealed ? allow : 0) - (ev.sticky ? 15 : 0);
         const net = gross - totalFee; dGold += net; dNet += net;
         if (q.shadyRevealed) {
           shadyHandled++; nextRecords.push(`証拠：${q.title}`); pushEye("不審あり案件の突破", 1);
           if (!repairedToday && nextRepairs < 2 && nextCredit < maxCredit) { nextCredit++; nextRepairs++; repairedToday = true; }
         } else if (q.isShady) { shadyHandled++; pushEye("未検分の不審案件を通過", 1); }
-        advs.forEach((a, idx) => patchAdv(a.id, { status: ev.noSelfFatigue || a.hidden === "iron_lungs" || (idx === 1 && ev.noPartnerFatigue) ? "fresh" : "tired", trust: clamp(a.trust + 1, 0, 3), lastOutcome: "great", treatedByPotion: false }));
-        return { q, advs, stamp: "大成功", payLine: `依頼報酬 +${gross}G`, feeLine, net, note: "見事な段取りで完遂した！" };
+        advs.forEach((a, idx) => patchAdv(a.id, { status: ev.noSelfFatigue || a.hidden === "iron_lungs" || (idx === 1 && ev.noPartnerFatigue) ? "fresh" : "tired", trust: clamp(a.trust + trustGain, 0, 3), lastOutcome: "great", treatedByPotion: false }));
+        return {
+          q,
+          advs,
+          stamp: "大成功",
+          payLine: reqBonus > 0 ? `依頼報酬 +${gross}G（指定手当+${reqBonus}G込）` : `依頼報酬 +${gross}G`,
+          feeLine,
+          net,
+          note: reqBonus > 0 ? `見事な段取りで指定条件まで完遂した！（手当+${reqBonus}G・信頼▲）` : "見事な段取りで完遂した！",
+        };
       }
       if (ev.margin >= 0) {
         solvedToday++; if (q.isFinal) finalCleared = true;
-        const gross = q.reward + (q.shadyRevealed ? allow : 0) - (ev.sticky ? 15 : 0);
+        const gross = q.reward + reqBonus + (q.shadyRevealed ? allow : 0) - (ev.sticky ? 15 : 0);
         const net = gross - totalFee; dGold += net; dNet += net;
         if (q.shadyRevealed) { shadyHandled++; nextRecords.push(`証拠：${q.title}`); pushEye("不審あり案件の突破", 1); }
         else if (q.isShady) { shadyHandled++; pushEye("未検分の不審案件を通過", 1); }
-        advs.forEach((a, idx) => patchAdv(a.id, { status: ev.noSelfFatigue || (a.hidden === "iron_lungs" && Math.random() < 0.55) || (idx === 1 && ev.noPartnerFatigue) ? "fresh" : "tired", trust: clamp(a.trust + 1, 0, 3), lastOutcome: "ok", treatedByPotion: false }));
-        return { q, advs, stamp: "成功", payLine: `依頼報酬 +${gross}G`, feeLine, net, note: `${advs.map((a) => a.name).join("・")}が無事に役目を果たした。` };
+        advs.forEach((a, idx) => patchAdv(a.id, { status: ev.noSelfFatigue || (a.hidden === "iron_lungs" && Math.random() < 0.55) || (idx === 1 && ev.noPartnerFatigue) ? "fresh" : "tired", trust: clamp(a.trust + trustGain, 0, 3), lastOutcome: "ok", treatedByPotion: false }));
+        return {
+          q,
+          advs,
+          stamp: "成功",
+          payLine: reqBonus > 0 ? `依頼報酬 +${gross}G（指定手当+${reqBonus}G込）` : `依頼報酬 +${gross}G`,
+          feeLine,
+          net,
+          note: reqBonus > 0
+            ? `${advs.map((a) => a.name).join("・")}が指定条件どおり完遂した！（手当+${reqBonus}G・信頼▲）`
+            : `${advs.map((a) => a.name).join("・")}が無事に役目を果たした。`,
+        };
       }
 
       failsToday++;
@@ -1890,6 +1959,19 @@ function GameApp() {
                         })
                       )}
                       {activeQuest.shadyRevealed && !activeQuest.baitRevealed && <span className="px-2.5 py-1 rounded-md bg-[#8e2a2b] text-[#f5ecd7] text-[11px] leading-tight font-black shadow-sm">不審あり</span>}
+                      {(activeQuest.reqRevealed || activeQuest.inspected) && activeQuest.dispatchReq && (() => {
+                        const reqMet = checkDispatchRequirement(activeQuest.dispatchReq, assignedAdvs).ok;
+                        return (
+                          <span className={`px-2 py-1 rounded-md text-[10.5px] leading-tight font-black flex items-center gap-0.5 shadow-sm ${
+                            reqMet
+                              ? "bg-[#256d49]/20 text-[#1d5239] border border-[#256d49]/45"
+                              : "bg-[#4a3525] text-[#f5ecd7] border border-[#b88a3b]"
+                          }`}>
+                            {reqMet && <Icon name="check" className="w-3 h-3" />}
+                            {activeQuest.dispatchReq.shortLabel}
+                          </span>
+                        );
+                      })()}
                       {activeQuest.supplies.map((sid) => (
                         <span key={sid} className="px-2 py-1 rounded-md bg-[#2e231c] text-[#f5ecd7] text-[10.5px] leading-tight font-black shadow-sm">{sid === "gear" ? "特注装備" : sid === "hush" ? "口止め茶菓子" : "薬湯補強"}</span>
                       ))}
@@ -1980,11 +2062,14 @@ function GameApp() {
                   const matchedTag = activeQuest && activeQuest.revealedTags.length > 0 && !locked && !inCur && !injured ? activeQuest.revealedTags.find((t) => t !== activeQuest.preppedTag && adv.traits.includes(DANGER_TAGS[t].trait)) : null;
                   const hInfo = adv.hidden ? HIDDEN_TRAITS[adv.hidden] : null;
                   const partnerInCur = activeQuest && activeQuest.assignedIds.some((id) => id !== adv.id && rosterMap[id]?.pair === adv.id);
+                  const showReqHint = Boolean(activeQuest && (activeQuest.reqRevealed || activeQuest.inspected) && activeQuest.dispatchReq && !locked && !injured);
+                  const isReqAdv = showReqHint && activeQuest.dispatchReq.type === "adv" && (adv.id === activeQuest.dispatchReq.advId || adv.name === activeQuest.dispatchReq.advName);
+                  const isReqRole = showReqHint && activeQuest.dispatchReq.type === "role" && adv.role === activeQuest.dispatchReq.role;
                   return (
-                    <div key={adv.id} onClick={() => tapAdv(adv)} className={`p-1.5 rounded-xl border-2 relative transition min-h-[54px] flex flex-col justify-between ${injured ? "bg-[#2a1516] border-[#6e242a] opacity-65 cursor-pointer" : locked ? "bg-[#181310] border-[#2e231c] opacity-40 cursor-not-allowed" : inCur ? "bg-[#1e4a50]/80 border-[#b88a3b] cursor-pointer" : inspectMode && !adv.inspected ? "bg-[#33261d] border-[#2dd4bf] cursor-pointer" : matchedTag ? `bg-[#2b2019] cursor-pointer ${DANGER_TAGS[matchedTag].glow}` : "bg-[#2b2019] border-[#3f3126] cursor-pointer"}`}>
+                    <div key={adv.id} onClick={() => tapAdv(adv)} className={`p-1.5 rounded-xl border-2 relative transition min-h-[54px] flex flex-col justify-between ${injured ? "bg-[#2a1516] border-[#6e242a] opacity-65 cursor-pointer" : locked ? "bg-[#181310] border-[#2e231c] opacity-40 cursor-not-allowed" : inCur ? "bg-[#1e4a50]/80 border-[#b88a3b] cursor-pointer" : inspectMode && !adv.inspected ? "bg-[#33261d] border-[#2dd4bf] cursor-pointer" : matchedTag ? `bg-[#2b2019] cursor-pointer ${DANGER_TAGS[matchedTag].glow}` : (isReqAdv || isReqRole) ? "bg-[#2b2019] border-[#2dd4bf]/75 cursor-pointer" : "bg-[#2b2019] border-[#3f3126] cursor-pointer"}`}>
                       {locked && <span className="absolute top-1 right-1 px-1 rounded bg-[#181310] border border-[#5a4637] text-[8px] font-bold text-[#b88a3b]">依頼{otherIdx + 1}</span>}
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-[11px] font-black truncate"><span className="text-[#b88a3b] mr-0.5">[{adv.role}]</span>{adv.name}</span>
+                        <span className="text-[11px] font-black truncate"><span className={`mr-0.5 ${isReqRole ? "text-[#2dd4bf]" : "text-[#b88a3b]"}`}>[{adv.role}]</span>{adv.name}{isReqAdv && <span className="ml-1 px-1 rounded bg-[#2dd4bf]/20 border border-[#2dd4bf]/60 text-[#5eead4] text-[7.5px] font-black">指名</span>}</span>
                         {!locked && <div className="flex items-center gap-0.5 shrink-0"><span className="px-1 rounded bg-[#181310] text-[#d4a64a] text-[8px] font-bold">{adv.fee}G</span><span className="px-1 rounded bg-[#b88a3b]/25 text-[#f2d086] text-[9px] font-black">{adv.rank}</span></div>}
                       </div>
                       <div className="flex items-center justify-between gap-1 mt-0.5">
@@ -2012,6 +2097,7 @@ function GameApp() {
                   <div className="space-y-1.5 text-[11px] leading-snug">
                     <div><span className="font-black text-[#8e2a2b]">・正規窓口：</span>第7窓口（第2・3・9などは偽造・混入）</div>
                     <div><span className="font-black text-[#8e2a2b]">・番号帯：</span>本日 {day}日目 → <strong>{day}00番台</strong></div>
+                    <div><span className="font-black text-[#8e2a2b]">・指定条件：</span>依頼文に1名のみ／2名必須／個人指名／役割指定がある場合、違反すると契約破棄。守って成功すると指定手当+10G＆信頼▲</div>
                     <div className="grid grid-cols-5 gap-1 text-center text-[8.5px]">
                       {Object.entries(RANK_REWARD_RANGES).map(([rank, [lo, hi]]) => (
                         <div key={rank} className="bg-[#efe3c6] rounded px-1 py-0.5 border border-[#d4c4a6]/80">
@@ -2159,7 +2245,7 @@ function GameApp() {
                   <div className="flex items-center justify-between mb-0.5">
                     <span className="text-[10px] font-bold text-[#6e5844]">{r.advs.length ? r.advs.map((a) => `${a.name}(${a.rank})`).join("・") : "見送り"}</span>
                     <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
-                      r.stamp.includes("失敗") || r.stamp === "空振り"
+                      r.stamp.includes("失敗") || r.stamp === "空振り" || r.stamp === "契約違反"
                         ? "bg-[#8e2a2b] text-[#f5ecd7]"
                         : r.stamp === "隠れ報奨"
                         ? "bg-[#1e4a50] border border-[#b88a3b] text-[#f2d086]"
