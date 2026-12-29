@@ -4,9 +4,11 @@ import { foley, safeLoadSave, safeWriteSave } from "./audio/foley";
 import {
   ENDING_CATS,
   ENDINGS,
+  SCENE_IMAGES,
   getEveningStory,
   getMorningStory,
 } from "./data/story";
+import { preloadImages } from "./utils/imageLoader";
 import {
   AREAS,
   ASSESSMENT_RANKS,
@@ -440,6 +442,14 @@ function GameApp() {
   const typeTimerRef = useRef(null);
   const pendingTimersRef = useRef([]);
 
+  useEffect(() => {
+    preloadImages([
+      "/images/title_desk_empty.jpg",
+      ...Object.values(CHLOE_IMAGES),
+      ...Object.values(SCENE_IMAGES),
+    ]);
+  }, []);
+
   const scheduleTimer = useCallback((fn, ms) => {
     const id = setTimeout(() => {
       pendingTimersRef.current = pendingTimersRef.current.filter((t) => t !== id);
@@ -488,8 +498,6 @@ function GameApp() {
     }
     setTypedLen(deskMsg.text.length);
   };
-
-  const chloeIsTyping = typedLen < deskMsg.text.length && deskMsg.speaker === "クロエ";
 
   const [shakeCard, setShakeCard] = useState(false);
   const [shakeDesk, setShakeDesk] = useState(false);
@@ -649,13 +657,13 @@ function GameApp() {
     }
 
     const morning = getMorningStory(mId, nextDay, { totalClears: curClears || 0 });
-    updateMsg(morning.speaker, morning.mood, morning.text, morning.mood === "shock");
+    const firstLine = morning.lines?.[0] || { speaker: "クロエ", mood: "normal", text: "" };
+    updateMsg(firstLine.speaker, firstLine.mood, firstLine.text, firstLine.mood === "shock");
     if (!isTut && morning.sceneKey) {
       setSceneModal({
         sceneKey: morning.sceneKey,
         chapter: morning.chapter,
-        speaker: morning.speaker,
-        text: morning.text,
+        lines: morning.lines,
       });
     } else {
       setSceneModal(null);
@@ -1864,6 +1872,7 @@ function GameApp() {
           <SceneCard
             sceneKey={sceneModal.sceneKey}
             chapter={sceneModal.chapter}
+            lines={sceneModal.lines}
             speaker={sceneModal.speaker}
             text={sceneModal.text}
             onClose={() => setSceneModal(null)}
