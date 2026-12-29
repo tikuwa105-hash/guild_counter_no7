@@ -232,3 +232,27 @@ export function getEveningStory({ modeId, day, maxDays, recordsCount = 0, eye = 
     text: `第${day}日の控えは閉じたわ。集めた証拠は${recordsCount}件――油断しないで、明日も書類を見比べなさい。……ほら、帰る支度よ。`,
   };
 }
+export function buildChloeNuance(quest, context = {}) {
+  if (!quest) return "書類を見比べなさい。";
+  if (quest.declined) return "却下済みの控えよ。余計なAPは使わなくていいわ。";
+
+  const { day = 1, allQuests = [] } = context;
+  const candidates = [...NUANCE_POOLS.neutral];
+
+  if (quest.reward >= 65 || quest.isBait) {
+    candidates.push(...NUANCE_POOLS.reward);
+  }
+  if (day >= 3 || allQuests.some((q) => q.id !== quest.id && q.area === quest.area)) {
+    candidates.push(...NUANCE_POOLS.area);
+  }
+  if ((quest.tags && quest.tags.length > 0) || day >= 2) {
+    candidates.push(...NUANCE_POOLS.hazard);
+  }
+
+  const seed = `${day}:${quest.id}:${quest.area}:${quest.rank}`;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return candidates[hash % candidates.length];
+}
