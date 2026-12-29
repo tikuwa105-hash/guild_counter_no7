@@ -419,6 +419,16 @@ export const RARE_DOCS = [
   { id: "r10", cond: (ctx) => ctx.totalClears >= 1, area: "王都郊外", title: "森の廃屋・折れた剣", rank: "B", reward: 105, tags: ["strong"], shady: false, text: "先発隊の剣が途中で折れて戻った。逃げ道を一本先に空けておけ。" },
   { id: "r11", cond: (ctx) => ctx.day >= 5, area: "港湾", title: "税関裏・差戻された控", rank: "D", reward: 60, tags: ["poison"], shady: true, text: "本来は税関が止めたはずの荷。濡れ布を口に巻くよう指示がある。" },
   { id: "r12", cond: (ctx) => ctx.eye >= 4, area: "教会区", title: "礼拝堂裏・匿名の告発", rank: "C", reward: 85, tags: ["curse"], shady: true, text: "査察局の目が光っている。塩を三つまいてから、古い祭壇の下を確かめろ。" },
+  // 幾重にも増やしたレア枠（第2層：中盤〜条件複合）
+  { id: "r13", cond: (ctx) => ctx.day >= 2 && ctx.maxTrust >= 1, area: "旧市街", title: "水門番小屋・合言葉の控え", rank: "D", reward: 55, tags: [], shady: false, text: "合言葉は不要だ。古びた錠前を油で鳴らさず開けて、中の伝言だけ持ち帰ってくれ。" },
+  { id: "r14", cond: (ctx) => ctx.day >= 3 && ctx.eye >= 1, area: "港湾", title: "外洋防波堤・潮待ちの箱", rank: "C", reward: 80, tags: ["dark"], shady: true, text: "干潮の二十分だけ足場が出る。提灯の芯を短く切ってから降りろ。" },
+  { id: "r15", cond: (ctx) => ctx.totalClears >= 1 && ctx.maxTrust >= 1, area: "北坑道", title: "休止坑道・古い坑夫歌", rank: "C", reward: 85, tags: ["curse"], shady: false, text: "奥で歌が聞こえても返事をするな。道具箱の底に挟まった木札だけ回収してくれ。" },
+  { id: "r16", cond: (ctx) => ctx.day >= 4 && ctx.eye >= 2, area: "王都郊外", title: "古街道・検問抜きの荷札", rank: "B", reward: 110, tags: ["strong"], shady: true, text: "正規の通行証より先に荷札が回ってきた。見張りの視線が切れる隙を狙え。" },
+  // 幾重にも増やしたレア枠（第3層：高難度・周回特化）
+  { id: "r17", cond: (ctx) => ctx.totalClears >= 2 || (ctx.eye >= 3 && ctx.day >= 5), area: "教会区", title: "地下納骨堂・白蝋の署名", rank: "B", reward: 120, tags: ["curse", "dark"], shady: true, text: "署名欄が乾いていない。蝋燭を二本とも消してから、台帳の余白を写せ。" },
+  { id: "r18", cond: (ctx) => ctx.totalClears >= 2 && ctx.maxTrust >= 2, area: "港湾", title: "沈没船の船倉・真鍮の鍵", rank: "A", reward: 150, tags: ["poison", "dark"], shady: true, text: "水底から引き揚げた鍵だ。錆の粉を吸い込むな、息を継ぐ場所を先に決めろ。" },
+  { id: "r19", cond: (ctx) => ctx.day >= 6 && ctx.eye >= 3, area: "北坑道", title: "深部試掘坑・記録外の鉱脈", rank: "A", reward: 160, tags: ["strong", "poison"], shady: true, text: "どの地図にも載っていない試掘跡だ。帰還後の報告は口頭だけに留めろ。" },
+  { id: "r20", cond: (ctx) => ctx.totalClears >= 1 && ctx.eye >= 4, area: "旧市街", title: "査察控室・二重の封印", rank: "B", reward: 125, tags: ["curse"], shady: true, text: "本部の封蝋の上に別の印が重なっている。触れる前に必ず手袋を替えろ。" },
 ];
 
 function nextUniqueSerial(code, dayNum, usedSerials) {
@@ -514,62 +524,62 @@ function applySubtleRewardAnomaly(type, rank) {
 const TITLE_BODY_MISMATCH_PAIRS = [
   {
     matchTitle: "迷い犬の保護",
-    bodyOverride: "控えの写し違い：表題は犬の保護だが、本文は「迷い込んだ飼い猫を首輪の鈴を頼りに捜索せよ」と記されている。",
+    bodyOverride: "迷い込んだ飼い猫を捜してほしい。首輪の鈴が鳴るはずだ。",
     memo: "表題と本文の食い違い：案件名は「迷い犬の保護」だが、本文は「飼い猫の捜索」になっている",
   },
   {
     matchTitle: "野良猫被害の片付け",
-    bodyOverride: "台帳の取り違え：表題は猫被害の片付けだが、本文は「裏庭を荒らした大型犬を柵際から追い払え」と指示している。",
+    bodyOverride: "裏庭を荒らした大型犬を柵際から追い払ってほしい。柵の隙間から入ったらしい。",
     memo: "表題と本文の食い違い：案件名は「野良猫被害の片付け」だが、本文は「大型犬の対処」になっている",
   },
   {
     matchTitle: "薬草採取と検分",
-    bodyOverride: "回送時の誤記：表題は薬草採取だが、本文は「倉庫着荷の積荷と荷札の点数を照合せよ」となっている。",
+    bodyOverride: "倉庫に届いた積荷と荷札の点数を照合してほしい。荷崩れがないかもあわせて確認してくれ。",
     memo: "表題と本文の食い違い：案件名は「薬草採取と検分」だが、本文は「積荷と荷札の照合」になっている",
   },
   {
     matchTitle: "夜間倉庫の見回り",
-    bodyOverride: "シフト欄の食い違い：表題は夜間見回りだが、本文は「昼間の搬入立ち会いのみを実施せよ」と記載されている。",
+    bodyOverride: "昼間の搬入立ち会いをお願いしたい。正午すぎに荷車が二台入る予定だ。",
     memo: "表題と本文の食い違い：案件名は「夜間倉庫の見回り」だが、本文は「昼間の搬入立ち会い」になっている",
   },
   {
     matchTitle: "案内板の掛け直し",
-    bodyOverride: "控の差し替え：表題は案内板の掛け直しだが、本文は「係留鎖の錆び具合を点検せよ」と書き換えられている。",
+    bodyOverride: "係留鎖の錆び具合を点検してほしい。金具の緩みもあわせて見ておいてくれ。",
     memo: "表題と本文の食い違い：案件名は「案内板の掛け直し」だが、本文は「係留鎖の点検」になっている",
   },
   {
     matchTitle: "遺失物の回収",
-    bodyOverride: "受付票の混同：表題は遺失物の回収だが、本文は「雨漏り箇所の応急確認を優先せよ」となっている。",
+    bodyOverride: "雨漏りしている箇所の応急確認をしてほしい。天井板の傷みも確かめてくれ。",
     memo: "表題と本文の食い違い：案件名は「遺失物の回収」だが、本文は「雨漏り箇所の点検」になっている",
   },
   {
     matchTitle: "排水弁の詰まり点検",
-    bodyOverride: "目録の取り違え：表題は排水弁の点検だが、本文は「儀礼用蝋燭の在庫数を数えよ」と記されている。",
+    bodyOverride: "儀礼用蝋燭の在庫を数えてほしい。箱ごとの員数確認で構わない。",
     memo: "表題と本文の食い違い：案件名は「排水弁の詰まり点検」だが、本文は「蝋燭の棚卸し」になっている",
   },
   {
     matchTitle: "行方不明の賛美歌集捜索",
-    bodyOverride: "写しの混入：表題は賛美歌集の捜索だが、本文は「軋み始めた風車の羽根を確認せよ」となっている。",
+    bodyOverride: "軋み始めた風車の羽根を確認してほしい。風の強い日は無理をしないように。",
     memo: "表題と本文の食い違い：案件名は「賛美歌集の捜索」だが、本文は「風車の羽根点検」になっている",
   },
   {
     matchTitle: "石畳の陥没測量",
-    bodyOverride: "手配欄のズレ：表題は陥没測量だが、本文は「荷馬車の搬入路を護衛せよ」と指示されている。",
+    bodyOverride: "荷馬車の搬入路を護衛してほしい。交差点の前後まで付き添ってくれ。",
     memo: "表題と本文の食い違い：案件名は「石畳の陥没測量」だが、本文は「荷馬車の護衛」になっている",
   },
   {
     matchTitle: "異音の出所調査",
-    bodyOverride: "回送票の取り違え：表題は異音調査だが、本文は「資材搬入の立ち会いを確認せよ」となっている。",
+    bodyOverride: "資材の搬入に立ち会ってほしい。荷下ろしの順番だけ控えておいてくれ。",
     memo: "表題と本文の食い違い：案件名は「異音の出所調査」だが、本文は「資材搬入の立ち会い」になっている",
   },
   {
     matchTitle: "境界線の巡察確認",
-    bodyOverride: "控の写し間違い：表題は境界巡察だが、本文は「古い道標の苔を落として確認せよ」と記されている。",
+    bodyOverride: "古い道標の苔を落として確認してほしい。彫り文字が読めるようになれば十分だ。",
     memo: "表題と本文の食い違い：案件名は「境界線の巡察確認」だが、本文は「道標の苔落とし」になっている",
   },
   {
     matchTitle: "坑道標識の塗り直し",
-    bodyOverride: "記入欄の食い違い：表題は標識の塗り直しだが、本文は「カモメに奪われた荷札を回収せよ」となっている。",
+    bodyOverride: "カモメに奪われた荷札を回収してほしい。波打ち際を重点的に探してくれ。",
     memo: "表題と本文の食い違い：案件名は「坑道標識の塗り直し」だが、本文は「荷札の回収」になっている",
   },
 ];
@@ -577,15 +587,21 @@ const TITLE_BODY_MISMATCH_PAIRS = [
 function applyTitleBodyMismatch(day, dayQuests) {
   if (day < 2 || dayQuests.length < 1 || Math.random() > 0.35) return dayQuests;
 
+  const isEligible = (q) =>
+    !q.isFinal &&
+    !q.isRare &&
+    !q.anomalies?.body &&
+    Object.keys(q.anomalies || {}).length < 2;
+
   const candidates = dayQuests
     .map((q, idx) => {
       const bareTitle = String(q.title || "").replace(/^[^：]+：/, "");
       const pair = TITLE_BODY_MISMATCH_PAIRS.find((p) => p.matchTitle === bareTitle);
       return { q, idx, bareTitle, pair };
     })
-    .filter(({ q, pair }) => pair && !q.isFinal && !q.anomalies?.body);
+    .filter(({ q, pair }) => pair && isEligible(q));
 
-  if (candidates.length > 0) {
+  if (candidates.length > 0 && Math.random() < 0.65) {
     const { idx: targetIdx, pair } = pickFrom(candidates);
     return dayQuests.map((q, idx) => {
       if (idx !== targetIdx) return q;
@@ -603,12 +619,13 @@ function applyTitleBodyMismatch(day, dayQuests) {
 
   const dynCands = dayQuests
     .map((q, idx) => ({ q, idx, bareTitle: String(q.title || "").replace(/^[^：]+：/, "") }))
-    .filter(({ q }) => !q.isFinal && !q.anomalies?.body);
+    .filter(({ q }) => isEligible(q));
   if (!dynCands.length) return dayQuests;
   const { idx: targetIdx, bareTitle } = pickFrom(dynCands);
-  const otherAct = QUEST_ACTIONS.find((a) => a.title !== bareTitle) || QUEST_ACTIONS[0];
+  const otherPool = QUEST_ACTIONS.filter((a) => a.title !== bareTitle);
+  const otherAct = pickFrom(otherPool.length ? otherPool : QUEST_ACTIONS);
   const memo = `表題と本文の食い違い：案件名は「${bareTitle}」だが、本文は「${otherAct.title}」の作業内容になっている`;
-  const text = `控の写し違い：表題は${bareTitle}だが、本文は「${otherAct.noun}を優先せよ」と記されている。`;
+  const text = `${otherAct.noun}を優先して進めてほしい。現場の控えは後でまとめる。`;
   return dayQuests.map((q, idx) => {
     if (idx !== targetIdx) return q;
     const nextAnomalies = { ...(q.anomalies || {}) };
@@ -915,8 +932,16 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       }
     }
 
-    if (useRare && chosenRare.shady && Object.keys(anomalies).length === 0) {
-      anomalies.body = { kind: "shady", memo: "台帳の控えと照合できない不審な記述が残っている" };
+    const hasShadyAnom = Object.values(anomalies).some(
+      (a) => a.kind === "shady" || a.kind === "contradiction" || a.kind === "bait"
+    );
+    if (useRare && chosenRare.shady && !hasShadyAnom) {
+      if (!anomalies.seal) {
+        sealVariant = pick(SEAL_ANOMALY_KEYS);
+        anomalies.seal = { kind: "shady", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
+      } else if (!anomalies.body) {
+        anomalies.body = { kind: "shady", memo: "台帳の控えと照合できない不審な記述が残っている" };
+      }
     }
     const shadyEntry = Object.values(anomalies).find(
       (a) => a.kind === "shady" || a.kind === "contradiction" || a.kind === "bait"
@@ -927,7 +952,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       title, area: areaObj.id, areaCode: areaObj.code, areaDisplay, dateDisplay,
       headerStamp, headerAnom, serialTamperIdx, statusStamp, serialDupRole, serialDupCode, serialDupResolved: false,
       client, clientStamp, rank, reward, rewardDisplaySuffix, rewardTamperIdx, rewardFootnote,
-      sealVariant, text: bodyText, isFinal, isBait: isBaitSlot, baitRevealed: false, trueBaitRank, trueBaitReward,
+      sealVariant, text: bodyText, isFinal, isRare: Boolean(useRare), isBait: isBaitSlot, baitRevealed: false, trueBaitRank, trueBaitReward,
       tags, revealedTags, isShady, shadyMemo: isShady ? (shadyEntry?.memo || "紙の裏にマルコ商会の封蝋跡が残っている") : null,
       shadyRevealed: false, inspected: false, inspectedStamp: null, anomalies, foundZones: [],
       missCount: 0, missedZones: [], assignedIds: [], supplies: [], preppedTag: null, declined: false,
