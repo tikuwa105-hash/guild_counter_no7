@@ -238,6 +238,20 @@ export const ASSESSMENT_RANKS = [
 
 export const SPECIAL_OPS = [
 { id: "prequel", title: "外伝：消された名簿", days: 7, stamps: 3, startGold: 95, startEye: 0, goalText: "証拠 3件以上", moleCount: 1, badge: "7日間・セドリック", desc: "二年前の北坑道事故。クロエと元相棒セドリックが追った名簿の闇を辿り、7日間で証拠3件以上を集める。" },
+{
+    id: "first_window",
+    locked: true,
+    title: "外伝：第一窓口の華",
+    badge: "近日公開・クロエ前日譚",
+    desc: "左遷される前、まだ誇りと基準を信じていた第一窓口時代のクロエ。完璧な書式に隠れた「上層部の忖度」と向き合う。",
+  },
+  {
+    id: "inspector_log",
+    locked: true,
+    title: "外伝：査察局・影の記録",
+    badge: "近日公開・査察視点",
+    desc: "監視する側から覗く第七窓口。どこまでを見逃し、どこで切るのかを天秤にかける極秘監査。",
+  },
 ];
 
 const CLIENT_TITLES = ["書記官", "現場監督", "代理", "会計係", "管理人", "手配役", "世話役", "番頭"];
