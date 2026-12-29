@@ -774,7 +774,7 @@ function GameApp() {
       },
     ]);
     setSelIdx(0);
-    updateMsg("クロエ", "smug", "研修第1課：まずは【依頼2】を開いて、控番号と承認印・封蝋の違和感を探してみなさい。", false);
+    updateMsg("クロエ", "smug", "まずは【依頼2】を開いて、控番号と承認印・封蝋の違和感を探してみなさい。", false);
     setScreen("DESK");
   };
 
