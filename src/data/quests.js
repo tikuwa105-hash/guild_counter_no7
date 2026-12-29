@@ -1,7 +1,6 @@
 import { DAY_QUEST_TENDENCIES } from "./story";
 import {
   ATMOSPHERE_LINES,
-  TITLE_BODY_MISMATCH_PAIRS,
   FLAVOR_LINES,
   QUEST_STYLES,
   buildHazardClueText,
@@ -512,6 +511,69 @@ function applySubtleRewardAnomaly(type, rank) {
   };
 }
 
+const TITLE_BODY_MISMATCH_PAIRS = [
+  {
+    matchTitle: "迷い犬の保護",
+    bodyOverride: "控えの写し違い：表題は犬の保護だが、本文は「迷い込んだ飼い猫を首輪の鈴を頼りに捜索せよ」と記されている。",
+    memo: "表題と本文の食い違い：案件名は「迷い犬の保護」だが、本文は「飼い猫の捜索」になっている",
+  },
+  {
+    matchTitle: "野良猫被害の片付け",
+    bodyOverride: "台帳の取り違え：表題は猫被害の片付けだが、本文は「裏庭を荒らした大型犬を柵際から追い払え」と指示している。",
+    memo: "表題と本文の食い違い：案件名は「野良猫被害の片付け」だが、本文は「大型犬の対処」になっている",
+  },
+  {
+    matchTitle: "薬草採取と検分",
+    bodyOverride: "回送時の誤記：表題は薬草採取だが、本文は「倉庫着荷の積荷と荷札の点数を照合せよ」となっている。",
+    memo: "表題と本文の食い違い：案件名は「薬草採取と検分」だが、本文は「積荷と荷札の照合」になっている",
+  },
+  {
+    matchTitle: "夜間倉庫の見回り",
+    bodyOverride: "シフト欄の食い違い：表題は夜間見回りだが、本文は「昼間の搬入立ち会いのみを実施せよ」と記載されている。",
+    memo: "表題と本文の食い違い：案件名は「夜間倉庫の見回り」だが、本文は「昼間の搬入立ち会い」になっている",
+  },
+  {
+    matchTitle: "案内板の掛け直し",
+    bodyOverride: "控の差し替え：表題は案内板の掛け直しだが、本文は「係留鎖の錆び具合を点検せよ」と書き換えられている。",
+    memo: "表題と本文の食い違い：案件名は「案内板の掛け直し」だが、本文は「係留鎖の点検」になっている",
+  },
+  {
+    matchTitle: "遺失物の回収",
+    bodyOverride: "受付票の混同：表題は遺失物の回収だが、本文は「雨漏り箇所の応急確認を優先せよ」となっている。",
+    memo: "表題と本文の食い違い：案件名は「遺失物の回収」だが、本文は「雨漏り箇所の点検」になっている",
+  },
+  {
+    matchTitle: "排水弁の詰まり点検",
+    bodyOverride: "目録の取り違え：表題は排水弁の点検だが、本文は「儀礼用蝋燭の在庫数を数えよ」と記されている。",
+    memo: "表題と本文の食い違い：案件名は「排水弁の詰まり点検」だが、本文は「蝋燭の棚卸し」になっている",
+  },
+  {
+    matchTitle: "行方不明の賛美歌集捜索",
+    bodyOverride: "写しの混入：表題は賛美歌集の捜索だが、本文は「軋み始めた風車の羽根を確認せよ」となっている。",
+    memo: "表題と本文の食い違い：案件名は「賛美歌集の捜索」だが、本文は「風車の羽根点検」になっている",
+  },
+  {
+    matchTitle: "石畳の陥没測量",
+    bodyOverride: "手配欄のズレ：表題は陥没測量だが、本文は「荷馬車の搬入路を護衛せよ」と指示されている。",
+    memo: "表題と本文の食い違い：案件名は「石畳の陥没測量」だが、本文は「荷馬車の護衛」になっている",
+  },
+  {
+    matchTitle: "異音の出所調査",
+    bodyOverride: "回送票の取り違え：表題は異音調査だが、本文は「資材搬入の立ち会いを確認せよ」となっている。",
+    memo: "表題と本文の食い違い：案件名は「異音の出所調査」だが、本文は「資材搬入の立ち会い」になっている",
+  },
+  {
+    matchTitle: "境界線の巡察確認",
+    bodyOverride: "控の写し間違い：表題は境界巡察だが、本文は「古い道標の苔を落として確認せよ」と記されている。",
+    memo: "表題と本文の食い違い：案件名は「境界線の巡察確認」だが、本文は「道標の苔落とし」になっている",
+  },
+  {
+    matchTitle: "坑道標識の塗り直し",
+    bodyOverride: "記入欄の食い違い：表題は標識の塗り直しだが、本文は「カモメに奪われた荷札を回収せよ」となっている。",
+    memo: "表題と本文の食い違い：案件名は「坑道標識の塗り直し」だが、本文は「荷札の回収」になっている",
+  },
+];
+
 function applyTitleBodyMismatch(day, dayQuests) {
   if (day < 2 || dayQuests.length < 1 || Math.random() > 0.35) return dayQuests;
 
@@ -539,12 +601,11 @@ function applyTitleBodyMismatch(day, dayQuests) {
     });
   }
 
-  // Fallback dynamic mismatch from QUEST_ACTIONS so non-pair titles can also conflict
   const dynCands = dayQuests
     .map((q, idx) => ({ q, idx, bareTitle: String(q.title || "").replace(/^[^：]+：/, "") }))
     .filter(({ q }) => !q.isFinal && !q.anomalies?.body);
   if (!dynCands.length) return dayQuests;
-  const { q: targetQ, idx: targetIdx, bareTitle } = pickFrom(dynCands);
+  const { idx: targetIdx, bareTitle } = pickFrom(dynCands);
   const otherAct = QUEST_ACTIONS.find((a) => a.title !== bareTitle) || QUEST_ACTIONS[0];
   const memo = `表題と本文の食い違い：案件名は「${bareTitle}」だが、本文は「${otherAct.title}」の作業内容になっている`;
   const text = `控の写し違い：表題は${bareTitle}だが、本文は「${otherAct.noun}を優先せよ」と記されている。`;
