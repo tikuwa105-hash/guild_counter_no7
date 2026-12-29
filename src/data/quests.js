@@ -9,7 +9,6 @@ import {
 } from "./questTexts";
 import { RARE_DOCS, RARE_TIER_META } from "./rareQuests";
 
-
 export { RARE_DOCS, RARE_TIER_META };
 
 export const RANKS = ["E", "D", "C", "B", "A"];
@@ -639,6 +638,170 @@ function applyTitleBodyMismatch(day, dayQuests) {
   });
 }
 
+// ============================================================================
+// 依頼文の指定条件（単独 / 二人組 / 個人名指名 / 役割指定）
+// ============================================================================
+export function checkDispatchRequirement(req, advs = []) {
+  if (!req) return { ok: true, reason: null };
+  if (!Array.isArray(advs) || advs.length === 0) {
+    return { ok: false, reason: `「${req.label}」の条件を満たしていない。` };
+  }
+  if (req.type === "solo") {
+    return advs.length === 1
+      ? { ok: true, reason: null }
+      : { ok: false, reason: `「${req.label}」の指定に反し、${advs.length}名で向かったため契約破棄となった。` };
+  }
+  if (req.type === "duo") {
+    return advs.length === 2
+      ? { ok: true, reason: null }
+      : { ok: false, reason: `「${req.label}」の指定に反し、${advs.length}名で向かったため契約破棄となった。` };
+  }
+  if (req.type === "adv") {
+    const matched = advs.some((a) => a.id === req.advId || a.name === req.advName);
+    return matched
+      ? { ok: true, reason: null }
+      : { ok: false, reason: `指名された「${req.advName}」が編成に含まれておらず契約破棄となった。` };
+  }
+  if (req.type === "role") {
+    const matched = advs.some((a) => a.role === req.role);
+    return matched
+      ? { ok: true, reason: null }
+      : { ok: false, reason: `指定された役割［${req.role}］の者が含まれておらず契約破棄となった。` };
+  }
+  return { ok: true, reason: null };
+}
+
+function buildDispatchRequirement(type, availableAdvs) {
+  if (type === "solo") {
+    return {
+      type: "solo",
+      label: "単独遂行（1名のみ）",
+      shortLabel: "指定：1名のみ",
+      clause: pick([
+        "なお人目を避けたいため、必ず1名のみで向かうことを条件とする。",
+        "現場が狭いため、派遣は必ず単独（1名のみ）とすること。",
+        "内密に済ませたいため、必ず1名だけで対応してほしい。",
+      ]),
+    };
+  }
+  if (type === "duo") {
+    return {
+      type: "duo",
+      label: "二人組必須（2名体制）",
+      shortLabel: "指定：2名必須",
+      clause: pick([
+        "安全確保のため、必ず2名1組で派遣することを条件とする。",
+        "荷の運び出しと警戒を兼ねるため、必ず2名体制で向かわせること。",
+        "手順上ひとりでは扱えないため、必ず2名揃えて派遣してほしい。",
+      ]),
+    };
+  }
+  if (type === "adv" && availableAdvs.length > 0) {
+    const adv = pick(availableAdvs);
+    return {
+      type: "adv",
+      advId: adv.id,
+      advName: adv.name,
+      label: `冒険者指名（${adv.name}）`,
+      shortLabel: `指名：${adv.name}`,
+      clause: pick([
+        `以前の仕事ぶりを買っている。必ず「${adv.name}」を編成に含めて派遣すること。`,
+        `先方からの名指し依頼だ。必ず「${adv.name}」を同行させることを条件とする。`,
+        `事情を知る者が望ましいため、必ず「${adv.name}」を現場へ回してほしい。`,
+      ]),
+    };
+  }
+  if (type === "role" && availableAdvs.length > 0) {
+    const roles = Array.from(new Set(availableAdvs.map((a) => a.role).filter(Boolean)));
+    if (roles.length === 0) return null;
+    const role = pick(roles);
+    return {
+      type: "role",
+      role,
+      label: `役割指定（［${role}］必須）`,
+      shortLabel: `指定：［${role}］`,
+      clause: pick([
+        `現場の段取り上、役割［${role}］の者を必ず1名以上含めて派遣すること。`,
+        `依頼主の要望により、［${role}］役を必ず編成に含めることを条件とする。`,
+        `作業の要となるため、必ず［${role}］の者を1名以上同行させてほしい。`,
+      ]),
+    };
+  }
+  return null;
+}
+
+function applyDispatchRequirement(day, dayQuests, ctxMeta = {}) {
+  if (day < 2 || dayQuests.length < 1) return dayQuests;
+  const availableAdvs = Array.isArray(ctxMeta.availableAdvs) ? ctxMeta.availableAdvs : [];
+  if (availableAdvs.length === 0) return dayQuests;
+
+  // 2日目以降は55%の確率で1日1件まで指定条件付き依頼を混ぜる
+  if (Math.random() > 0.55) return dayQuests;
+
+  const isEligible = (q) =>
+    !q.isFinal &&
+    !q.isRare &&
+    !q.isBait &&
+    !q.bodyLocked &&
+    !q.serialDupRole &&
+    !q.clientDupRole &&
+    q.anomalies?.body?.kind !== "contradiction";
+
+  const eligible = dayQuests
+    .map((q, idx) => ({ q, idx }))
+    .filter(({ q }) => isEligible(q));
+  if (!eligible.length) return dayQuests;
+
+  // 5日目の告発イベント前は、離脱しうる個人名・単独役割の指定を避けて詰みを防止
+  const preAccusationDay5 = day === 5 && !ctxMeta.accusationDone;
+  const roleCounts = {};
+  availableAdvs.forEach((a) => {
+    if (a.role) roleCounts[a.role] = (roleCounts[a.role] || 0) + 1;
+  });
+
+  const typePool = [];
+  const soloEligible = eligible.filter(({ q }) => rankVal(q.rank) <= 3 && (q.tags?.length || 0) <= 1);
+  if (soloEligible.length > 0) typePool.push("solo");
+  if (availableAdvs.length >= 2) typePool.push("duo");
+  if (!preAccusationDay5 && availableAdvs.length >= 1) typePool.push("adv");
+  const safeRoles = Object.entries(roleCounts)
+    .filter(([, cnt]) => (preAccusationDay5 ? cnt >= 2 : cnt >= 1))
+    .map(([role]) => role);
+  if (safeRoles.length > 0) typePool.push("role");
+
+  if (!typePool.length) return dayQuests;
+  const chosenType = pick(typePool);
+
+  let targetPool = eligible;
+  if (chosenType === "solo") {
+    targetPool = soloEligible;
+  } else if (chosenType === "duo") {
+    const heavier = eligible.filter(({ q }) => rankVal(q.rank) >= 2);
+    if (heavier.length) targetPool = heavier;
+  } else if (chosenType === "adv" && availableAdvs.length < 2) {
+    const light = eligible.filter(({ q }) => rankVal(q.rank) <= 3);
+    if (light.length) targetPool = light;
+  }
+
+  const { idx: targetIdx } = pick(targetPool);
+  const roleAdvs = chosenType === "role"
+    ? availableAdvs.filter((a) => safeRoles.includes(a.role))
+    : availableAdvs;
+  const req = buildDispatchRequirement(chosenType, roleAdvs);
+  if (!req) return dayQuests;
+
+  return dayQuests.map((q, idx) => {
+    if (idx !== targetIdx) return q;
+    return {
+      ...q,
+      text: appendSentenceClean(q.text, req.clause),
+      bodyLocked: true,
+      dispatchReq: req,
+      reqRevealed: false,
+    };
+  });
+}
+
 export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}) {
   const tier = day <= 2 ? "easy" : day <= 4 ? "med" : "weird";
   const tendency = DAY_QUEST_TENDENCIES[day] || {};
@@ -1007,12 +1170,14 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       isBait: isBaitSlot, baitType, baitRevealed: false, trueBaitRank, trueBaitReward,
       tags, revealedTags, isShady, shadyMemo: isShady ? (shadyEntry?.memo || "紙の裏にマルコ商会の封蝋跡が残っている") : null,
       shadyRevealed: false, inspected: false, inspectedStamp: null, anomalies, foundZones: [],
+      dispatchReq: null, reqRevealed: false,
       missCount: 0, missedZones: [], assignedIds: [], supplies: [], preppedTag: null, declined: false,
     };
   });
 
   const shuffled = rawQuests.sort(() => Math.random() - 0.5);
-  return applyTitleBodyMismatch(day, shuffled);
+  const withMismatch = applyTitleBodyMismatch(day, shuffled);
+  return applyDispatchRequirement(day, withMismatch, ctxMeta);
 }
 
 const NUANCE_POOLS = {
