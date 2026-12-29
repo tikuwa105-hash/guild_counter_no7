@@ -1,6 +1,7 @@
 // src/data/questTexts.js
 // 1000回遊んでも被りにくい合成テキスト＆「矛盾として成立する」状況ペア専用モジュール
 
+
 export const QUEST_STYLES = [
   {
     id: "official",
