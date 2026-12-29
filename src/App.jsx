@@ -774,7 +774,7 @@ function GameApp() {
       },
     ]);
     setSelIdx(0);
-    updateMsg("クロエ", "smug", "まずは【依頼2】を開いて、控番号と承認印・封蝋の違和感を探してみなさい。", false);
+    updateMsg("クロエ", "smug", "研修第1課：まずは【依頼2】を開いて、控番号と承認印・封蝋の違和感を探してみなさい。", false);
     setScreen("DESK");
   };
 
@@ -854,7 +854,7 @@ function GameApp() {
       const nextTags = isHazardOnly ? Array.from(new Set([...activeQuest.revealedTags, ...anom.tags])) : activeQuest.revealedTags;
       const nextShady = activeQuest.shadyRevealed || anom.kind === "shady" || isContra || isBaitHit;
       const nextMemo = anom.kind === "shady" || isContra || isBaitHit ? anom.memo : activeQuest.shadyMemo;
-      const revealBait = activeQuest.baitRevealed || (activeQuest.isBait && (anom.kind === "bait" || allFound));
+      const revealBait = activeQuest.baitRevealed || (activeQuest.isBait && (zoneKey === "body" || anom.kind === "bait" || allFound));
       const resolvedDup = zoneKey === "header_stamp" && activeQuest.serialDupRole === "fake";
       const hasShadyOrBait = activeQuest.isShady || activeQuest.isBait;
       const doneStamp = revealBait ? "bait" : hasShadyOrBait ? "found" : "hazard";
@@ -1128,9 +1128,16 @@ function GameApp() {
       const feeLine = `雇い代: ${advs.map((a) => `${a.name}(-${calcAdvFee(a)}G)`).join("・")}`;
 
       if (q.isBait) {
+        const isBoostBait = (q.trueBaitReward ?? q.reward) > q.reward;
         const hasAce = advs.some((a) => a.rank === "B" || a.rank === "A");
         const net = q.trueBaitReward - totalFee;
         dGold += net; dNet += net;
+        if (isBoostBait) {
+          solvedToday++;
+          if (q.baitRevealed) { shadyHandled++; nextRecords.push(`証拠：隠れ報奨（${q.title}）`); }
+          advs.forEach((a) => patchAdv(a.id, { status: ev.noSelfFatigue ? "fresh" : "tired", trust: clamp(a.trust + 1, 0, 3), lastOutcome: "great", treatedByPotion: false }));
+          return { q, advs, stamp: "隠れ報奨", payLine: `表示 ${q.reward}G → 実額 +${q.trueBaitReward}G`, feeLine, net, note: "裏口の手当が上乗せされ実報酬が伸びた。" };
+        }
         if (hasAce) {
           pushEye("陽動工作に巻き込まれる", 1);
           advs.forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "baited", treatedByPotion: false }));
@@ -1296,10 +1303,17 @@ function GameApp() {
 
   const renderRewardDisplay = (q) => {
     if (q.baitRevealed) {
+      const delta = (q.trueBaitReward ?? q.reward) - q.reward;
+      const isUp = delta > 0;
+      const isDown = delta < 0;
       return (
         <div className="text-right">
-          <div className="text-[9px] text-[#7a644e] leading-none">実報酬</div>
-          <div className="text-base font-black leading-tight text-[#b88a3b]">{q.trueBaitReward}G</div>
+          <div className="text-[9px] text-[#7a644e] leading-none">
+            実報酬{isUp ? " ↑" : isDown ? " ↓" : ""}
+          </div>
+          <div className={`text-base font-black leading-tight ${isUp ? "text-[#1e4a50]" : isDown ? "text-[#8e2a2b]" : "text-[#b88a3b]"}`}>
+            {q.trueBaitReward}G
+          </div>
         </div>
       );
     }
