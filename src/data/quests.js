@@ -1,7 +1,7 @@
 import { DAY_QUEST_TENDENCIES } from "./story";
 import {
   ATMOSPHERE_LINES,
-  CONTRADICTION_PAIRS,
+  TITLE_BODY_MISMATCH_PAIRS,
   FLAVOR_LINES,
   QUEST_STYLES,
   buildHazardClueText,
@@ -237,8 +237,8 @@ export const ASSESSMENT_RANKS = [
 ];
 
 export const SPECIAL_OPS = [
-  { id: "prequel", title: "外伝：消された名簿", days: 7, stamps: 3, startGold: 95, startEye: 0, goalText: "証拠 3件以上", moleCount: 1, badge: "7日間・セドリック", desc: "二年前の北坑道事故。クロエと元相棒セドリックが追った名簿の闇を辿り、7日間で証拠3件以上を集める。" },
-  {
+{ id: "prequel", title: "外伝：消された名簿", days: 7, stamps: 3, startGold: 95, startEye: 0, goalText: "証拠 3件以上", moleCount: 1, badge: "7日間・セドリック", desc: "二年前の北坑道事故。クロエと元相棒セドリックが追った名簿の闇を辿り、7日間で証拠3件以上を集める。" },
+{
     id: "first_window",
     locked: true,
     title: "外伝：第一窓口の華",
@@ -343,7 +343,7 @@ function buildClientAnomaly(areaObj, bodyText, isBait = false) {
       clientStamp: w.otherArea,
       bodyText,
       memo: isBait
-        ? `管轄違い：${w.otherArea}の組織（${STAMP_LABELS[w.otherArea]}印）が${areaObj.id}へ陽動をかけている`
+        ? `管轄違い：${w.otherArea}の組織（${STAMP_LABELS[w.otherArea]}印）が${areaObj.id}へ高報酬で釣ろうとしている`
         : `管轄違い：${w.otherArea}の組織（${STAMP_LABELS[w.otherArea]}印）が${areaObj.id}の案件を承認している`,
     };
   }
@@ -379,7 +379,7 @@ const BAIT_BOASTS = [
   { noun: "最上級戦力による特別調査", verb: "一番の腕利きを至急送り込んで" },
   { noun: "一流どころ限定の危険区域検分", verb: "最強の切り札をここへ回して" },
   { noun: "主力級のみ参加可の緊急護衛", verb: "熟練の主力陣を最優先で派遣して" },
-  { noun: "別口手当て付きの極秘確認", verb: "条件を呑める者だけを静かに寄越して" },
+  { noun: "報奨無制限の大物討伐下見", verb: "命知らずのエース格を今すぐ寄越して" },
 ];
 
 const QUEST_ACTIONS = [
@@ -489,7 +489,7 @@ function buildReceiptAnomaly(areaObj, day, sharedSerial = null, usedSerials = ne
 
 function applySubtleRewardAnomaly(type, rank) {
   if (type === "underpriced") {
-    const reward = pick([20, 25, 30]);
+    const reward = pick([25, 30, 35]);
     return {
       reward,
       rewardDisplaySuffix: "G",
@@ -500,7 +500,7 @@ function applySubtleRewardAnomaly(type, rank) {
       memo: `不当圧縮：${rank}ランクに対して報酬が安すぎる（${reward}G・中抜きの疑い）`,
     };
   }
-  const reward = randStep5(140, 195);
+  const reward = randStep5(105, 135);
   return {
     reward,
     rewardDisplaySuffix: "G",
@@ -512,44 +512,47 @@ function applySubtleRewardAnomaly(type, rank) {
   };
 }
 
-function applyDailyContradiction(day, dayQuests) {
-  if (day < 2 || dayQuests.length < 2 || Math.random() > 0.35) return dayQuests;
+function applyTitleBodyMismatch(day, dayQuests) {
+  if (day < 2 || dayQuests.length < 1 || Math.random() > 0.35) return dayQuests;
 
-  const eligible = CONTRADICTION_PAIRS.filter((p) => {
-    if (!p.areas) return true;
-    return dayQuests.filter((q) => p.areas.includes(q.area)).length >= 2;
-  });
-  if (!eligible.length) return dayQuests;
+  const candidates = dayQuests
+    .map((q, idx) => {
+      const bareTitle = String(q.title || "").replace(/^[^：]+：/, "");
+      const pair = TITLE_BODY_MISMATCH_PAIRS.find((p) => p.matchTitle === bareTitle);
+      return { q, idx, bareTitle, pair };
+    })
+    .filter(({ q, pair }) => pair && !q.isFinal && !q.anomalies?.body);
 
-  const pair = pickFrom(eligible);
-  const pool = pair.areas
-    ? dayQuests.map((q, idx) => ({ q, idx })).filter(({ q }) => pair.areas.includes(q.area))
-    : dayQuests.map((q, idx) => ({ q, idx }));
-  if (pool.length < 2) return dayQuests;
-
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
-  const aIdx = shuffled[0].idx;
-  const bIdx = shuffled[1].idx;
-
-  return dayQuests.map((q, idx) => {
-    if (idx === aIdx) {
-      return { ...q, text: appendSentenceClean(q.text, pair.a.text) };
-    }
-    if (idx === bIdx) {
-      const zone = !q.anomalies?.body ? "body" : !q.anomalies?.date_area ? "date_area" : "reward";
+  if (candidates.length > 0) {
+    const { idx: targetIdx, pair } = pickFrom(candidates);
+    return dayQuests.map((q, idx) => {
+      if (idx !== targetIdx) return q;
       const nextAnomalies = { ...(q.anomalies || {}) };
-      if (!nextAnomalies[zone]) {
-        nextAnomalies[zone] = { kind: "contradiction", memo: pair.memo };
-      }
+      nextAnomalies.body = { kind: "contradiction", memo: pair.memo };
       return {
         ...q,
-        text: appendSentenceClean(q.text, pair.b.text),
+        text: pair.bodyOverride,
         isShady: true,
         shadyMemo: q.shadyMemo || pair.memo,
         anomalies: nextAnomalies,
       };
-    }
-    return q;
+    });
+  }
+
+  // Fallback dynamic mismatch from QUEST_ACTIONS so non-pair titles can also conflict
+  const dynCands = dayQuests
+    .map((q, idx) => ({ q, idx, bareTitle: String(q.title || "").replace(/^[^：]+：/, "") }))
+    .filter(({ q }) => !q.isFinal && !q.anomalies?.body);
+  if (!dynCands.length) return dayQuests;
+  const { q: targetQ, idx: targetIdx, bareTitle } = pickFrom(dynCands);
+  const otherAct = QUEST_ACTIONS.find((a) => a.title !== bareTitle) || QUEST_ACTIONS[0];
+  const memo = `表題と本文の食い違い：案件名は「${bareTitle}」だが、本文は「${otherAct.title}」の作業内容になっている`;
+  const text = `控の写し違い：表題は${bareTitle}だが、本文は「${otherAct.noun}を優先せよ」と記されている。`;
+  return dayQuests.map((q, idx) => {
+    if (idx !== targetIdx) return q;
+    const nextAnomalies = { ...(q.anomalies || {}) };
+    nextAnomalies.body = { kind: "contradiction", memo };
+    return { ...q, text, isShady: true, shadyMemo: q.shadyMemo || memo, anomalies: nextAnomalies };
   });
 }
 
@@ -644,15 +647,12 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     let rewardDisplaySuffix = "G";
     let rewardTamperIdx = -1;
     let rewardFootnote = null;
-
-    // 陽動の設計：基本はランク相応の報酬表記にし、「減額型（下がる）」と「増額型（上がる）」を持たせる
     const isBoostBait = isBaitSlot && Math.random() < 0.35;
-    const baitKind = isBaitSlot ? (isBoostBait ? "boost" : "cut") : null;
     const trueBaitRank = isBaitSlot ? (isBoostBait ? rank : pick(["E", "D"])) : rank;
     const trueBaitReward = isBaitSlot
-      ? isBoostBait
-        ? randStep5(Math.min(200, reward + 25), Math.min(230, reward + 60))
-        : Math.max(15, randStep5(Math.max(15, Math.floor(reward * 0.45)), Math.max(25, Math.floor(reward * 0.7))))
+      ? (isBoostBait
+        ? Math.min(210, randStep5(reward + 25, reward + 55))
+        : Math.max(15, randStep5(Math.max(15, Math.floor(reward * 0.45)), Math.max(25, Math.floor(reward * 0.7)))))
       : reward;
 
     let headerStamp = `第7窓口・控-${nextUniqueSerial(areaObj.code, day, usedSerials)}`;
@@ -726,7 +726,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
         anomalies.header_stamp = { kind: "contradiction", memo: ra.memo };
       } else {
         client = sharedClient;
-        const rAnom = applySubtleRewardAnomaly("underpriced", rank);
+        const rAnom = applySubtleRewardAnomaly("overpriced", rank);
         reward = rAnom.reward;
         anomalies.reward = { kind: "contradiction", memo: rAnom.memo };
       }
@@ -765,32 +765,34 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       }
     } else if (isBaitSlot) {
       isShady = true;
-      // 本文は陽動の匂わせ専用。報酬欄はランクと整合しているため anomalies.reward は付けない
       anomalies.body = {
         kind: "bait",
-        baitKind,
         memo: isBoostBait
-          ? "裏口手当ての気配：表向きは並みの条件だが、実報酬が跳ね上がる陽動だ"
-          : "大げさな文面で腕利きを釘付けにする陽動工作の疑い（実報酬が目減り）",
+          ? "破格の条件だが、裏に別口の手当や隠れ報奨が絡んでいる気配"
+          : "大げさな文面で腕利きを釘付けにする陽動工作の疑い",
       };
-      if (Math.random() < 0.45) {
-        const secondTell = pick(["seal", "header_stamp", "client", "date_area"]);
-        if (secondTell === "seal") {
-          sealVariant = pick(["wrong_mark", "tilt", "double_press", "upside_down"]);
-          anomalies.seal = { kind: "bait", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
-        } else if (secondTell === "header_stamp") {
-          const ra = buildReceiptAnomaly(areaObj, day, null, usedSerials);
-          headerStamp = ra.headerStamp; headerAnom = ra.headerAnom; serialTamperIdx = ra.serialTamperIdx; statusStamp = ra.statusStamp;
-          anomalies.header_stamp = { kind: "bait", memo: ra.memo };
-        } else if (secondTell === "date_area") {
-          const da = applyDateAreaAnomaly(areaObj, day, subLoc, bodyText);
-          dateDisplay = da.dateDisplay; areaDisplay = da.areaDisplay; bodyText = da.bodyText;
-          anomalies.date_area = { kind: "bait", memo: da.memo };
-        } else {
-          const ca = buildClientAnomaly(areaObj, bodyText, true);
-          client = ca.client; clientStamp = ca.clientStamp; bodyText = ca.bodyText;
-          anomalies.client = { kind: "bait", memo: ca.memo };
-        }
+      const secondTell = pick(["seal", "header_stamp", "reward", "client", "date_area"]);
+      if (secondTell === "seal") {
+        sealVariant = pick(["wrong_mark", "tilt", "double_press", "upside_down"]);
+        anomalies.seal = { kind: "bait", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
+      } else if (secondTell === "header_stamp") {
+        const ra = buildReceiptAnomaly(areaObj, day, null, usedSerials);
+        headerStamp = ra.headerStamp; headerAnom = ra.headerAnom; serialTamperIdx = ra.serialTamperIdx; statusStamp = ra.statusStamp;
+        anomalies.header_stamp = { kind: "bait", memo: ra.memo };
+      } else if (secondTell === "date_area") {
+        const da = applyDateAreaAnomaly(areaObj, day, subLoc, bodyText);
+        dateDisplay = da.dateDisplay; areaDisplay = da.areaDisplay; bodyText = da.bodyText;
+        anomalies.date_area = { kind: "bait", memo: da.memo };
+      } else if (secondTell === "reward") {
+        const rType = pickUniqueRewardType(["overpriced"]);
+        const rAnom = applySubtleRewardAnomaly(rType, rank);
+        reward = rAnom.reward; rewardDisplaySuffix = rAnom.rewardDisplaySuffix;
+        rewardTamperIdx = rAnom.rewardTamperIdx; rewardFootnote = rAnom.rewardFootnote;
+        anomalies.reward = { kind: "bait", memo: rAnom.memo };
+      } else {
+        const ca = buildClientAnomaly(areaObj, bodyText, true);
+        client = ca.client; clientStamp = ca.clientStamp; bodyText = ca.bodyText;
+        anomalies.client = { kind: "bait", memo: ca.memo };
       }
     } else if (slot === 2) {
       if (tags.length > 0 && revealedTags.length < tags.length) {
@@ -852,6 +854,9 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       }
     }
 
+    if (useRare && chosenRare.shady && Object.keys(anomalies).length === 0) {
+      anomalies.body = { kind: "shady", memo: "台帳の控えと照合できない不審な記述が残っている" };
+    }
     const shadyEntry = Object.values(anomalies).find(
       (a) => a.kind === "shady" || a.kind === "contradiction" || a.kind === "bait"
     );
@@ -861,7 +866,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       title, area: areaObj.id, areaCode: areaObj.code, areaDisplay, dateDisplay,
       headerStamp, headerAnom, serialTamperIdx, statusStamp, serialDupRole, serialDupCode, serialDupResolved: false,
       client, clientStamp, rank, reward, rewardDisplaySuffix, rewardTamperIdx, rewardFootnote,
-      sealVariant, text: bodyText, isFinal, isBait: isBaitSlot, baitKind, baitRevealed: false, trueBaitRank, trueBaitReward,
+      sealVariant, text: bodyText, isFinal, isBait: isBaitSlot, baitRevealed: false, trueBaitRank, trueBaitReward,
       tags, revealedTags, isShady, shadyMemo: isShady ? (shadyEntry?.memo || "紙の裏にマルコ商会の封蝋跡が残っている") : null,
       shadyRevealed: false, inspected: false, inspectedStamp: null, anomalies, foundZones: [],
       missCount: 0, missedZones: [], assignedIds: [], supplies: [], preppedTag: null, declined: false,
@@ -869,7 +874,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
   });
 
   const shuffled = rawQuests.sort(() => Math.random() - 0.5);
-  return applyDailyContradiction(day, shuffled);
+  return applyTitleBodyMismatch(day, shuffled);
 }
 
 const NUANCE_POOLS = {
