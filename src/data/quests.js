@@ -343,7 +343,7 @@ function buildClientAnomaly(areaObj, bodyText, isBait = false) {
       clientStamp: w.otherArea,
       bodyText,
       memo: isBait
-        ? `管轄違い：${w.otherArea}の組織（${STAMP_LABELS[w.otherArea]}印）が${areaObj.id}へ高報酬で釣ろうとしている`
+        ? `管轄違い：${w.otherArea}の組織（${STAMP_LABELS[w.otherArea]}印）が${areaObj.id}へ陽動をかけている`
         : `管轄違い：${w.otherArea}の組織（${STAMP_LABELS[w.otherArea]}印）が${areaObj.id}の案件を承認している`,
     };
   }
@@ -379,7 +379,7 @@ const BAIT_BOASTS = [
   { noun: "最上級戦力による特別調査", verb: "一番の腕利きを至急送り込んで" },
   { noun: "一流どころ限定の危険区域検分", verb: "最強の切り札をここへ回して" },
   { noun: "主力級のみ参加可の緊急護衛", verb: "熟練の主力陣を最優先で派遣して" },
-  { noun: "報奨無制限の大物討伐下見", verb: "命知らずのエース格を今すぐ寄越して" },
+  { noun: "別口手当て付きの極秘確認", verb: "条件を呑める者だけを静かに寄越して" },
 ];
 
 const QUEST_ACTIONS = [
@@ -489,7 +489,7 @@ function buildReceiptAnomaly(areaObj, day, sharedSerial = null, usedSerials = ne
 
 function applySubtleRewardAnomaly(type, rank) {
   if (type === "underpriced") {
-    const reward = pick([25, 30, 35]);
+    const reward = pick([20, 25, 30]);
     return {
       reward,
       rewardDisplaySuffix: "G",
@@ -500,7 +500,7 @@ function applySubtleRewardAnomaly(type, rank) {
       memo: `不当圧縮：${rank}ランクに対して報酬が安すぎる（${reward}G・中抜きの疑い）`,
     };
   }
-  const reward = randStep5(105, 135);
+  const reward = randStep5(140, 195);
   return {
     reward,
     rewardDisplaySuffix: "G",
@@ -640,12 +640,20 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     }
 
     const [lo, hi] = rankRewardRange(rank);
-    let reward = isFinal ? 160 : isBaitSlot ? randStep5(95, 130) : useRare ? chosenRare.reward : randStep5(lo, hi);
+    let reward = isFinal ? 160 : useRare ? chosenRare.reward : randStep5(lo, hi);
     let rewardDisplaySuffix = "G";
     let rewardTamperIdx = -1;
     let rewardFootnote = null;
-    const trueBaitRank = isBaitSlot ? pick(["E", "D"]) : rank;
-    const trueBaitReward = isBaitSlot ? randStep5(15, 25) : reward;
+
+    // 陽動の設計：基本はランク相応の報酬表記にし、「減額型（下がる）」と「増額型（上がる）」を持たせる
+    const isBoostBait = isBaitSlot && Math.random() < 0.35;
+    const baitKind = isBaitSlot ? (isBoostBait ? "boost" : "cut") : null;
+    const trueBaitRank = isBaitSlot ? (isBoostBait ? rank : pick(["E", "D"])) : rank;
+    const trueBaitReward = isBaitSlot
+      ? isBoostBait
+        ? randStep5(Math.min(200, reward + 25), Math.min(230, reward + 60))
+        : Math.max(15, randStep5(Math.max(15, Math.floor(reward * 0.45)), Math.max(25, Math.floor(reward * 0.7))))
+      : reward;
 
     let headerStamp = `第7窓口・控-${nextUniqueSerial(areaObj.code, day, usedSerials)}`;
     let headerAnom = false;
@@ -718,7 +726,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
         anomalies.header_stamp = { kind: "contradiction", memo: ra.memo };
       } else {
         client = sharedClient;
-        const rAnom = applySubtleRewardAnomaly("overpriced", rank);
+        const rAnom = applySubtleRewardAnomaly("underpriced", rank);
         reward = rAnom.reward;
         anomalies.reward = { kind: "contradiction", memo: rAnom.memo };
       }
@@ -757,29 +765,32 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       }
     } else if (isBaitSlot) {
       isShady = true;
-      anomalies.body = { kind: "bait", memo: "大げさな文面で腕利きを釘付けにする陽動工作の疑い" };
-      const secondTell = pick(["seal", "header_stamp", "reward", "client", "date_area"]);
-      if (secondTell === "seal") {
-        sealVariant = pick(["wrong_mark", "tilt", "double_press", "upside_down"]);
-        anomalies.seal = { kind: "bait", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
-      } else if (secondTell === "header_stamp") {
-        const ra = buildReceiptAnomaly(areaObj, day, null, usedSerials);
-        headerStamp = ra.headerStamp; headerAnom = ra.headerAnom; serialTamperIdx = ra.serialTamperIdx; statusStamp = ra.statusStamp;
-        anomalies.header_stamp = { kind: "bait", memo: ra.memo };
-      } else if (secondTell === "date_area") {
-        const da = applyDateAreaAnomaly(areaObj, day, subLoc, bodyText);
-        dateDisplay = da.dateDisplay; areaDisplay = da.areaDisplay; bodyText = da.bodyText;
-        anomalies.date_area = { kind: "bait", memo: da.memo };
-      } else if (secondTell === "reward") {
-        const rType = pickUniqueRewardType(["overpriced"]);
-        const rAnom = applySubtleRewardAnomaly(rType, rank);
-        reward = rAnom.reward; rewardDisplaySuffix = rAnom.rewardDisplaySuffix;
-        rewardTamperIdx = rAnom.rewardTamperIdx; rewardFootnote = rAnom.rewardFootnote;
-        anomalies.reward = { kind: "bait", memo: rAnom.memo };
-      } else {
-        const ca = buildClientAnomaly(areaObj, bodyText, true);
-        client = ca.client; clientStamp = ca.clientStamp; bodyText = ca.bodyText;
-        anomalies.client = { kind: "bait", memo: ca.memo };
+      // 本文は陽動の匂わせ専用。報酬欄はランクと整合しているため anomalies.reward は付けない
+      anomalies.body = {
+        kind: "bait",
+        baitKind,
+        memo: isBoostBait
+          ? "裏口手当ての気配：表向きは並みの条件だが、実報酬が跳ね上がる陽動だ"
+          : "大げさな文面で腕利きを釘付けにする陽動工作の疑い（実報酬が目減り）",
+      };
+      if (Math.random() < 0.45) {
+        const secondTell = pick(["seal", "header_stamp", "client", "date_area"]);
+        if (secondTell === "seal") {
+          sealVariant = pick(["wrong_mark", "tilt", "double_press", "upside_down"]);
+          anomalies.seal = { kind: "bait", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
+        } else if (secondTell === "header_stamp") {
+          const ra = buildReceiptAnomaly(areaObj, day, null, usedSerials);
+          headerStamp = ra.headerStamp; headerAnom = ra.headerAnom; serialTamperIdx = ra.serialTamperIdx; statusStamp = ra.statusStamp;
+          anomalies.header_stamp = { kind: "bait", memo: ra.memo };
+        } else if (secondTell === "date_area") {
+          const da = applyDateAreaAnomaly(areaObj, day, subLoc, bodyText);
+          dateDisplay = da.dateDisplay; areaDisplay = da.areaDisplay; bodyText = da.bodyText;
+          anomalies.date_area = { kind: "bait", memo: da.memo };
+        } else {
+          const ca = buildClientAnomaly(areaObj, bodyText, true);
+          client = ca.client; clientStamp = ca.clientStamp; bodyText = ca.bodyText;
+          anomalies.client = { kind: "bait", memo: ca.memo };
+        }
       }
     } else if (slot === 2) {
       if (tags.length > 0 && revealedTags.length < tags.length) {
@@ -850,7 +861,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       title, area: areaObj.id, areaCode: areaObj.code, areaDisplay, dateDisplay,
       headerStamp, headerAnom, serialTamperIdx, statusStamp, serialDupRole, serialDupCode, serialDupResolved: false,
       client, clientStamp, rank, reward, rewardDisplaySuffix, rewardTamperIdx, rewardFootnote,
-      sealVariant, text: bodyText, isFinal, isBait: isBaitSlot, baitRevealed: false, trueBaitRank, trueBaitReward,
+      sealVariant, text: bodyText, isFinal, isBait: isBaitSlot, baitKind, baitRevealed: false, trueBaitRank, trueBaitReward,
       tags, revealedTags, isShady, shadyMemo: isShady ? (shadyEntry?.memo || "紙の裏にマルコ商会の封蝋跡が残っている") : null,
       shadyRevealed: false, inspected: false, inspectedStamp: null, anomalies, foundZones: [],
       missCount: 0, missedZones: [], assignedIds: [], supplies: [], preppedTag: null, declined: false,
