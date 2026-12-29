@@ -432,8 +432,7 @@ function GameApp() {
   const [keenStreakToday, setKeenStreakToday] = useState(0);
   const [maxStreakToday, setMaxStreakToday] = useState(0);
   const [missCountToday, setMissCountToday] = useState(0);
-  const [sealSerialAllFoundToday, setSealSerialAllFoundToday] = useState(true);
-  const [morningComboNote, setMorningComboNote] = useState(null);
+  const morningComboNoteRef = useRef(null);
   const [reportTitles, setReportTitles] = useState([]);
   const [quests, setQuests] = useState([]);
   const [selIdx, setSelIdx] = useState(0);
@@ -673,7 +672,6 @@ function GameApp() {
     setKeenStreakToday(0);
     setMaxStreakToday(0);
     setMissCountToday(0);
-    setSealSerialAllFoundToday(true);
     setQuests(qs);
     setSelIdx(0);
 
@@ -683,9 +681,10 @@ function GameApp() {
 
     const morning = getMorningStory(mId, nextDay, { totalClears: curClears || 0 });
     const firstLine = morning.lines?.[0] || { speaker: "クロエ", mood: "normal", text: "" };
-    const comboSuffix = morningComboNote ? `（${morningComboNote}）` : "";
+    const comboNote = morningComboNoteRef.current;
+    const comboSuffix = comboNote ? `（${comboNote}）` : "";
     updateMsg(firstLine.speaker, firstLine.mood, `${firstLine.text}${comboSuffix}`, firstLine.mood === "shock");
-    if (morningComboNote) setMorningComboNote(null);
+    morningComboNoteRef.current = null;
     if (!isTut && morning.sceneKey) {
       setSceneModal({
         sceneKey: morning.sceneKey,
@@ -717,6 +716,7 @@ function GameApp() {
     setRecords([]); setRelics([]);
     setRoster(initRoster); setCoreIds(cIds); setReserveIds(rIds); setSummonedIds([]); setUnlockedReserveIds([]);
     setAccusationDone(false); setAccusationOpen(false); setAccusationResult(null); setPendingEnding(null);
+    morningComboNoteRef.current = null; setReportTitles([]);
     setStats({ greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0, keenTotal: 0, garethMiyuWon: false, finalCleared: false, finalDeclined: false, earlyCause: null });
     beginDay(1, mId, dRank, initEye, initRoster, save.totalClears);
   };
@@ -731,7 +731,7 @@ function GameApp() {
     ];
     setIsTut(true); setTutStep(1); setModeId("main"); setDiffRank(1);
     setDay(1); setMaxDays(7); setGold(140); setCredit(4); setMaxCredit(4); setEye(0); setAp(3);
-    setSuppliesToday([]); setRelics([]); setRecords([]); setKeenHitsToday(0);
+    setSuppliesToday([]); setRelics([]); setRecords([]); setKeenHitsToday(0); setKeenStreakToday(0); setMaxStreakToday(0); setMissCountToday(0); morningComboNoteRef.current = null; setReportTitles([]);
     setSceneModal(null); setEveningStory(null);
     setInspectMode(false); setSupplyOpen(false); setTonicOpen(false); setRulesOpen(false); setModal(null);
     clearCardEffects();
@@ -828,9 +828,6 @@ function GameApp() {
         setMaxStreakToday((m) => Math.max(m, nextS));
         return nextS;
       });
-      if (zoneKey === "seal" || zoneKey === "header_stamp") {
-        // Tracked when closing desk via remaining unfound seal/header_stamp anomalies
-      }
       setStats((s) => ({ ...s, keenTotal: s.keenTotal + 1 }));
       if (relics.includes("magnifier")) { setGold((g) => g + 10); setNetRevenue((r) => r + 10); foley.coinClink(); }
 
@@ -892,6 +889,11 @@ function GameApp() {
       }));
 
       setKeenHitsToday((c) => c + 1);
+      setKeenStreakToday((s) => {
+        const nextS = s + 1;
+        setMaxStreakToday((m) => Math.max(m, nextS));
+        return nextS;
+      });
       setStats((s) => ({ ...s, keenTotal: s.keenTotal + 1 }));
       if (relics.includes("magnifier")) { setGold((g) => g + 10); setNetRevenue((r) => r + 10); foley.coinClink(); }
 
@@ -1233,20 +1235,19 @@ function GameApp() {
         .map((zk) => ({ q, zk }))
     );
     const allSealSerialCovered =
-      sealSerialAnoms.length >= 2 &&
+      sealSerialAnoms.length >= 1 &&
       sealSerialAnoms.every(({ q, zk }) => q.foundZones.includes(zk) || q.inspected);
     if (allSealSerialCovered) titles.push("蝋と控の番人");
     if (maxStreakToday >= 3) titles.push("見抜き通し");
     setReportTitles(titles);
     if (titles.length > 0) {
       const speakerName = modeId === "prequel" ? "セドリック" : "クロエ";
-      setMorningComboNote(
+      morningComboNoteRef.current =
         modeId === "prequel"
           ? `${speakerName}：昨日の「${titles[0]}」、悪くなかったぞ。`
-          : `${speakerName}：昨日の「${titles[0]}」、少しだけ見直したわ。`
-      );
+          : `${speakerName}：昨日の「${titles[0]}」、少しだけ見直したわ。`;
     } else {
-      setMorningComboNote(null);
+      morningComboNoteRef.current = null;
     }
     if (!allSkippedToday && shadyHandled === 0 && failsToday === 0 && nextEye > 0) pushEye("平穏営業（監視が緩む）", -1);
 
