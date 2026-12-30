@@ -2211,7 +2211,16 @@ function GameApp() {
                               : `${qSel.area}の票だ。控番号と名義の筋を通しておこう。`;
                             updateMsg("セドリック", qSel.rareTier === "high_risk" || (qSel.isBait && qSel.baitRevealed && qSel.baitType !== "boost") ? "warn" : "normal", cedricText, false);
                           } else {
-                            updateMsg("クロエ", "think", buildChloeNuance(quests[i], { day, allQuests: quests }), false);
+                            const qSel = quests[i];
+                            const chloeMood = qSel.isFinal
+                              ? qSel.declined || qSel.reported || qSel.inspected
+                                ? "warn"
+                                : "shock"
+                              : qSel.rank === "S" || (qSel.isRare && qSel.rareTier === "high_risk")
+                              ? "warn"
+                              : "think";
+                            const chloeShock = Boolean(qSel.isFinal && !qSel.declined && !qSel.reported && !qSel.inspected);
+                            updateMsg("クロエ", chloeMood, buildChloeNuance(qSel, { day, allQuests: quests }), chloeShock);
                           }
                         }
                         if (isTut && tutStep === 1 && i === 1) setTutStep(2);
@@ -2222,6 +2231,9 @@ function GameApp() {
                       <div className="flex items-center justify-between gap-0.5">
                         <span className="text-[9.5px] font-black">
                           依頼{i + 1}
+                          {q.isFinal && (
+                            <span className="ml-0.5 text-[#f87171]" title="最終案件">✦</span>
+                          )}
                           {q.isRare && q.rareTier && (
                             <span className={`ml-0.5 ${q.rareTier === "high_risk" ? "text-[#f87171]" : "text-[#d4a64a]"}`}>
                               {RARE_TIER_META[q.rareTier]?.tabIcon}
@@ -2343,6 +2355,14 @@ function GameApp() {
                       {activeQuest.dateDisplay}・{activeQuest.areaDisplay}
                     </button>
                   </div>
+
+                  {activeQuest.isFinal && (
+                    <div className="flex items-center gap-1.5 mb-1">
+                      <span className="px-1.5 py-0.5 rounded text-[8.5px] font-black shrink-0 bg-gradient-to-r from-[#8e2a2b] to-[#5c1618] border border-[#d4a64a] text-[#fde68a] shadow-sm">
+                        ✦ 最終案件・封鎖線査察
+                      </span>
+                    </div>
+                  )}
 
                   {activeQuest.isRare && activeQuest.rareTier && (
                     <div className="flex items-center gap-1.5 mb-1">
