@@ -6,6 +6,12 @@ export const SCENE_IMAGES = {
   day5_vaud: "/images/scene_day5_vaud.webp",
   day6_ink: "/images/scene_day6_ink.webp",
   prequel_rain: "/images/scene_prequel_rain.webp",
+  prequel_day2: "/images/scene_prequel_day2.webp",
+  prequel_day3: "/images/scene_prequel_day3.webp",
+  prequel_day4: "/images/scene_prequel_day4.webp",
+  prequel_day5: "/images/scene_prequel_day5.webp",
+  prequel_day6: "/images/scene_prequel_day6.webp",
+  prequel_day7: "/images/scene_prequel_day7.webp",
   prequel_end: "/images/scene_prequel_end.webp",
   day7_final: "/images/scene_day7_final.webp",
   ending_dawn: "/images/scene_ending_dawn.webp",
@@ -158,7 +164,7 @@ export const ENDINGS = [
       "それでも、泥に足を取られずに立っていられるのは、正面に互いを見張ってくれる対等な相棒がいるからだ。どちらかが傾きそうになったら、もう片方が容赦なく引き戻す。その約束だけを胸に、二人は今日も灰色の帳簿を開く。",
     ],
     dialogue: [
-      { speaker: "クロエ", mood: "warn", text: "綺麗な道とは言えないわね。査察局長と手を組むなんて、昔の私ならきっと吐き捨ててたわ。" },
+      { speaker: "クロエ", mood: "warn", text: "綺麗な道とは言えないわね。査察局長と手を組むなんて、昔の私ならきっと吐き捨てたわ。" },
       { speaker: "クロエ", mood: "soft", text: "……でも、泥を被ってでも守れるものがあるって、この七日間であんたに教わったの。私が間違えそうになったら、ちゃんと止めてよね。" },
     ],
   },
@@ -629,7 +635,7 @@ export const PREQUEL_DAYS = {
   },
   2: {
     chapter: "外伝・第2幕：抜け落ちた頁",
-    sceneKey: "day2_ledger",
+    sceneKey: "prequel_day2",
     lines: [
       { speaker: "セドリック", mood: "think", text: "昨夜の搬出控えを見比べたが、二枚だけ筆跡と控番号の帯がズレている。誰かが台帳から頁を抜いたな。" },
       { speaker: "クロエ", mood: "warn", text: "こっちの控えもよ。承認印と区画コードが噛み合わない票が増えてきた。……いよいよ、ただの書き損じじゃなくなってきたわね。" },
@@ -637,7 +643,7 @@ export const PREQUEL_DAYS = {
   },
   3: {
     chapter: "外伝・第3幕：雨に紛れた釣り餌",
-    sceneKey: "day3_bait",
+    sceneKey: "prequel_day3",
     lines: [
       { speaker: "セドリック", mood: "warn", text: "酒場で北坑道の封鎖話が出回り始めた。焦った連中が、高報酬の陽動を混ぜて俺たちの目を逸らそうとしている。" },
       { speaker: "クロエ", mood: "think", text: "派手な文面に腕利きを釘付けにする手口ね。……あんたが現場の勘で拾って、私が帳簿の数字で弾く。いつもの分担で行くわよ。" },
@@ -645,7 +651,7 @@ export const PREQUEL_DAYS = {
   },
   4: {
     chapter: "外伝・第4幕：冷めかけた珈琲",
-    sceneKey: "day4_coffee",
+    sceneKey: "prequel_day4",
     lines: [
       { speaker: "セドリック", mood: "soft", text: "ほら、淹れ直しておいたぞ。今日はやけに冷える。少しだけ手を休めろ、クロエ。" },
       { speaker: "クロエ", mood: "soft", text: "……ありがと。あんた、こういう時だけ妙に気が利くのよね。先月の落盤事故の控え、インクの乾き方が昨日の偽造票と同じだったわ。" },
@@ -653,7 +659,7 @@ export const PREQUEL_DAYS = {
   },
   5: {
     chapter: "外伝・第5幕：重なる影",
-    sceneKey: "day5_vaud",
+    sceneKey: "prequel_day5",
     lines: [
       { speaker: "セドリック", mood: "warn", text: "上層部の息がかかった役人が、査察局を動かして俺たちの足元を洗い始めたな。……しかも厄介なことに、身内にも商会へ情報を流してる影がいる。" },
       { speaker: "クロエ", mood: "warn", text: "査察局そのものは、筋の通った証拠さえ出せば動く組織よ。今朝の査問で裏切り者を押さえられれば、まだこっちに流れを引き戻せるわ。" },
@@ -661,7 +667,7 @@ export const PREQUEL_DAYS = {
   },
   6: {
     chapter: "外伝・第6幕：退路のない机",
-    sceneKey: "day6_ink",
+    sceneKey: "prequel_day6",
     lines: [
       { speaker: "セドリック", mood: "think", text: "……聞いてくれ、クロエ。査察局の上の連中はまだ中立だが、腐った上層部が強引にこの窓口ごと潰しに来る気配がある。明日もし囲まれたら、お前だけは残れ。俺が外へ出て目を逸らす。" },
       { speaker: "クロエ", mood: "warn", text: "勝手なこと言わないでよ。……でも、あんたがそう決めた時の目は、昔から止まらないのよね。" },
@@ -669,7 +675,7 @@ export const PREQUEL_DAYS = {
   },
   7: {
     chapter: "外伝・最終幕：消された名簿の先へ",
-    sceneKey: "prequel_end",
+    sceneKey: "prequel_day7",
     lines: [
       { speaker: "セドリック", mood: "soft", text: "今夜、第3縦坑が完全に封鎖される。この窓口で並んで仕事をするのも、今日で区切りだ。集めた控えと名簿は、お前の机の奥に預けておく。……もしまた雨が降ったら、この続きを誰かと見つけてくれ。" },
       { speaker: "クロエ", mood: "soft", text: "……ええ。約束よ、セドリック。今夜の名簿は必ず回収して、この机で守り抜くわ。冷めた珈琲の続きは、いつかまた。" },
