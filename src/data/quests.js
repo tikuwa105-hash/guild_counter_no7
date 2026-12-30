@@ -3,7 +3,11 @@ import {
   ATMOSPHERE_LINES,
   FLAVOR_LINES,
   QUEST_STYLES,
+  SAFE_FIELD_NOTES,
+  buildAreaClosureScenario,
+  buildClientNoBringScenario,
   buildHazardClueText,
+  buildSerialDupMemo,
   composeQuestBodyText,
   pickFrom,
 } from "./questTexts";
@@ -275,6 +279,26 @@ const CLIENT_PERSONA_MISMATCH = [
   "※差し出しは角の鍛冶屋・親方より（組合には内緒だ）。",
   "なお私は通りがかりの旅商なので、組合へは問い合わせるな。",
   "※実のところ酒場の常連同士で出し合った頼みだ、内密に頼む。",
+  "追伸、裏路地の仕立屋の主人だが組合の名を借りて出している。",
+  "※私個人の頼みだ。所属の役場には通していないので口外無用。",
+  "なお差し出しは市場の魚屋・三男坊より。組合には知らせるな。",
+  "※これは隣町の行商人仲間で集めた依頼だ、公式帳簿には載せるな。",
+  "追伸、表の宿屋の女将が個人的に出した頼みごとだと思ってくれ。",
+  "※実は角の古書店主だ。組合印は知り合いから借りて押しておいた。",
+  "なお当方は隠居した元船乗りで、組合の役員ではない。",
+  "※酒場「赤錨亭」の常連有志より。役所へ照会するのはやめてくれ。",
+  "追伸、私は馬車宿の厩番だ。上の書記には内緒で回してほしい。",
+  "※差し出しは裏通りの靴職人より。名義欄は便宜上そう書いただけだ。",
+  "なおこれは画廊の旦那からの内密な私用だ、組合へは報告するな。",
+  "※表の薬種商の番頭だが、店の名は伏せて出してある。",
+  "追伸、通り向かいの花屋の娘が頼みに来た件だ。役人には黙っておけ。",
+  "※実を言うと時計職人の個人依頼でね、組合には届けていないんだ。",
+  "なお当方は旅回りの楽師一座だ。正式な組合員ではない点だけ含んでおけ。",
+  "※差し出しは川沿いの渡し守より。組織名義は体裁のために借りた。",
+  "追伸、実は古道具屋の隠居が自腹で出している。組合の予算ではない。",
+  "※裏門の焼き栗売りより。書記官に聞かれても私の名は出すなよ。",
+  "なお私は荷馬車の個人御者だ。組合の決裁は通さず直接持ち込んだ。",
+  "※これは下町の大家同士で頼んだ私用だ、公式の記録に残すな。",
 ];
 
 function appendSentenceClean(base, extra) {
@@ -391,6 +415,14 @@ const BAIT_BOASTS = [
   { noun: "一流どころ限定の危険区域検分", verb: "最強の切り札をここへ回して" },
   { noun: "主力級のみ参加可の緊急護衛", verb: "熟練の主力陣を最優先で派遣して" },
   { noun: "報奨無制限の大物討伐下見", verb: "命知らずのエース格を今すぐ寄越して" },
+  { noun: "筆頭級限定の特命制圧", verb: "窓口いちばんの看板戦力を投入して" },
+  { noun: "歴戦の猛者のみ許される緊急踏査", verb: "B級以上の主力を最優先で張り付けて" },
+  { noun: "破格謝礼つきの大物警戒任務", verb: "最高ランクの熟練者を即座に回して" },
+  { noun: "王都随一の精鋭向け特別検分", verb: "若手はお断り、一番強い切り札を送り込んで" },
+  { noun: "特等報酬の緊急掃討作戦", verb: "エース格を一日まるごと押さえて向かわせて" },
+  { noun: "最高位冒険者限定の極秘警戒", verb: "一番頼りになる主力をここに釘付けにして" },
+  { noun: "名声保証の難関突破下見", verb: "実績あるベテラン勢を総動員して" },
+  { noun: "特別予算枠での大規模掃討検分", verb: "窓口自慢の上位陣を至急張り付けて" },
 ];
 
 const BOOST_BOASTS = [
@@ -398,6 +430,14 @@ const BOOST_BOASTS = [
   { noun: "実額精算の緊急護送", verb: "端数切り上げで精算するから運んで" },
   { noun: "内密案件の確認作業", verb: "口が堅い者に回して" },
   { noun: "追加謝礼ありの夜間検分", verb: "無事に戻れば上乗せで払うから引き受けて" },
+  { noun: "別枠報奨の付く控え回収", verb: "成果次第で謝礼を弾むから丁寧に片付けて" },
+  { noun: "荷主直払いの追加手当付き検品", verb: "表書き以上に礼を出すから確実に通して" },
+  { noun: "実費＋特別謝礼の密使同行", verb: "無事届けば別袋で上乗せするから付き添って" },
+  { noun: "成功報奨付きの急ぎ棚卸し", verb: "滞りなく終えれば祝儀を上乗せするから済ませて" },
+  { noun: "別口座精算の書簡引き取り", verb: "定刻どおり持ち帰れば増額で精算するから回って" },
+  { noun: "上乗せ特約つきの機材回収", verb: "傷つけず戻せば特別手当を付けるから回収して" },
+  { noun: "内輪精算の優先確認業務", verb: "表の数字は控えめだが現場払いで色をつけるからこなして" },
+  { noun: "完遂祝儀つきの夜間立ち会い", verb: "きっちり務めてくれれば後から上積みするから立ち会って" },
 ];
 
 const QUEST_ACTIONS = [
@@ -413,16 +453,44 @@ const QUEST_ACTIONS = [
   { title: "雨漏り箇所の点検", noun: "雨漏りしている箇所の応急確認", verb: "雨漏りしている箇所を点検して", areas: null },
   { title: "資材搬入の立ち会い", noun: "資材搬入の立ち会い確認", verb: "資材の搬入に立ち会って", areas: null },
   { title: "境界線の巡察確認", noun: "区画境界の異常有無の確認", verb: "境界線に異常がないか巡察して", areas: null },
+  { title: "鍵束の所在確認", noun: "予備鍵束の員数確認と返却", verb: "予備の鍵束が揃っているか確かめて", areas: null },
+  { title: "備品台帳の突合", noun: "保管庫の備品と台帳の突合", verb: "保管庫の備品を台帳と突き合わせて", areas: null },
+  { title: "老朽扉の蝶番点検", noun: "軋む扉の蝶番と閂の点検", verb: "軋む扉の蝶番と閂を確かめて", areas: null },
+  { title: "定期便の荷受け代行", noun: "定期便で届く木箱の荷受け", verb: "定期便の木箱を受け取って控えを取って", areas: null },
+  { title: "古びた掲示の張り替え", noun: "傷んだ掲示板の張り替え作業", verb: "古びた掲示紙を新しいものへ張り替えて", areas: null },
+  { title: "雨樋の詰まり清掃", noun: "落ち葉で詰まった雨樋の清掃", verb: "詰まりかけた雨樋の落ち葉を払って", areas: null },
+  { title: "空き樽の整理と数え直し", noun: "納屋に積まれた空き樽の整理", verb: "納屋の空き樽を並べて数え直して", areas: null },
+  { title: "境界杭の傾き測量", noun: "傾き始めた境界杭の位置測量", verb: "傾いた境界杭の位置を測り直して", areas: null },
+  { title: "書簡袋の急ぎ配達", noun: "封をした組合書簡袋の配達", verb: "組合の書簡袋を先方へ届けて", areas: null },
+  { title: "荷車の車軸油差し", noun: "予備荷車の車軸点検と注油", verb: "予備荷車の車軸を確かめて油を差して", areas: null },
+  { title: "詰所ストーブの煙突点検", noun: "詰所煙突の煤溜まり確認", verb: "詰所の煙突に煤が詰まっていないか見て", areas: null },
+  { title: "古い図面の回収運搬", noun: "現地控え室の古い区画図面回収", verb: "現地控え室に置いた古い図面を持ち帰って", areas: null },
   { title: "排水弁の詰まり点検", noun: "詰まりかけた排水弁の点検", verb: "詰まりかけた排水弁を見て", areas: ["北坑道", "旧市街"] },
   { title: "坑道標識の塗り直し", noun: "薄れた坑道標識の書き直し", verb: "かすれた坑道標識を確認して", areas: ["北坑道"] },
+  { title: "支柱楔の緩み確認", noun: "坑道支柱の楔と当て木の確認", verb: "支柱の楔が緩んでいないか確かめて", areas: ["北坑道"] },
+  { title: "鉱石見本袋の回収", noun: "試掘班が残した鉱石見本の回収", verb: "試掘班の鉱石見本袋を運んできて", areas: ["北坑道"] },
+  { title: "トロッコ車輪の点検", noun: "待機中の鉱車車輪の異常確認", verb: "待機中の鉱車の車輪を点検して", areas: ["北坑道"] },
   { title: "カモメに奪われた目録捜索", noun: "カモメに持ち去られた荷札の回収", verb: "カモメが運んだ荷札を取り戻して", areas: ["港湾"] },
   { title: "係留鎖の錆び確認", noun: "潮で錆びた係留鎖の点検", verb: "潮で傷んだ係留鎖を点検して", areas: ["港湾"] },
+  { title: "防波堤の波除け板点検", noun: "高波で緩んだ波除け板の点検", verb: "防波堤の波除け板が外れていないか見て", areas: ["港湾"] },
+  { title: "塩樽の封緘確認", noun: "船積み前の塩樽の封緘点検", verb: "船積み前の塩樽の蓋と封を確かめて", areas: ["港湾"] },
+  { title: "桟橋の浮き板補修確認", noun: "踏み外しやすい桟橋板の箇所確認", verb: "浮き上がった桟橋の板を印付けして", areas: ["港湾"] },
   { title: "鳩の巣の引っ越し手配", noun: "軒下にできた鳩の巣の移設", verb: "軒下の鳩の巣をそっと移して", areas: ["旧市街", "教会区"] },
   { title: "石畳の陥没測量", noun: "沈み始めた石畳の寸法計測", verb: "沈みかけた石畳の広さを測って", areas: ["旧市街"] },
+  { title: "古井戸の滑車点検", noun: "旧区画井戸の滑車と釣瓶の点検", verb: "古い井戸の滑車と綱の傷みを見て", areas: ["旧市街"] },
+  { title: "街灯支柱の傾き確認", noun: "裏通りの古い街灯支柱の点検", verb: "傾き始めた街灯の支柱を確かめて", areas: ["旧市街"] },
+  { title: "時計塔の分銅記録確認", noun: "時計塔裏の整備控え帳の確認", verb: "時計塔裏の整備控えを書き写して", areas: ["旧市街"] },
   { title: "行方不明の賛美歌集捜索", noun: "書架から消えた賛美歌集の捜索", verb: "見当たらない賛美歌集を捜して", areas: ["教会区"] },
   { title: "蝋燭倉庫の棚卸し", noun: "儀礼用蝋燭の在庫数え", verb: "儀礼用蝋燭の在庫を数えて", areas: ["教会区"] },
+  { title: "長椅子の木釘補修確認", noun: "礼拝堂長椅子のぐらつき点検", verb: "礼拝堂の長椅子に緩みがないか見て", areas: ["教会区"] },
+  { title: "写本棚の防虫香入れ替え", noun: "書庫棚の防虫香袋の交換作業", verb: "書庫の古い防虫香を新しい袋へ替えて", areas: ["教会区"] },
+  { title: "鐘楼扉の閂点検", noun: "鐘楼別棟の扉と錠前の確認", verb: "鐘楼別棟の扉と錠前を確かめて", areas: ["教会区"] },
   { title: "道標の苔落とし", noun: "苔むした古い道標の清掃と確認", verb: "古い道標の苔を落として確かめて", areas: ["王都郊外"] },
   { title: "風車小屋の羽根点検", noun: "軋み始めた風車の羽根確認", verb: "軋み始めた風車の羽根を見て", areas: ["王都郊外"] },
+  { title: "街道柵の緩み見回り", noun: "馬車道脇の木柵の傷み確認", verb: "街道沿いの木柵に外れがないか見回って", areas: ["王都郊外"] },
+  { title: "水飲み場の樋清掃", noun: "関所脇の水飲み場の落ち葉清掃", verb: "関所脇の水飲み場の樋を掃いて", areas: ["王都郊外"] },
+  { title: "干し草納屋の湿気確認", noun: "馬車宿の干し草納屋の通気確認", verb: "干し草納屋に湿気が溜まっていないか見て", areas: ["王都郊外"] },
+  { title: "石橋の排水口清掃", noun: "石橋脇の雨水排水口の泥払い", verb: "石橋の排水口に溜まった砂利を払って", areas: ["王都郊外"] },
 ];
 
 function nextUniqueSerial(code, dayNum, usedSerials) {
@@ -445,7 +513,7 @@ function buildReceiptAnomaly(areaObj, day, sharedSerial = null, usedSerials = ne
     return {
       headerStamp: `第7窓口・控-${sharedSerial}`,
       headerAnom: true, serialTamperIdx: -1, statusStamp: null, kind: "contradiction",
-      memo: `他依頼と控番号（${sharedSerial}）が重複している（二重持ち込みの疑い）`,
+      memo: buildSerialDupMemo(sharedSerial),
     };
   }
   const type = pick(["code_mismatch", "window_mismatch", "band_mismatch", "format_typo", "ink_tamper"]);
@@ -521,30 +589,111 @@ function applySubtleRewardAnomaly(type, rank) {
 }
 
 const TITLE_BODY_MISMATCH_PAIRS = [
+  // 迷い犬・動物系
   {
     matchTitle: "迷い犬の保護",
-    bodyOverride: "迷い込んだ飼い猫を捜してほしい。首輪の鈴が鳴るはずだ。",
+    bodyOverride: "迷い込んだ飼い猫を捜してほしい。赤い首輪の留め具が目印になるはずだ。",
     memo: "表題と本文の食い違い：案件名は「迷い犬の保護」だが、本文は「飼い猫の捜索」になっている",
   },
   {
-    matchTitle: "野良猫被害の片付け",
-    bodyOverride: "裏庭を荒らした大型犬を柵際から追い払ってほしい。柵の隙間から入ったらしい。",
-    memo: "表題と本文の食い違い：案件名は「野良猫被害の片付け」だが、本文は「大型犬の対処」になっている",
+    matchTitle: "迷い犬の保護",
+    bodyOverride: "小屋から逃げ出した飼い山羊を追い戻してほしい。縄は入口の杭に掛けてある。",
+    memo: "表題と本文の食い違い：案件名は「迷い犬の保護」だが、本文は「飼い山羊の追い戻し」になっている",
   },
+  {
+    matchTitle: "野良猫被害の片付け",
+    bodyOverride: "裏庭を荒らした野良犬を柵の外へ追い出してほしい。木戸の隙間から入ったらしい。",
+    memo: "表題と本文の食い違い：案件名は「野良猫被害の片付け」だが、本文は「野良犬の追い出し」になっている",
+  },
+  {
+    matchTitle: "野良猫被害の片付け",
+    bodyOverride: "軒下に積まれた空の麻袋を別の倉庫へ運び出してほしい。点数だけ控えへ書いてくれ。",
+    memo: "表題と本文の食い違い：案件名は「野良猫被害の片付け」だが、本文は「空き麻袋の運び出し」になっている",
+  },
+  // 薬草・採取系
   {
     matchTitle: "薬草採取と検分",
     bodyOverride: "倉庫に届いた積荷と荷札の点数を照合してほしい。荷崩れがないかもあわせて確認してくれ。",
     memo: "表題と本文の食い違い：案件名は「薬草採取と検分」だが、本文は「積荷と荷札の照合」になっている",
   },
   {
+    matchTitle: "薬草採取と検分",
+    bodyOverride: "すでに乾燥済みの薬草束を市場の薬屋へ配達してほしい。道中の採取は一切不要だ。",
+    memo: "表題と本文の食い違い：案件名は「薬草採取と検分」だが、本文は「乾燥薬草の配達（採取不要）」になっている",
+  },
+  {
+    matchTitle: "薬草採取と検分",
+    bodyOverride: "畑の縁に伸びた雑草を刈り払って処分してほしい。薬草類は抜かずに残すこと。",
+    memo: "表題と本文の食い違い：案件名は「薬草採取と検分」だが、本文は「雑草の刈り払い処分」になっている",
+  },
+  // 見回り・時間帯系
+  {
     matchTitle: "夜間倉庫の見回り",
-    bodyOverride: "昼間の搬入立ち会いをお願いしたい。正午すぎに荷車が二台入る予定だ。",
+    bodyOverride: "昼間の搬入立ち会いをお願いしたい。正午すぎに荷車が三台入る予定だ。",
     memo: "表題と本文の食い違い：案件名は「夜間倉庫の見回り」だが、本文は「昼間の搬入立ち会い」になっている",
   },
   {
-    matchTitle: "案内板の掛け直し",
-    bodyOverride: "係留鎖の錆び具合を点検してほしい。金具の緩みもあわせて見ておいてくれ。",
-    memo: "表題と本文の食い違い：案件名は「案内板の掛け直し」だが、本文は「係留鎖の点検」になっている",
+    matchTitle: "夜間倉庫の見回り",
+    bodyOverride: "早朝の市場開きに合わせて露店の場所割りを手伝ってほしい。倉庫へは立ち寄らない。",
+    memo: "表題と本文の食い違い：案件名は「夜間倉庫の見回り」だが、本文は「早朝の露店場所割り」になっている",
+  },
+  {
+    matchTitle: "夜間倉庫の見回り",
+    bodyOverride: "空き倉庫の棚をすべて解体して廃材を搬出してほしい。見回りの必要はない。",
+    memo: "表題と本文の食い違い：案件名は「夜間倉庫の見回り」だが、本文は「倉庫棚の解体・廃材搬出」になっている",
+  },
+  // 荷馬車・搬入搬出系
+  {
+    matchTitle: "荷馬車の経路護衛",
+    bodyOverride: "厩舎に残った空の荷馬車を解体し、車輪だけ鍛冶屋へ運んでほしい。",
+    memo: "表題と本文の食い違い：案件名は「荷馬車の経路護衛」だが、本文は「荷馬車の解体と車輪運搬」になっている",
+  },
+  {
+    matchTitle: "荷馬車の経路護衛",
+    bodyOverride: "運河を通る艀舟の荷揚げ作業を手伝ってほしい。陸路の馬車は今日は出ない。",
+    memo: "表題と本文の食い違い：案件名は「荷馬車の経路護衛」だが、本文は「運河艀舟の荷揚げ作業」になっている",
+  },
+  {
+    matchTitle: "資材搬入の立ち会い",
+    bodyOverride: "老朽化した木箱と古鉄を区画外へ搬出・処分してほしい。新規の搬入予定はない。",
+    memo: "表題と本文の食い違い：案件名は「資材搬入の立ち会い」だが、本文は「廃材の搬出・処分（搬入なし）」になっている",
+  },
+  {
+    matchTitle: "資材搬入の立ち会い",
+    bodyOverride: "帳場の古い出納控えを二年分まとめて書き写してほしい。現場の荷動きは今日はない。",
+    memo: "表題と本文の食い違い：案件名は「資材搬入の立ち会い」だが、本文は「帳簿の書き写し作業」になっている",
+  },
+  // 異音・巡察・境界系
+  {
+    matchTitle: "異音の出所調査",
+    bodyOverride: "資材の搬入に立ち会ってほしい。荷下ろしの順番だけ控えておいてくれ。",
+    memo: "表題と本文の食い違い：案件名は「異音の出所調査」だが、本文は「資材搬入の立ち会い」になっている",
+  },
+  {
+    matchTitle: "異音の出所調査",
+    bodyOverride: "表通りの看板を新しいペンキで塗り直してほしい。文字の下書きは板に引いてある。",
+    memo: "表題と本文の食い違い：案件名は「異音の出所調査」だが、本文は「看板のペンキ塗り直し」になっている",
+  },
+  {
+    matchTitle: "境界線の巡察確認",
+    bodyOverride: "古い道標の苔を落として清掃してほしい。境界線までは足を伸ばさなくてよい。",
+    memo: "表題と本文の食い違い：案件名は「境界線の巡察確認」だが、本文は「道標の苔落とし清掃」になっている",
+  },
+  {
+    matchTitle: "境界線の巡察確認",
+    bodyOverride: "詰所の机と椅子を二階へ運び上げて配置換えしてほしい。外回りは不要だ。",
+    memo: "表題と本文の食い違い：案件名は「境界線の巡察確認」だが、本文は「詰所の家具配置換え」になっている",
+  },
+  // 積荷・遺失物・案内板・雨漏り系
+  {
+    matchTitle: "積荷目録の照合",
+    bodyOverride: "古い荷札をすべて剥がして焼却炉へ処分してほしい。点数の照合は済ませなくてよい。",
+    memo: "表題と本文の食い違い：案件名は「積荷目録の照合」だが、本文は「荷札の剥がし・焼却処分」になっている",
+  },
+  {
+    matchTitle: "積荷目録の照合",
+    bodyOverride: "屋根の雨樋に詰まった枯れ葉を掃き落としてほしい。倉庫の荷には一切触れるな。",
+    memo: "表題と本文の食い違い：案件名は「積荷目録の照合」だが、本文は「雨樋の枯れ葉清掃」になっている",
   },
   {
     matchTitle: "遺失物の回収",
@@ -552,14 +701,198 @@ const TITLE_BODY_MISMATCH_PAIRS = [
     memo: "表題と本文の食い違い：案件名は「遺失物の回収」だが、本文は「雨漏り箇所の点検」になっている",
   },
   {
+    matchTitle: "遺失物の回収",
+    bodyOverride: "新調した測量具を現地の詰所へ納品して受領印をもらってきてくれ。忘れ物の捜索ではない。",
+    memo: "表題と本文の食い違い：案件名は「遺失物の回収」だが、本文は「新品測量具の納品」になっている",
+  },
+  {
+    matchTitle: "案内板の掛け直し",
+    bodyOverride: "係留鎖の傷み具合を点検してほしい。金具の緩みもあわせて見ておいてくれ。",
+    memo: "表題と本文の食い違い：案件名は「案内板の掛け直し」だが、本文は「係留鎖の点検」になっている",
+  },
+  {
+    matchTitle: "案内板の掛け直し",
+    bodyOverride: "古くなった案内板を柱ごと引き抜いて完全に撤去してほしい。再設置は行わない。",
+    memo: "表題と本文の食い違い：案件名は「案内板の掛け直し」だが、本文は「案内板の完全撤去」になっている",
+  },
+  {
+    matchTitle: "雨漏り箇所の点検",
+    bodyOverride: "井戸の滑車に新しい油を差して綱の張り具合を見てほしい。屋根へは上らなくてよい。",
+    memo: "表題と本文の食い違い：案件名は「雨漏り箇所の点検」だが、本文は「井戸滑車の整備」になっている",
+  },
+  {
+    matchTitle: "雨漏り箇所の点検",
+    bodyOverride: "晴天続きで乾いた花壇と植え込みへ水を撒いてほしい。屋内の確認は不要だ。",
+    memo: "表題と本文の食い違い：案件名は「雨漏り箇所の点検」だが、本文は「花壇への水撒き」になっている",
+  },
+  // 新規汎用アクション対応
+  {
+    matchTitle: "鍵束の所在確認",
+    bodyOverride: "壊れた錠前を扉から外して鍛冶屋へ修理に出してほしい。予備鍵の数え直しではない。",
+    memo: "表題と本文の食い違い：案件名は「鍵束の所在確認」だが、本文は「壊れた錠前の修理持ち込み」になっている",
+  },
+  {
+    matchTitle: "鍵束の所在確認",
+    bodyOverride: "帳場の引き出しに溜まった古い領収書を年代順に綴じ直してほしい。",
+    memo: "表題と本文の食い違い：案件名は「鍵束の所在確認」だが、本文は「古い領収書の綴じ直し」になっている",
+  },
+  {
+    matchTitle: "備品台帳の突合",
+    bodyOverride: "新しい机と椅子を木工所から引き取って運び込んでほしい。既存備品の確認は後日でよい。",
+    memo: "表題と本文の食い違い：案件名は「備品台帳の突合」だが、本文は「新調家具の引き取り運搬」になっている",
+  },
+  {
+    matchTitle: "備品台帳の突合",
+    bodyOverride: "中庭の石畳に生えた雑草を抜き取って掃き清めてほしい。保管庫の鍵は開けなくてよい。",
+    memo: "表題と本文の食い違い：案件名は「備品台帳の突合」だが、本文は「中庭の草抜き清掃」になっている",
+  },
+  {
+    matchTitle: "老朽扉の蝶番点検",
+    bodyOverride: "窓枠のガラス拭きとカーテン洗いをお願いしたい。扉の金具はすでに直してある。",
+    memo: "表題と本文の食い違い：案件名は「老朽扉の蝶番点検」だが、本文は「窓ガラスとカーテンの清掃」になっている",
+  },
+  {
+    matchTitle: "老朽扉の蝶番点検",
+    bodyOverride: "裏門の扉を丸ごと外して新しい鉄門へ据え替える手伝いをしてほしい。",
+    memo: "表題と本文の食い違い：案件名は「老朽扉の蝶番点検」だが、本文は「鉄門への全面交換工事」になっている",
+  },
+  {
+    matchTitle: "定期便の荷受け代行",
+    bodyOverride: "こちらで荷造りした発送用の木箱を駅馬車乗り場まで持ち込んで発送手続きしてほしい。",
+    memo: "表題と本文の食い違い：案件名は「定期便の荷受け代行」だが、本文は「発送荷物の持ち込み手続き」になっている",
+  },
+  {
+    matchTitle: "定期便の荷受け代行",
+    bodyOverride: "郵便馬車の時刻表を写し取って掲示板へ書き出してほしい。荷物の受け取りは今日はない。",
+    memo: "表題と本文の食い違い：案件名は「定期便の荷受け代行」だが、本文は「時刻表の書き出し」になっている",
+  },
+  {
+    matchTitle: "古びた掲示の張り替え",
+    bodyOverride: "掲示板そのものを解体して倉庫へ片付けてほしい。新しい紙は貼らないこと。",
+    memo: "表題と本文の食い違い：案件名は「古びた掲示の張り替え」だが、本文は「掲示板の解体・撤去」になっている",
+  },
+  {
+    matchTitle: "古びた掲示の張り替え",
+    bodyOverride: "通りに配る回覧ビラを三百枚まとめて折って束ねてほしい。外での作業はない。",
+    memo: "表題と本文の食い違い：案件名は「古びた掲示の張り替え」だが、本文は「配布ビラの折り・結束作業」になっている",
+  },
+  {
+    matchTitle: "雨樋の詰まり清掃",
+    bodyOverride: "地下貯水槽の水位を測って帳面へ記入してほしい。屋根の雨樋は先月済ませたばかりだ。",
+    memo: "表題と本文の食い違い：案件名は「雨樋の詰まり清掃」だが、本文は「地下貯水槽の水位計測」になっている",
+  },
+  {
+    matchTitle: "空き樽の整理と数え直し",
+    bodyOverride: "塩漬け魚がぎっしり詰まった出荷用の樽を荷車へ積み込んでほしい。空き樽は触るな。",
+    memo: "表題と本文の食い違い：案件名は「空き樽の整理と数え直し」だが、本文は「出荷用塩漬け魚樽の積み込み」になっている",
+  },
+  {
+    matchTitle: "空き樽の整理と数え直し",
+    bodyOverride: "壊れた木樽を薪割りして詰所の暖炉用に束ねてほしい。数え直す必要はない。",
+    memo: "表題と本文の食い違い：案件名は「空き樽の整理と数え直し」だが、本文は「壊れた樽の薪割り」になっている",
+  },
+  {
+    matchTitle: "境界杭の傾き測量",
+    bodyOverride: "石橋の欄干に新しい白ペンキを塗ってほしい。境界杭の測量は別班へ回した。",
+    memo: "表題と本文の食い違い：案件名は「境界杭の傾き測量」だが、本文は「石橋欄干のペンキ塗り」になっている",
+  },
+  {
+    matchTitle: "書簡袋の急ぎ配達",
+    bodyOverride: "先方が保管している古い書簡束を引き取って窓口へ持ち帰ってほしい。こちらから渡す物はない。",
+    memo: "表題と本文の食い違い：案件名は「書簡袋の急ぎ配達」だが、本文は「先方からの書簡回収（配達なし）」になっている",
+  },
+  {
+    matchTitle: "書簡袋の急ぎ配達",
+    bodyOverride: "切れた羽根ペンとインク瓶を文具店へ買い出しに行ってほしい。手紙の配達は済んでいる。",
+    memo: "表題と本文の食い違い：案件名は「書簡袋の急ぎ配達」だが、本文は「文具の買い出し」になっている",
+  },
+  {
+    matchTitle: "荷車の車軸油差し",
+    bodyOverride: "荷馬の蹄鉄を打ち替えるため鍛冶場まで馬を引いていってほしい。荷車は今日は使わない。",
+    memo: "表題と本文の食い違い：案件名は「荷車の車軸油差し」だが、本文は「荷馬の蹄鉄打ち替え同行」になっている",
+  },
+  {
+    matchTitle: "詰所ストーブの煙突点検",
+    bodyOverride: "詰所の井戸水を汲んで防火用の水桶を満杯にしてほしい。煙突掃除は冬前まで不要だ。",
+    memo: "表題と本文の食い違い：案件名は「詰所ストーブの煙突点検」だが、本文は「防火水桶への水汲み」になっている",
+  },
+  {
+    matchTitle: "古い図面の回収運搬",
+    bodyOverride: "新しく描き上げた区画図面を現地の掲示枠へ額装して飾ってきてほしい。古い図面は残したままでよい。",
+    memo: "表題と本文の食い違い：案件名は「古い図面の回収運搬」だが、本文は「新規図面の額装・掲示」になっている",
+  },
+  // 北坑道系
+  {
     matchTitle: "排水弁の詰まり点検",
     bodyOverride: "儀礼用蝋燭の在庫を数えてほしい。箱ごとの員数確認で構わない。",
     memo: "表題と本文の食い違い：案件名は「排水弁の詰まり点検」だが、本文は「蝋燭の棚卸し」になっている",
   },
   {
-    matchTitle: "行方不明の賛美歌集捜索",
-    bodyOverride: "軋み始めた風車の羽根を確認してほしい。風の強い日は無理をしないように。",
-    memo: "表題と本文の食い違い：案件名は「賛美歌集の捜索」だが、本文は「風車の羽根点検」になっている",
+    matchTitle: "排水弁の詰まり点検",
+    bodyOverride: "坑口休憩所の囲炉裏へ薪を運び入れて積み上げてほしい。水路側へは入らない。",
+    memo: "表題と本文の食い違い：案件名は「排水弁の詰まり点検」だが、本文は「休憩所への薪運び」になっている",
+  },
+  {
+    matchTitle: "坑道標識の塗り直し",
+    bodyOverride: "カモメに奪われた荷札を回収してほしい。波打ち際を重点的に探してくれ。",
+    memo: "表題と本文の食い違い：案件名は「坑道標識の塗り直し」だが、本文は「波打ち際での荷札回収」になっている",
+  },
+  {
+    matchTitle: "坑道標識の塗り直し",
+    bodyOverride: "トロッコの軌道脇に落ちた小石を箒で掃き寄せてほしい。標識板の塗り替えは不要だ。",
+    memo: "表題と本文の食い違い：案件名は「坑道標識の塗り直し」だが、本文は「軌道脇の小石清掃」になっている",
+  },
+  {
+    matchTitle: "支柱楔の緩み確認",
+    bodyOverride: "休憩所に届いた干し肉と麦パンの配給袋を班ごとに仕分けてほしい。",
+    memo: "表題と本文の食い違い：案件名は「支柱楔の緩み確認」だが、本文は「食料配給袋の仕分け」になっている",
+  },
+  {
+    matchTitle: "鉱石見本袋の回収",
+    bodyOverride: "新しい鶴嘴とシャベルを鍛冶場から坑口倉庫へ納品してほしい。見本袋はまだ揃っていない。",
+    memo: "表題と本文の食い違い：案件名は「鉱石見本袋の回収」だが、本文は「新規採掘道具の納品」になっている",
+  },
+  {
+    matchTitle: "トロッコ車輪の点検",
+    bodyOverride: "倉庫の棚に並んだ作業帽と革手袋の数を数えて台帳へ記してほしい。鉱車には触れなくてよい。",
+    memo: "表題と本文の食い違い：案件名は「トロッコ車輪の点検」だが、本文は「作業帽・手袋の在庫数え」になっている",
+  },
+  // 港湾系
+  {
+    matchTitle: "カモメに奪われた目録捜索",
+    bodyOverride: "船底に溜まった雨水を柄杓で汲み出してほしい。書類の紛失は先ほど解決した。",
+    memo: "表題と本文の食い違い：案件名は「カモメに奪われた目録捜索」だが、本文は「船底の雨水汲み出し」になっている",
+  },
+  {
+    matchTitle: "カモメに奪われた目録捜索",
+    bodyOverride: "倉庫の軒先へ新しい鳩除け網を張り渡してほしい。目録探しは別件だ。",
+    memo: "表題と本文の食い違い：案件名は「カモメに奪われた目録捜索」だが、本文は「軒先の網張り作業」になっている",
+  },
+  {
+    matchTitle: "係留鎖の錆び確認",
+    bodyOverride: "荷揚げしたばかりの羊毛袋を等級別に仕分けて並べてほしい。係留設備は昨日は確認済みだ。",
+    memo: "表題と本文の食い違い：案件名は「係留鎖の錆び確認」だが、本文は「羊毛袋の等級仕分け」になっている",
+  },
+  {
+    matchTitle: "防波堤の波除け板点検",
+    bodyOverride: "税関事務所の古い机に蜜蝋ワックスを塗って磨き上げてほしい。屋外の防波堤へは行かなくてよい。",
+    memo: "表題と本文の食い違い：案件名は「防波堤の波除け板点検」だが、本文は「事務所机のワックス磨き」になっている",
+  },
+  {
+    matchTitle: "塩樽の封緘確認",
+    bodyOverride: "空になった酒樽を荷車へ積んで醸造所へ返却してほしい。塩樽の出荷は来週だ。",
+    memo: "表題と本文の食い違い：案件名は「塩樽の封緘確認」だが、本文は「空き酒樽の醸造所返却」になっている",
+  },
+  {
+    matchTitle: "桟橋の浮き板補修確認",
+    bodyOverride: "港湾組合の掲示板に明日の潮見表を清書して貼り出してほしい。桟橋の板は見なくてよい。",
+    memo: "表題と本文の食い違い：案件名は「桟橋の浮き板補修確認」だが、本文は「潮見表の清書・掲示」になっている",
+  },
+  // 旧市街系
+  {
+    matchTitle: "鳩の巣の引っ越し手配",
+    bodyOverride: "中庭の排水溝に溜まった落ち葉を熊手で浚ってほしい。軒下の鳥の巣には触れるな。",
+    memo: "表題と本文の食い違い：案件名は「鳩の巣の引っ越し手配」だが、本文は「中庭排水溝の落ち葉掃除」になっている",
   },
   {
     matchTitle: "石畳の陥没測量",
@@ -567,24 +900,104 @@ const TITLE_BODY_MISMATCH_PAIRS = [
     memo: "表題と本文の食い違い：案件名は「石畳の陥没測量」だが、本文は「荷馬車の護衛」になっている",
   },
   {
-    matchTitle: "異音の出所調査",
-    bodyOverride: "資材の搬入に立ち会ってほしい。荷下ろしの順番だけ控えておいてくれ。",
-    memo: "表題と本文の食い違い：案件名は「異音の出所調査」だが、本文は「資材搬入の立ち会い」になっている",
+    matchTitle: "石畳の陥没測量",
+    bodyOverride: "通りの並木に付いた枯れ枝を剪定鋏で切り落として片付けてほしい。路面の測量は不要だ。",
+    memo: "表題と本文の食い違い：案件名は「石畳の陥没測量」だが、本文は「並木の枯れ枝剪定」になっている",
   },
   {
-    matchTitle: "境界線の巡察確認",
-    bodyOverride: "古い道標の苔を落として確認してほしい。彫り文字が読めるようになれば十分だ。",
-    memo: "表題と本文の食い違い：案件名は「境界線の巡察確認」だが、本文は「道標の苔落とし」になっている",
+    matchTitle: "古井戸の滑車点検",
+    bodyOverride: "自治会集会所の窓掛けを洗濯して干し直してほしい。井戸周りはすでに別の職人が済ませた。",
+    memo: "表題と本文の食い違い：案件名は「古井戸の滑車点検」だが、本文は「集会所窓掛けの洗濯」になっている",
   },
   {
-    matchTitle: "坑道標識の塗り直し",
-    bodyOverride: "カモメに奪われた荷札を回収してほしい。波打ち際を重点的に探してくれ。",
-    memo: "表題と本文の食い違い：案件名は「坑道標識の塗り直し」だが、本文は「荷札の回収」になっている",
+    matchTitle: "街灯支柱の傾き確認",
+    bodyOverride: "市場の空き区画に露店用の木枠を六台並べて設置してほしい。街灯の確認は来月だ。",
+    memo: "表題と本文の食い違い：案件名は「街灯支柱の傾き確認」だが、本文は「露店木枠の設置作業」になっている",
+  },
+  {
+    matchTitle: "時計塔の分銅記録確認",
+    bodyOverride: "古書店の倉庫から寄贈本を二箱運んで図書館へ届けてほしい。時計塔へは入らなくてよい。",
+    memo: "表題と本文の食い違い：案件名は「時計塔の分銅記録確認」だが、本文は「寄贈本の図書館運搬」になっている",
+  },
+  // 教会区系
+  {
+    matchTitle: "行方不明の賛美歌集捜索",
+    bodyOverride: "軋み始めた風車の羽根を確認してほしい。風の強い日は無理をしないように。",
+    memo: "表題と本文の食い違い：案件名は「賛美歌集の捜索」だが、本文は「風車の羽根点検」になっている",
+  },
+  {
+    matchTitle: "行方不明の賛美歌集捜索",
+    bodyOverride: "礼拝堂の前庭に季節の花苗を二十株ほど植え替えてほしい。書架の捜索は不要だ。",
+    memo: "表題と本文の食い違い：案件名は「賛美歌集の捜索」だが、本文は「前庭の花苗植え替え」になっている",
+  },
+  {
+    matchTitle: "蝋燭倉庫の棚卸し",
+    bodyOverride: "使い終えた祭壇用の白布を洗濯場へ運んで枚数控えを取ってきてほしい。倉庫の在庫は数えなくてよい。",
+    memo: "表題と本文の食い違い：案件名は「蝋燭倉庫の棚卸し」だが、本文は「祭壇用白布の洗濯運搬」になっている",
+  },
+  {
+    matchTitle: "長椅子の木釘補修確認",
+    bodyOverride: "救護院の薬棚に届いた包帯と晒布を寸法別に畳んで収納してほしい。礼拝堂の長椅子は見なくてよい。",
+    memo: "表題と本文の食い違い：案件名は「長椅子の木釘補修確認」だが、本文は「包帯と晒布の収納作業」になっている",
+  },
+  {
+    matchTitle: "写本棚の防虫香入れ替え",
+    bodyOverride: "中庭の石像に付いた鳥の糞を水拭きで洗い落としてほしい。書庫の棚には入らない。",
+    memo: "表題と本文の食い違い：案件名は「写本棚の防虫香入れ替え」だが、本文は「中庭石像の水拭き清掃」になっている",
+  },
+  {
+    matchTitle: "鐘楼扉の閂点検",
+    bodyOverride: "聖歌隊の練習用譜面台を礼拝堂から別棟へ十脚運んでほしい。扉の点検は別の日に回す。",
+    memo: "表題と本文の食い違い：案件名は「鐘楼扉の閂点検」だが、本文は「譜面台の運搬作業」になっている",
+  },
+  // 王都郊外系
+  {
+    matchTitle: "道標の苔落とし",
+    bodyOverride: "街道沿いの茶屋へ注文済みの小麦袋を三袋届けてほしい。道標の清掃は不要だ。",
+    memo: "表題と本文の食い違い：案件名は「道標の苔落とし」だが、本文は「茶屋への小麦袋配達」になっている",
+  },
+  {
+    matchTitle: "風車小屋の羽根点検",
+    bodyOverride: "挽き終わった小麦粉の袋を荷馬車へ積み込んで市場へ送り出してほしい。羽根には触れなくてよい。",
+    memo: "表題と本文の食い違い：案件名は「風車小屋の羽根点検」だが、本文は「小麦粉袋の積み込み作業」になっている",
+  },
+  {
+    matchTitle: "街道柵の緩み見回り",
+    bodyOverride: "関所の待合室にある木製ベンチを新しい塗料で塗り直してほしい。街道の木柵は回らなくてよい。",
+    memo: "表題と本文の食い違い：案件名は「街道柵の緩み見回り」だが、本文は「待合室ベンチの塗装作業」になっている",
+  },
+  {
+    matchTitle: "水飲み場の樋清掃",
+    bodyOverride: "隣の牧草地から逃げた子羊を柵の中へ戻してほしい。水飲み場の掃除は今朝終えている。",
+    memo: "表題と本文の食い違い：案件名は「水飲み場の樋清掃」だが、本文は「逃げた子羊の保護」になっている",
+  },
+  {
+    matchTitle: "干し草納屋の湿気確認",
+    bodyOverride: "馬車宿の木製看板を新しいペンキで塗り直してほしい。納屋の中へは立ち寄らなくてよい。",
+    memo: "表題と本文の食い違い：案件名は「干し草納屋の湿気確認」だが、本文は「木製看板のペンキ塗り直し」になっている",
+  },
+  {
+    matchTitle: "石橋の排水口清掃",
+    bodyOverride: "川岸の柳並木の下草を鎌で刈り揃えてほしい。石橋の排水口は先ほど通水を確認した。",
+    memo: "表題と本文の食い違い：案件名は「石橋の排水口清掃」だが、本文は「川岸の下草刈り」になっている",
   },
 ];
 
+const DYN_MISMATCH_TEMPLATES = [
+  (noun) => `${noun}を優先して進めてほしい。現場の控えは後でまとめる。`,
+  (noun) => `急ぎで${noun}をお願いしたい。終わったら番頭へ一声掛けてくれ。`,
+  (noun) => `本日の用件は${noun}だ。道具は詰所の棚に揃えてある。`,
+  (noun) => `現場に着いたらそのまま${noun}に取り掛かってほしい。`,
+  (noun) => `予定が変わったため、今日は${noun}だけ済ませて戻ってくれ。`,
+  (noun) => `手配をお願いしたいのは${noun}の件だ。受領印を忘れずにもらってきてくれ。`,
+  (noun) => `人手が足りず困っている。${noun}を本日中に片付けてもらえないだろうか。`,
+  (noun) => `先方からの要望により、${noun}を実施して報告してほしい。`,
+  (noun) => `他班からの引き継ぎ案件だ。${noun}を滞りなく進めてくれ。`,
+  (noun) => `作業内容は${noun}になる。段取りはいつもの手順で構わない。`,
+];
+
 function applyTitleBodyMismatch(day, dayQuests) {
-  if (day < 2 || dayQuests.length < 1 || Math.random() > 0.35) return dayQuests;
+  if (day < 2 || dayQuests.length < 1 || Math.random() > 0.45) return dayQuests;
 
   const isEligible = (q) =>
     !q.isFinal &&
@@ -599,20 +1012,25 @@ function applyTitleBodyMismatch(day, dayQuests) {
   const candidates = dayQuests
     .map((q, idx) => {
       const bareTitle = String(q.title || "").replace(/^[^：]+：/, "");
-      const pair = TITLE_BODY_MISMATCH_PAIRS.find((p) => p.matchTitle === bareTitle);
-      return { q, idx, bareTitle, pair };
+      const pairs = TITLE_BODY_MISMATCH_PAIRS.filter((p) => p.matchTitle === bareTitle);
+      return { q, idx, bareTitle, pairs };
     })
-    .filter(({ q, pair }) => pair && isEligible(q));
+    .filter(({ q, pairs }) => pairs.length > 0 && isEligible(q));
 
-  if (candidates.length > 0 && Math.random() < 0.65) {
-    const { idx: targetIdx, pair } = pickFrom(candidates);
+  if (candidates.length > 0 && Math.random() < 0.78) {
+    const { idx: targetIdx, pairs } = pickFrom(candidates);
+    const pair = pickFrom(pairs);
+    // 通常票と文字数帯を揃えるため、高確率で無害な現地メモを1文添える
+    const bodyText = Math.random() < 0.78
+      ? appendSentenceClean(pair.bodyOverride, pickFrom(SAFE_FIELD_NOTES))
+      : pair.bodyOverride;
     return dayQuests.map((q, idx) => {
       if (idx !== targetIdx) return q;
       const nextAnomalies = { ...(q.anomalies || {}) };
       nextAnomalies.body = { kind: "contradiction", memo: pair.memo };
       return {
         ...q,
-        text: pair.bodyOverride,
+        text: bodyText,
         isShady: true,
         bodyLocked: true,
         shadyMemo: q.shadyMemo || pair.memo,
@@ -629,7 +1047,10 @@ function applyTitleBodyMismatch(day, dayQuests) {
   const otherPool = QUEST_ACTIONS.filter((a) => a.title !== bareTitle);
   const otherAct = pickFrom(otherPool.length ? otherPool : QUEST_ACTIONS);
   const memo = `表題と本文の食い違い：案件名は「${bareTitle}」だが、本文は「${otherAct.title}」の作業内容になっている`;
-  const text = `${otherAct.noun}を優先して進めてほしい。現場の控えは後でまとめる。`;
+  const baseText = pickFrom(DYN_MISMATCH_TEMPLATES)(otherAct.noun);
+  const text = Math.random() < 0.78
+    ? appendSentenceClean(baseText, pickFrom(SAFE_FIELD_NOTES))
+    : baseText;
   return dayQuests.map((q, idx) => {
     if (idx !== targetIdx) return q;
     const nextAnomalies = { ...(q.anomalies || {}) };
@@ -810,10 +1231,12 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
   const contradictionType = pick(contradictionPool);
 
   const sharedArea = pick(AREAS);
+  const areaClosure = buildAreaClosureScenario(sharedArea);
   const sharedSubsShuffled = [...sharedArea.subs].sort(() => Math.random() - 0.5);
   const usedSerials = new Set();
   const sharedSerial = nextUniqueSerial(sharedArea.code, day, usedSerials);
   const sharedClient = genClientForArea(sharedArea);
+  const clientNoBring = buildClientNoBringScenario(sharedClient);
   const usedTitles = new Set();
   const usedRewardTypes = new Set();
 
@@ -833,7 +1256,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
 
   const rareCandidates = RARE_DOCS.filter((r) => {
     if (usedRareSet.has(r.id)) return false;
-    if (contradictionType === "area" && r.area === sharedArea.id && r.subLoc === sharedArea.contradictSub) return false;
+    if (contradictionType === "area" && r.area === sharedArea.id && r.subLoc === areaClosure.sub) return false;
     return r.cond({
       eye: currentEye,
       maxTrust: ctxMeta.maxTrust || 0,
@@ -867,11 +1290,11 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     const subLoc = useRare
       ? chosenRare.subLoc
       : slot === 1 && contradictionType === "area"
-      ? areaObj.contradictSub
+      ? areaClosure.sub
       : contradictionType === "none_same_area" && areaObj.id === sharedArea.id
       ? slot === 0 ? sharedSubsShuffled[0] : slot === 1 ? sharedSubsShuffled[1] : sharedSubsShuffled[2] || pick(sharedSubsShuffled)
       : contradictionType === "area" && areaObj.id === sharedArea.id
-      ? pick(areaObj.subs.filter((s) => s !== areaObj.contradictSub))
+      ? pick(areaObj.subs.filter((s) => s !== areaClosure.sub))
       : pick(areaObj.subs);
 
     const rank = isFinal ? "A"
@@ -960,16 +1383,16 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
 
     if (slot === 0) {
       if (contradictionType === "area") {
-        bodyText = appendSentenceClean(bodyText, areaObj.notice);
+        bodyText = appendSentenceClean(bodyText, areaClosure.notice);
         bodyLocked = true;
         officialNoticeType = "area";
-        officialNoticeRef = areaObj.contradictSub;
+        officialNoticeRef = areaClosure.sub;
       } else if (contradictionType === "serial") {
         headerStamp = `第7窓口・控-${sharedSerial}`;
         serialDupRole = "real";
         serialDupCode = sharedSerial;
       } else if (contradictionType === "client") {
-        bodyText = appendSentenceClean(bodyText, `※${sharedClient}より連絡：本日は定期会合のため新規依頼の持ち込みは行わない。`);
+        bodyText = appendSentenceClean(bodyText, clientNoBring.notice);
         bodyLocked = true;
         officialNoticeType = "client";
         officialNoticeRef = sharedClient;
@@ -982,8 +1405,8 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     } else if (slot === 1) {
       isShady = true;
       if (contradictionType === "area") {
-        areaDisplay = `${areaObj.id}・${areaObj.contradictSub}`;
-        anomalies.date_area = { kind: "contradiction", memo: areaObj.contradictMemo };
+        areaDisplay = `${areaObj.id}・${areaClosure.sub}`;
+        anomalies.date_area = { kind: "contradiction", memo: areaClosure.memo };
       } else if (contradictionType === "serial") {
         const ra = buildReceiptAnomaly(areaObj, day, sharedSerial, usedSerials);
         headerStamp = ra.headerStamp; headerAnom = ra.headerAnom; statusStamp = ra.statusStamp;
@@ -996,7 +1419,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
         clientDupRole = "fake";
         anomalies.client = {
           kind: "contradiction",
-          memo: `他依頼の連絡と矛盾：本日持ち込みなしと通知された「${sharedClient}」の名義が使われている`,
+          memo: clientNoBring.memo,
         };
       }
       if (tags.length > 0 && revealedTags.length < tags.length) {
@@ -1185,18 +1608,28 @@ const NUANCE_POOLS = {
     "……さっきの便と比べると、印の乾き方が少し違う気がするわね。",
     "文面は整ってるけど、こういう穏やかな票ほど見落としが出やすいのよ。",
     "昼と夜で人の出入りが変わる区画ね。今日の段取り次第で表情が変わるわ。",
+    "表題と本文、ちゃんと最後まで読み比べてから印を押しなさいよ。",
+    "他の控えと並べてみると、案外つまらない食い違いが浮き上がるものよ。",
+    "紙の手触りは悪くないけど、書式の細かい癖までは信用しすぎないでね。",
+    "一見ふつうの票ほど、名義や日付を流し読みしやすいのよ。",
   ],
   reward: [
     "高めの報酬が並んでるけど、裏が取れてない案件は後で跳ねることがあるわ。",
     "数字の丸め方が少し気にかかるわね。ただの端数処理かもしれないけれど。",
+    "基準額と見比べて高すぎたり安すぎたりしないか、一応頭に入れておきなさい。",
+    "報酬が良いときほど、雇い代や賠償で足元を掬われやすいのよね。",
   ],
   area: [
     "この辺りの区画は、封鎖や再編の噂が混ざって書類が荒れやすいのよね。",
     "現場の空気と台帳の言葉が噛み合うかどうかは、送り出してみないと分からないわ。",
+    "同じ区画の票が並んでる日は、別の控えの通達まで見落とさないでね。",
+    "承認印の紋章と控番号の頭文字、ちゃんと噛み合ってるか見ておいて。",
   ],
   hazard: [
     "行間が少し重たいわ。罠かもしれないし、ただの書き手癖かもしれない。",
     "備えを厚くするか、APを温存するか……あんたの腹ひとつね。",
+    "申し送りの一文は、ただの世間話か現場の警告か、ちゃんと中身で読み分けなさい。",
+    "短く書かれた票でも、さらっと危ないことが紛れてる場合があるわよ。",
   ],
 };
 
