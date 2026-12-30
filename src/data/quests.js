@@ -220,12 +220,18 @@ export const WATCHLIST_ORGS = [
 ];
 
 export const DESK_RELICS = [
-  { id: "magnifier", name: "拡大鏡", desc: "書類検分を見事に的中させるたび報奨金+10G（1日3回まで）" },
-  { id: "inkwell", name: "予備インク壺", desc: "見送った不審・陽動書類ごとに整理手当+20G" },
-  { id: "rulebook", name: "ギルド規約集", desc: "二人組で送り出した際の連携力がさらに+1される" },
-  { id: "medbox", name: "応急薬箱", desc: "気付け薬湯が半額（15G）になり、1日に2回まで使える（通常の支給品2枠内）" },
-  { id: "rosterbook", name: "控え名簿", desc: "控え解放代が20G引き（30G）＆控え出身の雇い代-3G。呼び出し時に素性開示＆信頼+1" },
-  { id: "sealbox", name: "真鍮の印箱", desc: "本部の目が2以上の日の不審突破ごとに危険手当+15G" },
+  { id: "magnifier", cat: "検分", name: "拡大鏡", desc: "書類検分を見事に的中させるたび報奨金+10G（1日3回まで）" },
+  { id: "blotter", cat: "検分", name: "吸取紙の控え帳", desc: "書類の直接検分で最初に見誤った1回を無効化（各日1回まで・直接検分を継続可能）" },
+  { id: "inkwell", cat: "監視", name: "予備インク壺", desc: "見送った不審・陽動書類ごとに整理手当+20G" },
+  { id: "sealbox", cat: "監視", name: "真鍮の印箱", desc: "本部の目が2以上の日の不審突破ごとに危険手当+15G" },
+  { id: "audit_mirror", cat: "監視", name: "査察控えの写し", desc: "本部の目3以上の失敗賠償・未検分罰金を10G軽減＆平穏営業時の監視低下が-2になる" },
+  { id: "rulebook", cat: "編成", name: "ギルド規約集", desc: "二人組で送り出した際の連携力がさらに+1される" },
+  { id: "compass", cat: "編成", name: "単独行の羅針盤", desc: "1名のみで送り出した際、戦力が+1される（単独指定や一匹狼と好相性）" },
+  { id: "rosterbook", cat: "編成", name: "控え名簿", desc: "控え解放代が20G引き（30G）＆控え出身の雇い代-3G。呼び出し時に素性開示＆信頼+1" },
+  { id: "tea_set", cat: "編成", name: "常連の茶器", desc: "信頼2以上の冒険者は雇い代-4G。依頼成功時の信頼上昇がさらに+1される" },
+  { id: "medbox", cat: "経済", name: "応急薬箱", desc: "気付け薬湯が半額（15G）になり、1日に2回まで使える（支給品枠内）" },
+  { id: "ledger_abacus", cat: "経済", name: "真鍮の算盤", desc: "特注装備・口止め茶菓子が各10G引きになり、1日の支給品上限が3回になる" },
+  { id: "contract_clip", cat: "経済", name: "特約留め金", desc: "指定条件付き依頼の条件が最初から開示され、条件達成時の指定手当が+20G増える（計+30G）" },
 ];
 
 export const SUPPLIES = [
@@ -1633,7 +1639,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       tags, revealedTags, isShady, shadyMemo: isShady ? (shadyEntry?.memo || "紙の裏にマルコ商会の封蝋跡が残っている") : null,
       shadyRevealed: false, inspected: false, inspectedStamp: null, anomalies, foundZones: [],
       dispatchReq: null, reqRevealed: false,
-      missCount: 0, missedZones: [], assignedIds: [], supplies: [], preppedTag: null, declined: false,
+      missCount: 0, missedZones: [], assignedIds: [], supplies: [], preppedTag: null, declined: false, reported: false,
     };
   });
 
@@ -1674,6 +1680,7 @@ const NUANCE_POOLS = {
 
 export function buildChloeNuance(quest, context = {}) {
   if (!quest) return "書類を見比べなさい。";
+  if (quest.reported) return "査察局へ回す控えよ。証拠は手元に残らないけど、監視の目は少し緩むわ。";
   if (quest.declined) return "却下済みの控えよ。余計なAPは使わなくていいわ。";
   if (quest.isRare && quest.rareWarning) return quest.rareWarning;
 
