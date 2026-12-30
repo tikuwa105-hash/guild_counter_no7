@@ -15,6 +15,7 @@ import {
   DANGER_TAGS,
   DESK_RELICS,
   RANK_REWARD_RANGES,
+  RARE_DOCS,
   RARE_TIER_META,
   SEAL_ANOMALIES,
   SPECIAL_OPS,
@@ -391,6 +392,36 @@ const TUT_STEPS = {
   8: { target: "assign_q4", text: "【依頼4】を開いて誰かを編成し（受注3件・却下1件）、【受付を締める】を押しましょう！" },
 };
 
+const RARE_CODEX_KEY = "seventh_window_rare_codex_v1";
+const EMPTY_RARE_CODEX = { seen: [], cleared: [], great: [], counts: {} };
+
+function safeLoadRareCodex() {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return { ...EMPTY_RARE_CODEX, counts: {} };
+    const raw = window.localStorage.getItem(RARE_CODEX_KEY);
+    if (!raw) return { ...EMPTY_RARE_CODEX, counts: {} };
+    const parsed = JSON.parse(raw);
+    return {
+      seen: Array.isArray(parsed?.seen) ? parsed.seen : [],
+      cleared: Array.isArray(parsed?.cleared) ? parsed.cleared : [],
+      great: Array.isArray(parsed?.great) ? parsed.great : [],
+      counts: parsed?.counts && typeof parsed.counts === "object" ? parsed.counts : {},
+    };
+  } catch {
+    return { ...EMPTY_RARE_CODEX, counts: {} };
+  }
+}
+
+function safeWriteRareCodex(data) {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.setItem(RARE_CODEX_KEY, JSON.stringify(data));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 // ============================================================================
 // MAIN GAME COMPONENT
 // ============================================================================
@@ -399,6 +430,9 @@ function GameApp() {
   const [modeId, setModeId] = useState("main");
   const [diffRank, setDiffRank] = useState(1);
   const [save, setSave] = useState(() => safeLoadSave());
+  const [rareCodex, setRareCodex] = useState(() => safeLoadRareCodex());
+  const rareCodexRef = useRef(rareCodex);
+  rareCodexRef.current = rareCodex;
   const [muted, setMuted] = useState(false);
 
   const [day, setDay] = useState(1);
@@ -586,6 +620,15 @@ function GameApp() {
     });
   }, []);
 
+  const persistRareCodex = useCallback((fn) => {
+    setRareCodex((prev) => {
+      const next = fn(prev);
+      rareCodexRef.current = next;
+      safeWriteRareCodex(next);
+      return next;
+    });
+  }, []);
+
   const triggerChloeShock = useCallback(() => {
     if (shockTimerRef.current) clearTimeout(shockTimerRef.current);
     setChloeShockOnce(true);
@@ -692,16 +735,36 @@ function GameApp() {
     const activeSet = new Set(activeIds);
     const availableAdvs = (curRoster || []).filter((a) => activeSet.has(a.id) && a.status !== "injured");
 
+    const curCodex = rareCodexRef.current || EMPTY_RARE_CODEX;
     const qs = generateDayQuests(nextDay, mId, cfg, curEye, {
       maxTrust,
       totalClears: curClears || 0,
       usedRareIds: usedRareIdsRef.current,
+      clearedRareIds: curCodex.cleared,
+      seenRareIds: curCodex.seen,
       availableAdvs,
       accusationDone: accDoneNow,
     });
+    const spawnedRareIds = [];
     qs.forEach((q) => {
-      if (q.rareId) usedRareIdsRef.current.add(q.rareId);
+      if (q.rareId) {
+        usedRareIdsRef.current.add(q.rareId);
+        spawnedRareIds.push(q.rareId);
+      }
     });
+    if (!isTutNow && spawnedRareIds.length > 0) {
+      persistRareCodex((prev) => {
+        const seen = new Set(prev.seen || []);
+        let changed = false;
+        spawnedRareIds.forEach((rid) => {
+          if (!seen.has(rid)) {
+            seen.add(rid);
+            changed = true;
+          }
+        });
+        return changed ? { ...prev, seen: Array.from(seen) } : prev;
+      });
+    }
 
     setDay(nextDay);
     setAp(3);
@@ -744,7 +807,7 @@ function GameApp() {
       if (shouldAccuse) setAccusationOpen(true);
     }
     setScreen("DESK");
-  }, [updateMsg, clearCardEffects, isTut, accusationDone, coreIds, unlockedReserveIds]);
+  }, [updateMsg, clearCardEffects, persistRareCodex, isTut, accusationDone, coreIds, unlockedReserveIds]);
 
   const startCampaign = (mId, dRank) => {
     foley.waxPress();
@@ -1279,6 +1342,8 @@ function GameApp() {
     let garethMiyuWon = false, finalCleared = false, finalDeclined = false, collusionHit = false;
     const allow = (prevEye >= 4 ? 30 : prevEye >= 2 ? 15 : 0) + (prevEye >= 2 && relics.includes("sealbox") ? 15 : 0);
     const dispatchedSet = new Set();
+    const clearedRareBatch = [];
+    const prevClearedRareSet = new Set(rareCodexRef.current?.cleared || []);
     const rPatch = {};
     const patchAdv = (id, p) => { rPatch[id] = { ...(rPatch[id] || {}), ...p }; };
 
@@ -1416,6 +1481,8 @@ function GameApp() {
           const stayFresh = ev.noSelfFatigue || a.hidden === "iron_lungs" || savedByCaring;
           patchAdv(a.id, { status: stayFresh ? "fresh" : "tired", trust: clamp(a.trust + trustGain, 0, 3), lastOutcome: "great", treatedByPotion: false });
         });
+        const isNewRare = Boolean(q.isRare && q.rareId && !prevClearedRareSet.has(q.rareId));
+        if (q.isRare && q.rareId) clearedRareBatch.push({ id: q.rareId, great: true });
         return {
           q,
           advs,
@@ -1423,6 +1490,7 @@ function GameApp() {
           payLine: reqBonus > 0 ? `依頼報酬 +${gross}G（指定手当+${reqBonus}G込）` : `依頼報酬 +${gross}G`,
           feeLine,
           net,
+          rareNewlyCleared: isNewRare,
           note: (reqBonus > 0 ? "見事な段取りで指定条件まで完遂した！" : "見事な段取りで完遂した！") + makeBonusSuffix(true),
         };
       }
@@ -1437,6 +1505,8 @@ function GameApp() {
           const stayFresh = ev.noSelfFatigue || (a.hidden === "iron_lungs" && Math.random() < 0.55) || savedByCaring;
           patchAdv(a.id, { status: stayFresh ? "fresh" : "tired", trust: clamp(a.trust + trustGain, 0, 3), lastOutcome: "ok", treatedByPotion: false });
         });
+        const isNewRare = Boolean(q.isRare && q.rareId && !prevClearedRareSet.has(q.rareId));
+        if (q.isRare && q.rareId) clearedRareBatch.push({ id: q.rareId, great: false });
         return {
           q,
           advs,
@@ -1444,6 +1514,7 @@ function GameApp() {
           payLine: reqBonus > 0 ? `依頼報酬 +${gross}G（指定手当+${reqBonus}G込）` : `依頼報酬 +${gross}G`,
           feeLine,
           net,
+          rareNewlyCleared: isNewRare,
           note: (reqBonus > 0
             ? `${advs.map((a) => a.name).join("・")}が指定条件どおり完遂した！`
             : `${advs.map((a) => a.name).join("・")}が無事に役目を果たした。`) + makeBonusSuffix(false),
@@ -1518,12 +1589,33 @@ function GameApp() {
       finalCleared: st.finalCleared || finalCleared, finalDeclined: st.finalDeclined || finalDeclined,
       earlyCause: nextCredit <= 0 ? (collusionHit ? "X04" : allSkippedToday ? "X05" : day <= 3 ? "X01" : injuredToday >= 1 ? "X03" : "X06") : st.earlyCause,
     }));
+    if (clearedRareBatch.length > 0) {
+      persistRareCodex((prev) => {
+        const seen = new Set(prev.seen || []);
+        const cleared = new Set(prev.cleared || []);
+        const great = new Set(prev.great || []);
+        const counts = { ...(prev.counts || {}) };
+        clearedRareBatch.forEach(({ id, great: isGreat }) => {
+          seen.add(id);
+          cleared.add(id);
+          if (isGreat) great.add(id);
+          counts[id] = (counts[id] || 0) + 1;
+        });
+        return {
+          seen: Array.from(seen),
+          cleared: Array.from(cleared),
+          great: Array.from(great),
+          counts,
+        };
+      });
+    }
     setScreen("REPORT");
   };
 
   const triggerEnding = (id, cleared) => {
     const end = ENDINGS.find((e) => e.id === id) || ENDINGS[0];
     persistSave((p) => ({
+      ...p,
       unlockedEndings: p.unlockedEndings.includes(end.id) ? p.unlockedEndings : [...p.unlockedEndings, end.id],
       maxRank: cleared && modeId === "main" ? Math.max(p.maxRank, Math.min(5, diffRank + 1)) : p.maxRank,
       clearedOps: cleared && modeId !== "main" && !p.clearedOps.includes(modeId) ? [...p.clearedOps, modeId] : p.clearedOps,
@@ -1989,6 +2081,11 @@ function GameApp() {
                       <span className={`px-1.5 py-0.5 rounded text-[8.5px] font-black shrink-0 ${RARE_TIER_META[activeQuest.rareTier]?.badgeCls}`}>
                         {RARE_TIER_META[activeQuest.rareTier]?.label}
                       </span>
+                      {activeQuest.rareId && !rareCodex.cleared.includes(activeQuest.rareId) && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#1e4a50] text-[#5eead4] text-[8px] font-black shrink-0">
+                          図鑑未達成
+                        </span>
+                      )}
                       {activeQuest.rareWarning && (
                         <span className={`text-[8.5px] font-bold leading-tight truncate ${activeQuest.rareTier === "high_risk" ? "text-[#8e2a2b]" : "text-[#5c4832]"}`}>
                           {activeQuest.rareWarning}
@@ -2361,7 +2458,14 @@ function GameApp() {
                         : "bg-[#1e4a50] text-[#f5ecd7]"
                     }`}>{r.stamp}</span>
                   </div>
-                  <div className="font-serif font-black text-xs mb-0.5">{r.q.title}</div>
+                  <div className="font-serif font-black text-xs mb-0.5 flex items-center justify-between gap-1.5">
+                    <span className="truncate">{r.q.title}</span>
+                    {r.rareNewlyCleared && (
+                      <span className="px-1.5 py-0.5 rounded bg-[#b88a3b] text-[#1d1815] text-[8.5px] font-black shrink-0">
+                        ★ 図鑑新規登録
+                      </span>
+                    )}
+                  </div>
                   <p className="text-[10.5px] leading-snug text-[#4a372a]">{r.note}</p>
                   <div className="mt-1.5 pt-1 border-t border-[#d4c4a6] text-[10px] space-y-0.5 font-bold">
                     <div className="flex justify-between"><span>{r.payLine}</span>{r.feeLine && <span className="text-[#6e5844]">{r.feeLine}</span>}</div>
@@ -2412,6 +2516,10 @@ function GameApp() {
             onChangeCat={setCodexCat}
             onBack={() => setScreen("TITLE")}
             onReadEnding={(e) => { setActiveEnding(e); setScreen("ENDING"); }}
+            rareDocs={RARE_DOCS}
+            rareTierMeta={RARE_TIER_META}
+            dangerTags={DANGER_TAGS}
+            rareCodex={rareCodex}
           />
         )}
 
