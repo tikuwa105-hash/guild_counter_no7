@@ -102,7 +102,7 @@ export default function TitleScreen({
   return (
     <div className="flex-1 relative overflow-hidden flex flex-col justify-center items-center gap-14 px-5 py-8 text-center">
       <img
-        src="/images/title_desk_empty.jpg"
+        src="/images/title_desk_empty.webp"
         alt="第七窓口 受付"
         className="title-bg-pan absolute inset-0 w-full h-full object-cover object-center pixel-art select-none"
         draggable={false}
