@@ -2287,7 +2287,7 @@ function GameApp() {
                     </div>
                   )}
 
-                  <button type="button" onClick={(e) => tapDocumentZone("body", e)} disabled={!canInspectDirectly} className={`block w-full text-left text-[10.5px] leading-[1.45] bg-[#efe3c6] px-2.5 py-2 rounded-lg mb-1.5 appearance-none select-none outline-none ${activeTut?.target === "body" ? tutGuideRing : ""} ${activeQuest.foundZones.includes("body") ? (activeQuest.anomalies?.body?.kind === "hazard" ? "doc-zone-hazard" : "doc-zone-found") : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
+                  <button type="button" onClick={(e) => tapDocumentZone("body", e)} disabled={!canInspectDirectly} className={`block w-full text-left text-[10.5px] leading-[1.45] max-h-[96px] overflow-y-auto bg-[#efe3c6] px-2.5 py-2 rounded-lg mb-1.5 appearance-none select-none outline-none ${activeTut?.target === "body" ? tutGuideRing : ""} ${activeQuest.foundZones.includes("body") ? (activeQuest.anomalies?.body?.kind === "hazard" ? "doc-zone-hazard" : "doc-zone-found") : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
                     <p className="m-0 p-0 text-left break-words whitespace-normal">{activeQuest.text}</p>
                   </button>
 
