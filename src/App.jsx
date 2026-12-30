@@ -33,6 +33,7 @@ import {
   HIDDEN_TRAITS,
   buildCampaignCast,
   createAceAdventurer,
+  estimatePartyVisible,
   evaluateParty,
   getAdvMemoryLine,
   getAdvTonicLine,
@@ -469,6 +470,7 @@ function GameApp() {
   const [keenHitsToday, setKeenHitsToday] = useState(0);
   const [missCountToday, setMissCountToday] = useState(0);
   const magnifierHitsRef = useRef(0);
+  const blotterUsedRef = useRef(false);
   const usedRareIdsRef = useRef(new Set());
   const accusationPendingRef = useRef(false);
   const [quests, setQuests] = useState([]);
@@ -577,6 +579,10 @@ function GameApp() {
   const remainingReserves = useMemo(() => reserveIds.filter((id) => !unlockedReserveIds.includes(id)).map((id) => rosterMap[id]).filter(Boolean), [reserveIds, unlockedReserveIds, rosterMap]);
   const callableReserves = useMemo(() => remainingReserves.filter((a) => a.status !== "injured"), [remainingReserves]);
   const hasMedbox = relics.includes("medbox");
+  const hasAbacus = relics.includes("ledger_abacus");
+  const hasContractClip = relics.includes("contract_clip");
+  const hasAuditMirror = relics.includes("audit_mirror");
+  const maxSuppliesPerDay = hasAbacus ? 3 : 2;
   const backupUnlockCost = useMemo(() => {
     const baseCost = 50;
     return relics.includes("rosterbook") ? Math.max(10, baseCost - 20) : baseCost;
@@ -588,8 +594,11 @@ function GameApp() {
     if (id === "tonic" && hasMedbox) {
       return Math.floor(def.baseCost / 2);
     }
+    if ((id === "gear" || id === "hush") && hasAbacus) {
+      return Math.max(10, def.baseCost - 10);
+    }
     return def.baseCost;
-  }, [hasMedbox]);
+  }, [hasMedbox, hasAbacus]);
   const tonicUsedCount = useMemo(
     () => suppliesToday.filter((id) => id === "tonic").length,
     [suppliesToday]
@@ -598,12 +607,13 @@ function GameApp() {
   const tonicRemaining = Math.max(0, maxTonicCount - tonicUsedCount);
   const canBuySupply = useCallback(
     (id) => {
-      if (suppliesToday.length >= 2) return false;
+      if (suppliesToday.length >= maxSuppliesPerDay) return false;
       if (id === "tonic") return tonicUsedCount < maxTonicCount;
       return !suppliesToday.includes(id);
     },
-    [suppliesToday, tonicUsedCount, maxTonicCount]
+    [suppliesToday, tonicUsedCount, maxTonicCount, maxSuppliesPerDay]
   );
+  const reportedQuestIdx = quests.findIndex((q) => q.reported);
   const acceptedCount = quests.filter((q) => !q.declined && q.assignedIds.length > 0).length;
   const isSlotFull = acceptedCount >= 3;
   const isQuestAutoSkipped = (q) => isSlotFull && !q.declined && q.assignedIds.length === 0;
@@ -696,7 +706,7 @@ function GameApp() {
     const t = setTimeout(() => {
       const row = reportRows[revealedCount];
       if (row) {
-        if (row.stamp === "大成功" || row.stamp === "陽動却下") foley.matchChime();
+        if (row.stamp === "大成功" || row.stamp === "陽動却下" || row.stamp === "査察通報") foley.matchChime();
         else if (row.stamp.includes("失敗") || row.stamp === "空振り" || row.stamp === "契約違反") foley.crackGlass();
         else foley.stampThud();
       }
@@ -780,7 +790,7 @@ function GameApp() {
     clearCardEffects();
     setKeenHitsToday(0);
     setMissCountToday(0);
-    magnifierHitsRef.current = 0;
+    magnifierHitsRef.current = 0; blotterUsedRef.current = false;
     setQuests(qs);
     setSelIdx(0);
 
@@ -824,7 +834,7 @@ function GameApp() {
     setRoster(initRoster); setCoreIds(cIds); setReserveIds(rIds); setSummonedIds([]); setUnlockedReserveIds([]);
     setAccusationDone(false); setAccusationOpen(false); setAccusationResult(null); setPendingEnding(null);
     setMaxAp(3);
-    magnifierHitsRef.current = 0;
+    magnifierHitsRef.current = 0; blotterUsedRef.current = false;
     usedRareIdsRef.current = new Set();
     accusationPendingRef.current = false;
     setStats({ greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0, keenTotal: 0, garethMiyuWon: false, finalCleared: false, finalDeclined: false, earlyCause: null });
@@ -846,7 +856,7 @@ function GameApp() {
     ];
     setIsTut(true); setTutStep(1); setModeId("main"); setDiffRank(1);
     setDay(1); setMaxDays(7); setGold(140); setCredit(4); setMaxCredit(4); setEye(0); setMaxAp(3); setAp(3);
-    setSuppliesToday([]); setRelics([]); setRecords([]); setKeenHitsToday(0); setMissCountToday(0); magnifierHitsRef.current = 0; usedRareIdsRef.current = new Set(); accusationPendingRef.current = false;
+    setSuppliesToday([]); setRelics([]); setRecords([]); setKeenHitsToday(0); setMissCountToday(0); magnifierHitsRef.current = 0; blotterUsedRef.current = false; usedRareIdsRef.current = new Set(); accusationPendingRef.current = false;
     setSceneModal(null); setEveningStory(null);
     setInspectMode(false); setSupplyOpen(false); setTonicOpen(false); setRulesOpen(false); setModal(null);
     clearCardEffects();
@@ -1095,6 +1105,19 @@ function GameApp() {
       if (isTut && tutStep === 2 && selIdx === 1 && (zoneKey === "header_stamp" || zoneKey === "seal" || zoneKey === "client")) setTutStep(3);
       if (isTut && tutStep === 4 && selIdx === 2 && zoneKey === "body") setTutStep(5);
     } else {
+      if (relics.includes("blotter") && !blotterUsedRef.current) {
+        blotterUsedRef.current = true;
+        foley.paperFlip();
+        showFloat("吸取紙で見誤り無効！（本日分消費）", "#5eead4");
+        sayLine(
+          "think",
+          "そこは問題なかったな。吸取紙でインクを拭っておいたから、続けて別の箇所を見直せるぞ。",
+          "そこは白みたいね。吸取紙で拭ってやり直せるようにしておいたわ、まだ別の箇所を検分できるわよ。",
+          "normal",
+          false
+        );
+        return;
+      }
       foley.spotMiss(); triggerCardShake(); showFloat("見誤り・直接検分終了", "#f87171");
       setMissCountToday((m) => m + 1);
       setQuests((prev) => prev.map((q, i) => (i === selIdx ? {
@@ -1257,7 +1280,47 @@ function GameApp() {
     const next = !activeQuest.declined;
     if (next) { foley.stampThud(); triggerCardShake(); fireBurst("#8e2a2b", "75%", "25%"); if (isTut && tutStep === 7 && selIdx === 1) setTutStep(8); }
     else foley.paperFlip();
-    setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, declined: next, assignedIds: next ? [] : q.assignedIds } : q)));
+    setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, declined: next, reported: false, assignedIds: next ? [] : q.assignedIds } : q)));
+  };
+
+  const toggleReport = () => {
+    if (!activeQuest || isTut) return;
+    if (!activeQuest.shadyRevealed && !activeQuest.baitRevealed) return;
+    if (activeQuest.reported) {
+      foley.paperFlip();
+      setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, declined: false, reported: false } : q)));
+      sayLine(
+        "normal",
+        "査察への通報を取り消した。通すか黙って断るか、改めて考え直そう。",
+        "通報を取り消したのね。証拠を取りに行くか黙って切るか、もう一回見直しなさい。",
+        "normal",
+        false
+      );
+      return;
+    }
+    if (reportedQuestIdx !== -1 && reportedQuestIdx !== selIdx) {
+      foley.spotMiss();
+      sayLine(
+        "warn",
+        `査察への通報は1日1件までだ。すでに【依頼${reportedQuestIdx + 1}】を通報枠に入れている。`,
+        `査察への通報は1日1件までよ。すでに【依頼${reportedQuestIdx + 1}】を通報する予定になってるわ。`,
+        "warn",
+        false
+      );
+      return;
+    }
+    foley.stampThud();
+    triggerCardShake();
+    fireBurst("#1e4a50", "75%", "25%");
+    showFloat(eye > 0 ? "査察へ通報（目-1・+10G）" : "査察へ通報（+10G）", "#5eead4");
+    setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, declined: true, reported: true, assignedIds: [] } : q)));
+    sayLine(
+      "soft",
+      "査察へ突き出すか。証拠は手元に残らんが、上の目を逸らすには堅実な一手だ。",
+      "査察局へ突き出すのね。証拠は向こうに持っていかれるけど、本部の目は少し緩むわよ。",
+      "smug",
+      false
+    );
   };
 
   const tapAdv = (adv) => {
@@ -1315,11 +1378,15 @@ function GameApp() {
     let nextCredit = credit, nextRepairs = repairsUsed, repairedToday = false;
     let dGold = 0, dNet = 0;
     const nextRecords = [...records];
-    let shadyHandled = 0, failsToday = 0, greatToday = 0, solvedToday = 0, injuredToday = 0;
+    let shadyHandled = 0, reportedCountToday = 0, failsToday = 0, greatToday = 0, solvedToday = 0, injuredToday = 0;
     let garethMiyuWon = false, finalCleared = false, finalDeclined = false, collusionHit = false;
+    const hasTeaSet = relics.includes("tea_set");
+    const teaTrustBonus = hasTeaSet ? 1 : 0;
     const allow = (prevEye >= 4 ? 30 : prevEye >= 2 ? 15 : 0) + (prevEye >= 2 && relics.includes("sealbox") ? 15 : 0);
-    const eyePenExtra = prevEye >= 4 ? 15 : prevEye === 3 ? 10 : prevEye === 2 ? 5 : 0;
-    const uninspectedShadyFine = prevEye >= 4 ? 30 : prevEye === 3 ? 25 : prevEye === 2 ? 15 : 0;
+    const rawEyePenExtra = prevEye >= 4 ? 15 : prevEye === 3 ? 10 : prevEye === 2 ? 5 : 0;
+    const eyePenExtra = prevEye >= 3 && hasAuditMirror ? Math.max(0, rawEyePenExtra - 10) : rawEyePenExtra;
+    const rawUninspFine = prevEye >= 4 ? 30 : prevEye === 3 ? 25 : prevEye === 2 ? 15 : 0;
+    const uninspectedShadyFine = prevEye >= 3 && hasAuditMirror ? Math.max(0, rawUninspFine - 10) : rawUninspFine;
     const uninspectedShadyCreditLoss = prevEye >= 4;
     const dispatchedSet = new Set();
     const clearedRareBatch = [];
@@ -1331,6 +1398,17 @@ function GameApp() {
       const skipped = q.declined || q.assignedIds.length === 0;
       if (skipped) {
         if (q.isFinal) finalDeclined = true;
+        if (q.reported && (q.shadyRevealed || q.baitRevealed)) {
+          reportedCountToday += 1;
+          const bonus = 10;
+          dGold += bonus; dNet += bonus;
+          return {
+            q, advs: [], stamp: "査察通報",
+            payLine: `通報謝礼 +${bonus}G`,
+            feeLine: null, net: bonus,
+            note: "不審票を査察局へ引き渡した（証拠は査察回収・監視の目を逸らす）。",
+          };
+        }
         const inkBonus = relics.includes("inkwell") ? 20 : 0;
         if (q.isBait && q.baitRevealed && q.baitType !== "boost") {
           const bonus = 10 + inkBonus;
@@ -1355,6 +1433,7 @@ function GameApp() {
         if (a.hidden === "thrifty") f = Math.max(3, Math.floor(f / 2));
         if (ev.connected && advs.length >= 2) f = Math.max(4, f - 4);
         if (relics.includes("rosterbook") && reserveIds.includes(a.id)) f = Math.max(3, f - 3);
+        if (hasTeaSet && a.trust >= 2) f = Math.max(3, f - 4);
         return f;
       };
       const totalFee = advs.reduce((sum, a) => sum + calcAdvFee(a), 0);
@@ -1399,7 +1478,7 @@ function GameApp() {
                 nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock();
               }
             }
-            const boostTrustGain = 1 + (ev.hasHush ? 1 : 0);
+            const boostTrustGain = 1 + (ev.hasHush ? 1 : 0) + teaTrustBonus;
             const boostTags = [];
             if (isGreat && ev.proFinisher) boostTags.push("仕事人+20G");
             if (ev.sticky) boostTags.push("手癖-15G");
@@ -1448,15 +1527,15 @@ function GameApp() {
         }
         solvedToday++;
         if (q.baitRevealed) { shadyHandled++; nextRecords.push(`証拠：陽動（${q.title}）`); }
-        const trapTrustGain = 1 + (ev.hasHush ? 1 : 0);
+        const trapTrustGain = 1 + (ev.hasHush ? 1 : 0) + teaTrustBonus;
         advs.forEach((a) => patchAdv(a.id, { status: ev.noSelfFatigue ? "fresh" : "tired", trust: clamp(a.trust + trapTrustGain, 0, 3), lastOutcome: "ok", treatedByPotion: false }));
         return { q, advs, stamp: "陽動回避", payLine: `表示 ${q.reward}G → 実額 +${q.trueBaitReward}G`, feeLine, net, note: "低順位（E・D）で軽く流し、陽動を無力化した。" + (ev.hasHush ? "（茶菓子で信頼▲）" : "") };
       }
 
       if (ev.isBondedPair && ev.margin >= 0) garethMiyuWon = true;
 
-      const reqBonus = q.dispatchReq ? 10 : 0;
-      const trustGain = (q.dispatchReq ? 2 : 1) + (ev.hasHush ? 1 : 0);
+      const reqBonus = q.dispatchReq ? (hasContractClip ? 30 : 10) : 0;
+      const trustGain = (q.dispatchReq ? 2 : 1) + (ev.hasHush ? 1 : 0) + teaTrustBonus;
       const makeBonusSuffix = (isGreat, auditFine = 0, auditCreditLoss = false) => {
         const tags = [];
         if (reqBonus > 0) tags.push(`手当+${reqBonus}G・信頼▲`);
@@ -1581,7 +1660,10 @@ function GameApp() {
       const extraStr = extraParts.length > 0 ? `・${extraParts.join("・")}` : "";
       bonuses.push(`慧眼査定（検分${keenHitsToday}回的中${extraStr}） +${keenBonus}G`);
     }
-    if (!allSkippedToday && shadyHandled === 0 && failsToday === 0 && nextEye > 0) pushEye("平穏営業（監視が緩む）", -1);
+    if (reportedCountToday > 0 && nextEye > 0) {
+      pushEye("査察へ不審票を通報", -Math.min(nextEye, reportedCountToday));
+    }
+    if (!allSkippedToday && shadyHandled === 0 && failsToday === 0 && nextEye > 0) pushEye(hasAuditMirror ? "平穏営業・写し提出（監視が大きく緩む）" : "平穏営業（監視が緩む）", hasAuditMirror ? -2 : -1);
 
     setRoster((prev) => prev.map((a) => (rPatch[a.id] ? { ...a, ...rPatch[a.id] } : !dispatchedSet.has(a.id) ? { ...a, status: a.status === "injured" ? "tired" : "fresh" } : a)));
     setEyeBefore(prevEye); setEye(nextEye); setEyeLog(log);
@@ -1681,6 +1763,10 @@ function GameApp() {
   };
 
   const assignedAdvs = activeQuest ? activeQuest.assignedIds.map((id) => rosterMap[id]).filter(Boolean) : [];
+  const visibleEstimate = useMemo(
+    () => (activeQuest && !activeQuest.declined && assignedAdvs.length > 0 ? estimatePartyVisible(activeQuest, assignedAdvs, relics, eye) : null),
+    [activeQuest, assignedAdvs, relics, eye]
+  );
   const hasMissed = !!(activeQuest && (activeQuest.missCount || 0) >= 1);
   const canInspectDirectly = !!(activeQuest && !activeQuest.inspected && !activeQuest.declined && !hasMissed);
   const activeAutoSkipped = !!(activeQuest && isQuestAutoSkipped(activeQuest));
@@ -1972,7 +2058,9 @@ function GameApp() {
                         if (!isTut && quests[i]) {
                           if (isPrequel) {
                             const qSel = quests[i];
-                            const cedricText = qSel.declined
+                            const cedricText = qSel.reported
+                              ? "査察局へ回す控えだ。証拠は残らんが、上の目を逸らせる。"
+                              : qSel.declined
                               ? "却下済みの控えだ。ここにこれ以上時間を食うな。"
                               : qSel.rareWarning
                               ? qSel.rareWarning
@@ -2002,8 +2090,8 @@ function GameApp() {
                             </span>
                           )}
                         </span>
-                        <span className={`text-[8px] px-1 rounded font-black ${q.declined ? "bg-[#8e2a2b] text-white" : autoSkip ? "bg-[#4a372a] text-[#cbb899]" : assigned ? "bg-[#1e4a50] text-[#f5ecd7]" : "bg-[#181310] text-[#d4a64a]"}`}>
-                          {q.declined ? "×" : autoSkip ? "枠満" : assigned ? `✓${q.assignedIds.length}` : "●"}
+                        <span className={`text-[8px] px-1 rounded font-black ${q.reported ? "bg-[#1e4a50] border border-[#2dd4bf]/70 text-[#5eead4]" : q.declined ? "bg-[#8e2a2b] text-white" : autoSkip ? "bg-[#4a372a] text-[#cbb899]" : assigned ? "bg-[#1e4a50] text-[#f5ecd7]" : "bg-[#181310] text-[#d4a64a]"}`}>
+                          {q.reported ? "報" : q.declined ? "×" : autoSkip ? "枠満" : assigned ? `✓${q.assignedIds.length}` : "●"}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-0.5 mt-0.5">
@@ -2037,10 +2125,16 @@ function GameApp() {
                   )}
                   {(activeQuest.declined || activeAutoSkipped) && (
                     <div
-                      className={`pointer-events-none absolute z-20 font-serif font-black select-none ${activeQuest.declined ? "inset-0 m-auto w-fit h-fit px-8 py-2.5 rounded-xl border-[3.5px] border-[#8e2a2b] bg-[#f5ecd7] text-[#8e2a2b] text-3xl tracking-[0.3em] ring-2 ring-inset ring-[#8e2a2b]/65" : "inset-0 m-auto w-fit h-fit px-5 py-2 rounded-xl border-[3px] border-[#6e5844] bg-[#f5ecd7] text-[#5c4832] text-xl tracking-[0.18em] ring-2 ring-inset ring-[#6e5844]/60"}`}
+                      className={`pointer-events-none absolute z-20 font-serif font-black select-none ${
+                        activeQuest.reported
+                          ? "inset-0 m-auto w-fit h-fit px-8 py-2.5 rounded-xl border-[3.5px] border-[#1e4a50] bg-[#f5ecd7] text-[#1e4a50] text-3xl tracking-[0.3em] ring-2 ring-inset ring-[#1e4a50]/65"
+                          : activeQuest.declined
+                          ? "inset-0 m-auto w-fit h-fit px-8 py-2.5 rounded-xl border-[3.5px] border-[#8e2a2b] bg-[#f5ecd7] text-[#8e2a2b] text-3xl tracking-[0.3em] ring-2 ring-inset ring-[#8e2a2b]/65"
+                          : "inset-0 m-auto w-fit h-fit px-5 py-2 rounded-xl border-[3px] border-[#6e5844] bg-[#f5ecd7] text-[#5c4832] text-xl tracking-[0.18em] ring-2 ring-inset ring-[#6e5844]/60"
+                      }`}
                       style={{ animation: "stampSlam 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards", transform: activeQuest.declined ? "rotate(-19deg)" : "rotate(-15deg)" }}
                     >
-                      {activeQuest.declined ? "却下" : "見送り (枠満杯)"}
+                      {activeQuest.reported ? "通報" : activeQuest.declined ? "却下" : "見送り (枠満杯)"}
                     </div>
                   )}
 
@@ -2139,7 +2233,7 @@ function GameApp() {
                         })
                       )}
                       {activeQuest.shadyRevealed && !activeQuest.baitRevealed && <span className="px-2.5 py-1 rounded-md bg-[#8e2a2b] text-[#f5ecd7] text-[11px] leading-tight font-black shadow-sm">不審あり</span>}
-                      {(activeQuest.reqRevealed || activeQuest.inspected) && activeQuest.dispatchReq && (() => {
+                      {(activeQuest.reqRevealed || activeQuest.inspected || hasContractClip) && activeQuest.dispatchReq && (() => {
                         const reqMet = checkDispatchRequirement(activeQuest.dispatchReq, assignedAdvs).ok;
                         return (
                           <span className={`px-2 py-1 rounded-md text-[10.5px] leading-tight font-black flex items-center gap-0.5 shadow-sm ${
@@ -2190,16 +2284,60 @@ function GameApp() {
                         <div className="text-[8px] font-black text-[#4a372a] mt-0.5">
                           {(() => {
                             const curAllow = (eye >= 4 ? 30 : eye >= 2 ? 15 : 0) + (eye >= 2 && relics.includes("sealbox") ? 15 : 0);
-                            if (isBoost) return "相応の戦力で通せば：実報酬が上乗せ（戦力不足だと通常どおり撤退）";
-                            if (isTrap) return "断れば：阻止報奨+10G（＋証拠） ／ E・Dで流せば：陽動回避 ／ B・Aで踏むと：空振り＆目▲";
+                            if (isBoost) return "相応の戦力で通せば：実報酬が上乗せ ／ 断れば：安全に却下 ／ 通報：目-1＆+10G（証拠なし）";
+                            if (isTrap) return "断れば：阻止+10G（＋証拠） ／ E・Dで流す：回避 ／ 通報：目-1＆+10G（証拠なし）";
                             const allowTxt = curAllow > 0 ? `＋危険手当+${curAllow}G` : "";
                             const pressTxt = eye >= 4 ? "・厳戒で難度+1" : "";
-                            return `通せば：証拠${allowTxt}（▲本部の目${pressTxt}） ／ 断れば：安全に却下`;
+                            return `通せば：証拠${allowTxt}（▲本部の目${pressTxt}） ／ 断れば：安全に却下 ／ 通報：目-1＆+10G`;
                           })()}
                         </div>
+                        {!isTut && (() => {
+                          const otherReported = reportedQuestIdx !== -1 && reportedQuestIdx !== selIdx;
+                          return (
+                            <button
+                              type="button"
+                              onClick={toggleReport}
+                              disabled={otherReported}
+                              className={`mt-1 w-full py-1 px-2 rounded-md border text-[9px] font-black flex items-center justify-center gap-1 transition disabled:opacity-45 ${
+                                activeQuest.reported
+                                  ? "bg-[#1e4a50] border-[#2dd4bf] text-[#5eead4]"
+                                  : "bg-[#f5ecd7] hover:bg-[#efe3c6] border-[#1e4a50]/65 text-[#1e4a50]"
+                              }`}
+                            >
+                              <Icon name="eye" className="w-3 h-3 shrink-0" />
+                              <span>
+                                {activeQuest.reported
+                                  ? "✓ 査察へ通報中（タップで取消）"
+                                  : otherReported
+                                  ? `本日の通報枠は【依頼${reportedQuestIdx + 1}】で使用中（1日1件）`
+                                  : `査察へ通報する（${eye > 0 ? "本部の目-1・" : "現在目0・"}謝礼+10G・証拠なし）`}
+                              </span>
+                            </button>
+                          );
+                        })()}
                       </div>
                     );
                   })()}
+
+                  {visibleEstimate && (
+                    <div
+                      title="見えている条件（表示ランク・開示済み危険タグ・疲労・信頼・相棒・備品・支給品・確認済み素性）のみで算出した表向きの見立てです。未開示タグ・未確認の素性・内通工作・指定条件違反は反映されません。"
+                      className="mb-1.5 px-2 py-1 rounded-lg bg-[#e8dab9]/85 border border-[#cbb794] flex items-center justify-between gap-2 text-[9.5px]"
+                    >
+                      <div className="font-bold text-[#4a3525] truncate min-w-0">
+                        <span className="text-[#7a644e] mr-1">編成</span>
+                        <span>{assignedAdvs.map((a) => a.name).join("・")}</span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className="text-[8.5px] font-bold text-[#6e5844]">
+                          {visibleEstimate.hasUnknowns ? "表向きの見立て" : "見立て"}
+                        </span>
+                        <span className={`px-2 py-0.5 rounded font-black text-[9.5px] leading-none shadow-sm ${visibleEstimate.cls}`}>
+                          {visibleEstimate.label}
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-4 gap-1">
                     <button onClick={actInvestigate} onMouseEnter={() => ap > 0 && !activeQuest.inspected && setApHoverPreview(true)} onMouseLeave={() => setApHoverPreview(false)} disabled={ap <= 0 || activeQuest.inspected || activeQuest.declined} className="py-1 rounded-lg bg-[#1e4a50] text-[#f5ecd7] disabled:opacity-40 text-center transition">
@@ -2211,7 +2349,7 @@ function GameApp() {
                       <div className="text-[7.5px] opacity-80">危険1つ消去</div>
                     </button>
                     <button onClick={() => { foley.paperFlip(); setSupplyOpen(true); setTonicOpen(false); }} disabled={activeQuest.declined || (isTut && !!activeTut)} className="py-1 rounded-lg bg-[#efe3c6] text-[#2e231c] border border-[#b88a3b] disabled:opacity-40 text-center transition">
-                      <div className="text-[10px] font-black flex items-center justify-center gap-1"><Icon name="coin" className="w-[14px] h-[14px] text-[#b88a3b] shrink-0" /><span>支給品 {suppliesToday.length}/2</span></div>
+                      <div className="text-[10px] font-black flex items-center justify-center gap-1"><Icon name="coin" className="w-[14px] h-[14px] text-[#b88a3b] shrink-0" /><span>支給品 {suppliesToday.length}/{maxSuppliesPerDay}</span></div>
                       <div className="text-[7.5px] opacity-80">資金で備える</div>
                     </button>
                     <button onClick={toggleDecline} className={`py-1 rounded-lg border text-center transition ${activeTut?.target === "decline" && selIdx === 1 ? tutGuideRing : ""} ${activeQuest.declined ? "bg-[#2e231c] text-[#f5ecd7] border-[#2e231c]" : "bg-[#f5ecd7] text-[#8e2a2b] border-[#8e2a2b]"}`}>
@@ -2249,7 +2387,7 @@ function GameApp() {
                   const pairVisible = Boolean(pairAdv && visibleAdvs.some((v) => v.id === pairAdv.id));
                   const partnerInCur = Boolean(activeQuest && pairAdv && activeQuest.assignedIds.includes(pairAdv.id));
                   const homeMatch = Boolean(adv.inspected && adv.hidden === "local_sense" && activeQuest?.area === adv.home);
-                  const showReqHint = Boolean(activeQuest && (activeQuest.reqRevealed || activeQuest.inspected) && activeQuest.dispatchReq && !locked && !injured);
+                  const showReqHint = Boolean(activeQuest && (activeQuest.reqRevealed || activeQuest.inspected || hasContractClip) && activeQuest.dispatchReq && !locked && !injured);
                   const isReqAdv = showReqHint && activeQuest.dispatchReq.type === "adv" && (adv.id === activeQuest.dispatchReq.advId || adv.name === activeQuest.dispatchReq.advName);
                   const isReqRole = showReqHint && activeQuest.dispatchReq.type === "role" && adv.role === activeQuest.dispatchReq.role;
                   const hiddenLabel = adv.inspected && hInfo
@@ -2348,7 +2486,7 @@ function GameApp() {
                 <div className="absolute inset-0 z-40 bg-black/60 flex items-end" onClick={() => setSupplyOpen(false)}>
                   <div className="w-full paper-grain text-[#2e231c] rounded-t-2xl border-t-2 border-[#b88a3b] p-3.5 space-y-2" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center justify-between">
-                      <span className="font-serif font-black text-sm">支給品（本日 {suppliesToday.length}/2）</span>
+                      <span className="font-serif font-black text-sm">支給品（本日 {suppliesToday.length}/{maxSuppliesPerDay}）</span>
                       <button onClick={() => setSupplyOpen(false)} className="w-6 h-6 rounded bg-[#2e231c] text-[#f5ecd7] flex items-center justify-center"><Icon name="x" className="w-3.5 h-3.5" /></button>
                     </div>
                     {SUPPLIES.map((s) => {
@@ -2489,10 +2627,12 @@ function GameApp() {
               {reportRows.slice(0, revealedCount).map((r) => (
                 <div key={r.q.id} className="paper-grain text-[#2e231c] rounded-xl p-2.5 border border-[#c8b89b]" style={{ animation: "reportDrop 0.22s ease-out" }}>
                   <div className="flex items-center justify-between mb-0.5">
-                    <span className="text-[10px] font-bold text-[#6e5844]">{r.advs.length ? r.advs.map((a) => `${a.name}(${a.rank})`).join("・") : "見送り"}</span>
+                    <span className="text-[10px] font-bold text-[#6e5844]">{r.advs.length ? r.advs.map((a) => `${a.name}(${a.rank})`).join("・") : r.stamp === "査察通報" ? "査察局へ引渡" : "見送り"}</span>
                     <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
                       r.stamp.includes("失敗") || r.stamp === "空振り" || r.stamp === "契約違反"
                         ? "bg-[#8e2a2b] text-[#f5ecd7]"
+                        : r.stamp === "査察通報"
+                        ? "bg-[#1e4a50] border border-[#2dd4bf]/70 text-[#5eead4]"
                         : r.stamp === "隠れ報奨"
                         ? "bg-[#1e4a50] border border-[#b88a3b] text-[#f2d086]"
                         : r.stamp === "陽動却下" || r.stamp === "陽動回避"
@@ -2532,8 +2672,11 @@ function GameApp() {
               <div className="space-y-2">
                 {relicOptions.map((r) => (
                   <button key={r.id} onClick={() => { foley.coinClink(); setRelics((p) => [...p, r.id]); beginDay(day + 1, modeId, diffRank, eye, roster, save.totalClears); }} className="w-full p-3 rounded-xl bg-[#efe3c6] border border-[#c8b89b] text-left active:scale-95 transition">
-                    <div className="font-serif font-black text-sm text-[#8e2a2b]">{r.name}</div>
-                    <p className="text-[11px] mt-0.5">{r.desc}</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-serif font-black text-sm text-[#8e2a2b]">{r.name}</span>
+                      {r.cat && <span className="px-1.5 py-0.5 rounded bg-[#2e231c] text-[#f5ecd7] text-[9px] font-black shrink-0">{r.cat}</span>}
+                    </div>
+                    <p className="text-[11px] mt-0.5 leading-snug">{r.desc}</p>
                   </button>
                 ))}
               </div>
@@ -2622,7 +2765,11 @@ function GameApp() {
                   </div>
                   <div className="pt-1 border-t border-[#3f3126] space-y-0.5 text-[10.5px]">
                     <p className="text-[#f87171]">▲ 上がる：不審案件の通過、陽動に主力を送る、内通工作</p>
-                    <p className="text-[#2dd4bf]">▼ 下がる：不審案件を1件も通さず失敗ゼロで営業する（平穏営業）</p>
+                    <p className="text-[#2dd4bf]">▼ 下がる：見抜いた不審・陽動票を査察へ通報（1日1件・目-1＆+10G・証拠なし）</p>
+                    <p className="text-[#2dd4bf]">▼ 下がる：不審案件を1件も通さず失敗ゼロで営業する（平穏営業{hasAuditMirror ? "：写し効果で-2" : ""}）</p>
+                    {hasAuditMirror && (
+                      <p className="text-[#f2d086] font-bold">※ 査察控えの写し適用中：目3以上の罰金・賠償を10G軽減</p>
+                    )}
                   </div>
                 </div>
               )}
@@ -2635,7 +2782,15 @@ function GameApp() {
                 <div className="space-y-2 text-xs">
                   {relics.map((rid) => {
                     const r = DESK_RELICS.find((x) => x.id === rid);
-                    return r ? <div key={rid} className="p-2.5 rounded-xl bg-[#181310] border border-[#b88a3b]/50"><div className="font-black text-[#f2d086]">{r.name}</div><p className="text-[#cbb899] mt-0.5">{r.desc}</p></div> : null;
+                    return r ? (
+                      <div key={rid} className="p-2.5 rounded-xl bg-[#181310] border border-[#b88a3b]/50">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-black text-[#f2d086]">{r.name}</span>
+                          {r.cat && <span className="px-1.5 py-0.5 rounded bg-[#2b2019] border border-[#5a4637] text-[#cbb899] text-[9px] font-bold">{r.cat}</span>}
+                        </div>
+                        <p className="text-[#cbb899] mt-0.5 leading-snug">{r.desc}</p>
+                      </div>
+                    ) : null;
                   })}
                 </div>
               )}
