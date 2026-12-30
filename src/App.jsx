@@ -27,6 +27,7 @@ import {
   buildChloeNuance,
   checkDispatchRequirement,
   generateDayQuests,
+  getDailyUpkeep,
   rankVal,
 } from "./data/quests";
 import {
@@ -561,6 +562,7 @@ function GameApp() {
   const [reportRows, setReportRows] = useState([]);
   const [revealedCount, setRevealedCount] = useState(0);
   const [dayBonuses, setDayBonuses] = useState([]);
+  const [daySummary, setDaySummary] = useState(null);
   const [activeEnding, setActiveEnding] = useState(null);
   const [codexCat, setCodexCat] = useState("ALL");
   const [modal, setModal] = useState(null);
@@ -573,6 +575,7 @@ function GameApp() {
   });
 
   const rankCfg = useMemo(() => ASSESSMENT_RANKS.find((r) => r.rank === diffRank) || ASSESSMENT_RANKS[0], [diffRank]);
+  const todayUpkeep = useMemo(() => (isTut ? 0 : getDailyUpkeep(day, modeId, rankCfg)), [isTut, day, modeId, rankCfg]);
   const rosterMap = useMemo(() => { const m = {}; roster.forEach((a) => { m[a.id] = a; }); return m; }, [roster]);
   const activeQuest = quests[selIdx] || null;
   const visibleAdvs = useMemo(() => [...coreIds, ...unlockedReserveIds].map((id) => rosterMap[id]).filter(Boolean), [coreIds, unlockedReserveIds, rosterMap]);
@@ -1468,7 +1471,7 @@ function GameApp() {
             solvedToday++;
             const uninspectedShady = !q.baitRevealed && !q.shadyRevealed && q.isShady;
             const auditFine = uninspectedShady ? uninspectedShadyFine : 0;
-            const gross = q.trueBaitReward + (isGreat ? 20 : 0) + (ev.proFinisher ? 20 : 0) + (q.shadyRevealed ? allow : 0) - (ev.sticky ? 15 : 0);
+            const gross = q.trueBaitReward + (isGreat ? 15 : 0) + (ev.proFinisher ? 20 : 0) + (q.shadyRevealed ? allow : 0) - (ev.sticky ? 15 : 0);
             const net = gross - auditFine - totalFee;
             dGold += net; dNet += net;
             if (q.baitRevealed) { shadyHandled++; nextRecords.push(`証拠：隠れ報奨（${q.title}）`); pushEye("隠れ報奨案件の突破", 1); }
@@ -1551,7 +1554,7 @@ function GameApp() {
         const uninspectedShady = !q.shadyRevealed && q.isShady;
         const auditFine = uninspectedShady ? uninspectedShadyFine : 0;
         const auditCreditLoss = uninspectedShady && uninspectedShadyCreditLoss;
-        const gross = q.reward + 20 + reqBonus + (ev.proFinisher ? 20 : 0) + (q.shadyRevealed ? allow : 0) - (ev.sticky ? 15 : 0);
+        const gross = q.reward + 15 + reqBonus + (ev.proFinisher ? 20 : 0) + (q.shadyRevealed ? allow : 0) - (ev.sticky ? 15 : 0);
         const net = gross - auditFine - totalFee; dGold += net; dNet += net;
         if (q.shadyRevealed) {
           shadyHandled++; nextRecords.push(`証拠：${q.title}`); pushEye("不審あり案件の突破", 1);
@@ -1647,7 +1650,7 @@ function GameApp() {
     const bonuses = [];
     const allSkippedToday = dispatchedSet.size === 0;
     if (allSkippedToday) { nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock(); bonuses.push("全件見送りにより信用印 -1"); }
-    if (solvedToday === 3 && failsToday === 0) { dGold += 20; dNet += 20; bonuses.push("満点処理（3件全勝） +20G"); scheduleTimer(() => foley.fanfare(), 550); }
+    if (solvedToday === 3 && failsToday === 0) { dGold += 15; dNet += 15; bonuses.push("満点処理（3件全勝） +15G"); scheduleTimer(() => foley.fanfare(), 550); }
     if (keenHitsToday >= 1) {
       const spotlessBonus = missCountToday === 0 && keenHitsToday >= 2 ? 10 : 0;
       const highHitBonus = keenHitsToday >= 5 ? 10 : 0;
@@ -1660,16 +1663,21 @@ function GameApp() {
       const extraStr = extraParts.length > 0 ? `・${extraParts.join("・")}` : "";
       bonuses.push(`慧眼査定（検分${keenHitsToday}回的中${extraStr}） +${keenBonus}G`);
     }
+    if (todayUpkeep > 0) {
+      dGold -= todayUpkeep;
+      dNet -= todayUpkeep;
+    }
     if (reportedCountToday > 0 && nextEye > 0) {
       pushEye("査察へ不審票を通報", -Math.min(nextEye, reportedCountToday));
     }
     if (!allSkippedToday && shadyHandled === 0 && failsToday === 0 && nextEye > 0) pushEye(hasAuditMirror ? "平穏営業・写し提出（監視が大きく緩む）" : "平穏営業（監視が緩む）", hasAuditMirror ? -2 : -1);
 
+    const endGold = Math.max(0, gold + dGold);
     setRoster((prev) => prev.map((a) => (rPatch[a.id] ? { ...a, ...rPatch[a.id] } : !dispatchedSet.has(a.id) ? { ...a, status: a.status === "injured" ? "tired" : "fresh" } : a)));
     setEyeBefore(prevEye); setEye(nextEye); setEyeLog(log);
     if (nextEye !== prevEye) foley.eyePulse(nextEye > prevEye);
-    setGold((g) => Math.max(0, g + dGold)); setNetRevenue((r) => r + dNet); setCredit(nextCredit); setRepairsUsed(nextRepairs);
-    setRecords(nextRecords); setDayBonuses(bonuses); setReportRows(rows); setRevealedCount(0);
+    setGold(endGold); setNetRevenue((r) => r + dNet); setCredit(nextCredit); setRepairsUsed(nextRepairs);
+    setRecords(nextRecords); setDayBonuses(bonuses); setDaySummary({ upkeep: todayUpkeep, dayNet: dGold, endGold }); setReportRows(rows); setRevealedCount(0);
     setEveningStory(getEveningStory({
       modeId, day, maxDays, recordsCount: nextRecords.length, eye: nextEye, credit: nextCredit, failsToday,
     }));
@@ -1885,7 +1893,7 @@ function GameApp() {
                 })}
               </div>
               <div className="bg-[#efe3c6] rounded-xl p-2.5 border border-[#d4c4a6] mb-3 text-xs">
-                <div className="font-black text-[#8e2a2b]">査定 {rankCfg.roman}：{rankCfg.name}（信用{rankCfg.stamps}・初期{rankCfg.startGold}G）</div>
+                <div className="font-black text-[#8e2a2b]">査定 {rankCfg.roman}：{rankCfg.name}（信用{rankCfg.stamps}・初期{rankCfg.startGold}G・納付{rankCfg.upkeep}G〜）</div>
                 <p className="mt-0.5 leading-snug">{rankCfg.desc}</p>
               </div>
               <button onClick={() => startCampaign("main", diffRank)} className="w-full min-h-[44px] rounded-xl bg-[#8e2a2b] border-2 border-[#b88a3b] text-[#f5ecd7] font-serif font-black text-sm">通常業務・査定{rankCfg.roman}を始める</button>
@@ -2011,6 +2019,7 @@ function GameApp() {
                 ))}
               </span>
               <div className="flex items-center gap-1.5">
+                {!isTut && todayUpkeep > 0 && <span title="営業終了時に差し引かれる本部納付金（窓口運営費）" className="px-1.5 py-0.5 rounded bg-[#2b2019] border border-[#5a4637] text-[#e6c786] text-[9px]">納付 -{todayUpkeep}G</span>}
                 {keenHitsToday > 0 && <span className="px-1.5 py-0.5 rounded bg-[#1e4a50] text-[#f5ecd7] text-[9px]">慧眼 {keenHitsToday}</span>}
                 {relics.length > 0 && <button onClick={() => setModal("relics")} className="px-1.5 py-0.5 rounded bg-[#b88a3b]/20 border border-[#b88a3b]/50 text-[#f2d086] text-[9px]">備品 {relics.length}</button>}
                 <button onClick={() => setModal("records")} className="px-1.5 py-0.5 rounded bg-[#2b2019] border border-[#4a372a] text-[#cbb899] text-[9px]">証拠 {records.length}</button>
@@ -2620,6 +2629,23 @@ function GameApp() {
                 {dayBonuses.map((b, i) => (
                   <div key={i} className="px-2.5 py-1.5 rounded-xl bg-[#b88a3b] text-[#1d1815] text-center font-serif font-black text-xs border border-[#f5ecd7]">★ {b} ★</div>
                 ))}
+              </div>
+            )}
+
+            {revealedCount >= reportRows.length && daySummary && (
+              <div className="mb-2 p-2.5 rounded-xl bg-[#211914] border border-[#5a4637] text-[10.5px] font-bold space-y-1">
+                {daySummary.upkeep > 0 && (
+                  <div className="flex items-center justify-between text-[#e6c786]">
+                    <span>本部納付金（第{day}日・窓口運営費）</span>
+                    <span className="font-black">-{daySummary.upkeep}G</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between pt-1 border-t border-[#3f3126] text-xs font-black">
+                  <span className="text-[#cbb899]">締切精算（残高 {daySummary.endGold}G）</span>
+                  <span className={daySummary.dayNet < 0 ? "text-[#f87171]" : "text-[#5eead4]"}>
+                    {daySummary.dayNet >= 0 ? `+${daySummary.dayNet}G` : `${daySummary.dayNet}G`}
+                  </span>
+                </div>
               </div>
             )}
 
