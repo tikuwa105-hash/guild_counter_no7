@@ -1,21 +1,21 @@
 import { AREAS, DANGER_TAGS, pick, randInt, rankVal } from "./quests";
 
 export const HIDDEN_TRAITS = {
-  hidden_ace: { label: "隠れ実力者", kind: "good" },
-  local_sense: { label: "現場勘", kind: "good" },
-  connected: { label: "顔利き", kind: "good" },
-  guardian: { label: "守り手", kind: "good" },
-  caring: { label: "相棒思い", kind: "good" },
-  thrifty: { label: "倹約家", kind: "good" },
-  pro_finisher: { label: "仕事人", kind: "good" },
-  late_bloom: { label: "大器晩成", kind: "good" },
-  iron_lungs: { label: "タフ", kind: "good" },
-  lone_wolf: { label: "一匹狼", kind: "quirk" },
-  perfectionist: { label: "神経質", kind: "quirk" },
-  fraud: { label: "ランク詐称", kind: "bad" },
-  old_wound: { label: "古傷・持病", kind: "bad" },
-  sticky: { label: "手癖が悪い", kind: "bad" },
-  collusion: { label: "商会の内通", kind: "bad" },
+  hidden_ace: { label: "隠れ実力者", kind: "good", desc: "実力は表示ランクより2段階高い" },
+  local_sense: { label: "現場勘", kind: "good", desc: "出身区画の現場では戦力+1" },
+  connected: { label: "顔利き", kind: "good", desc: "二人組で出ると全員の雇い代が4G引き" },
+  guardian: { label: "守り手", kind: "good", desc: "失敗時の負傷と信用割れを1度だけ防ぐ（内通工作は不可）" },
+  caring: { label: "相棒思い", kind: "good", desc: "二人組で出ると連携+1＆相方の疲労を防ぐ" },
+  thrifty: { label: "倹約家", kind: "good", desc: "雇い代が常に半額になる" },
+  pro_finisher: { label: "仕事人", kind: "good", desc: "大成功時に報奨金+20Gが上乗せされる" },
+  late_bloom: { label: "大器晩成", kind: "good", desc: "信頼2で戦力+1、信頼3で戦力+2に化ける" },
+  iron_lungs: { label: "タフ", kind: "good", desc: "大成功なら疲労せず、成功でも疲れにくい" },
+  lone_wolf: { label: "一匹狼", kind: "quirk", desc: "単独なら戦力+1、二人組だと息が合わず-1" },
+  perfectionist: { label: "神経質", kind: "quirk", desc: "検分済みの依頼なら戦力+1、未検分だと-1" },
+  fraud: { label: "ランク詐称", kind: "bad", desc: "実力は表示ランクより2段階低い" },
+  old_wound: { label: "古傷・持病", kind: "bad", desc: "強敵または危険2つ以上の現場で戦力-2" },
+  sticky: { label: "手癖が悪い", kind: "bad", desc: "成功しても報酬から15G抜き取られる" },
+  collusion: { label: "商会の内通", kind: "bad", desc: "不審案件へ送ると内通工作で強制大失敗（負傷・信用-1・目+1／茶菓子や守り手無効）。通常案件では発動しない" },
 };
 
 // 名前と口調（ペルソナ）を一致させる名前プール
@@ -1088,8 +1088,11 @@ export function buildCampaignCast(moleCount = 1) {
     };
   });
 
-  const pIdxA = randInt(0, 3);
-  const pIdxB = pick([0, 1, 2, 3, 4, 5].filter((i) => i !== pIdxA));
+  // 一匹狼（lone_wolf）は二人組と噛み合わないため相棒対象から除外（内通者はドラマ演出として対象のまま残す）
+  const corePairCands = [0, 1, 2, 3].filter((i) => members[i].hidden !== "lone_wolf");
+  const pIdxA = pick(corePairCands.length ? corePairCands : [0, 1, 2, 3]);
+  const partnerCands = [0, 1, 2, 3, 4, 5].filter((i) => i !== pIdxA && members[i].hidden !== "lone_wolf");
+  const pIdxB = pick(partnerCands.length ? partnerCands : [0, 1, 2, 3, 4, 5].filter((i) => i !== pIdxA));
   const rel = pick(PAIR_RELATIONS);
   members[pIdxA].pair = members[pIdxB].id;
   members[pIdxA].pairLabel = rel;
@@ -1400,6 +1403,20 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
   const T = rankVal(shownRank) + unhandled.length * 2 + pen + eyePressure;
   const margin = V - T;
   const hasUnknowns = !q.inspected || advs.some((a) => !a.inspected);
+  const knownCollusionRisk =
+    (q.shadyRevealed || q.baitRevealed) &&
+    q.isShady &&
+    advs.some((a) => a.inspected && a.hidden === "collusion");
+
+  if (knownCollusionRisk) {
+    return {
+      tier: "collusion",
+      label: "内通危険",
+      margin: -9,
+      hasUnknowns: false,
+      cls: "bg-[#8e2a2b] text-[#fde68a] border border-[#facc15]",
+    };
+  }
 
   if (margin >= 2) {
     return {
