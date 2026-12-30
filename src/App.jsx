@@ -2354,11 +2354,6 @@ function GameApp() {
                           図鑑未達成
                         </span>
                       )}
-                      {activeQuest.rareWarning && (
-                        <span className={`text-[8.5px] font-bold leading-tight truncate ${activeQuest.rareTier === "high_risk" ? "text-[#8e2a2b]" : "text-[#5c4832]"}`}>
-                          {activeQuest.rareWarning}
-                        </span>
-                      )}
                     </div>
                   )}
 
