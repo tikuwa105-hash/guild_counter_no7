@@ -755,6 +755,11 @@ function GameApp() {
       seenRareIds: curCodex.seen,
       availableAdvs,
       accusationDone: accDoneNow,
+      recordsCount: opts.recordsCount ?? records.length,
+      credit: opts.credit ?? credit,
+      maxCredit: opts.maxCredit ?? maxCredit,
+      gold: opts.gold ?? gold,
+      relicsCount: opts.relicsCount ?? relics.length,
     });
     const spawnedRareIds = [];
     qs.forEach((q) => {
@@ -815,7 +820,7 @@ function GameApp() {
       if (shouldAccuse) setAccusationOpen(true);
     }
     setScreen("DESK");
-  }, [updateMsg, clearCardEffects, persistRareCodex, isTut, accusationDone, coreIds, unlockedReserveIds]);
+  }, [updateMsg, clearCardEffects, persistRareCodex, isTut, accusationDone, coreIds, unlockedReserveIds, records.length, credit, maxCredit, gold, relics.length]);
 
   const startCampaign = (mId, dRank) => {
     foley.waxPress();
@@ -846,6 +851,11 @@ function GameApp() {
       accDoneNow: false,
       coreCount: cIds.length,
       activeIds: cIds,
+      recordsCount: 0,
+      credit: initCredit,
+      maxCredit: initCredit,
+      gold: op ? op.startGold : cfg.startGold,
+      relicsCount: 0,
     });
   };
 
@@ -1176,10 +1186,37 @@ function GameApp() {
     );
   };
 
+  const pickPrepTargetTag = useCallback((quest, assigned, allVisible, allQuests, curIdx) => {
+    if (!quest || quest.preppedTag || !quest.revealedTags?.length) return null;
+    const revealed = quest.revealedTags;
+    if (assigned.length > 0) {
+      const unmatched = revealed.filter(
+        (tk) => DANGER_TAGS[tk] && !assigned.some((a) => (a.traits || []).includes(DANGER_TAGS[tk].trait))
+      );
+      if (unmatched.length > 0) return unmatched[0];
+    }
+    const lockedIds = new Set(
+      allQuests.flatMap((q, i) => (i === curIdx ? [] : q.assignedIds || []))
+    );
+    const avail = allVisible.filter((a) => a.status !== "injured" && !lockedIds.has(a.id));
+    let bestTag = revealed[0];
+    let minCount = Infinity;
+    revealed.forEach((tk) => {
+      const tr = DANGER_TAGS[tk]?.trait;
+      const cnt = tr ? avail.filter((a) => (a.traits || []).includes(tr)).length : 0;
+      if (cnt < minCount) {
+        minCount = cnt;
+        bestTag = tk;
+      }
+    });
+    return bestTag;
+  }, []);
+
   const actPrep = () => {
     if (!activeQuest || activeQuest.preppedTag || activeQuest.declined || !activeQuest.revealedTags.length) return;
-    if (!spendAp()) return;
-    const tag = activeQuest.revealedTags[0];
+    const assignedNow = activeQuest.assignedIds.map((id) => rosterMap[id]).filter(Boolean);
+    const tag = pickPrepTargetTag(activeQuest, assignedNow, visibleAdvs, quests, selIdx);
+    if (!tag || !spendAp()) return;
     foley.slash(); fireBurst("#b88a3b", "38%", "55%"); showFloat(`-${DANGER_TAGS[tag].label}`, "#b88a3b");
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, preppedTag: tag } : q)));
     sayLine("normal", `先遣を回して、${DANGER_TAGS[tag].label}の芽は先に潰しておいた。`, `先遣を出して、${DANGER_TAGS[tag].label}の懸念を潰しておいたわ。`, "smug", false);
@@ -1774,13 +1811,17 @@ function GameApp() {
         .slice(0, 3);
       if (pool.length) { setRelicOptions(pool); setScreen("RELIC_PICK"); return; }
     }
-    beginDay(day + 1, modeId, diffRank, eye, roster, save.totalClears);
+    beginDay(day + 1, modeId, diffRank, eye, roster, save.totalClears, { recordsCount: records.length, credit, maxCredit, gold, relicsCount: relics.length });
   };
 
   const assignedAdvs = activeQuest ? activeQuest.assignedIds.map((id) => rosterMap[id]).filter(Boolean) : [];
   const visibleEstimate = useMemo(
     () => (activeQuest && !activeQuest.declined && assignedAdvs.length > 0 ? estimatePartyVisible(activeQuest, assignedAdvs, relics, eye) : null),
     [activeQuest, assignedAdvs, relics, eye]
+  );
+  const nextPrepTag = useMemo(
+    () => (activeQuest && !activeQuest.declined ? pickPrepTargetTag(activeQuest, assignedAdvs, visibleAdvs, quests, selIdx) : null),
+    [activeQuest, assignedAdvs, visibleAdvs, quests, selIdx, pickPrepTargetTag]
   );
   const hasMissed = !!(activeQuest && (activeQuest.missCount || 0) >= 1);
   const canInspectDirectly = !!(activeQuest && !activeQuest.inspected && !activeQuest.declined && !hasMissed);
@@ -2078,8 +2119,14 @@ function GameApp() {
                               ? "査察局へ回す控えだ。証拠は残らんが、上の目を逸らせる。"
                               : qSel.declined
                               ? "却下済みの控えだ。ここにこれ以上時間を食うな。"
-                              : qSel.rareWarning
-                              ? qSel.rareWarning
+                              : qSel.rank === "S"
+                              ? (qSel.tags?.length >= 3
+                                ? "規格外の『S』、しかも危険が三重だ……主力と事前手配を惜しむなら退くのも手だぞ。"
+                                : "規格外の『S』だ……生半可な編成では返り討ちに遭うぞ。")
+                              : qSel.isRare && qSel.rareTier === "high_risk"
+                              ? "申し送りどおり一筋縄じゃいかん現場だ。特効と備えを固めてから送り出せ。"
+                              : qSel.isRare && qSel.rareTier === "intrigue"
+                              ? "妙な因縁が絡んでいそうな特別票だ。隅まで目を通してから判断しよう。"
                               : qSel.isBait && qSel.baitRevealed && qSel.baitType === "boost"
                               ? "裏に別口の手当があるぞ。戦力を揃えて押さえる価値はある。"
                               : qSel.isBait && qSel.baitRevealed
@@ -2112,7 +2159,20 @@ function GameApp() {
                       </div>
                       <div className="flex items-center justify-between gap-0.5 mt-0.5">
                         <span className={`text-[8px] font-bold truncate ${active ? "text-[#5c4532]" : "text-[#a69278]"}`}>{q.area}</span>
-                        <span className={`text-[8px] font-black shrink-0 ${active ? "text-[#8e2a2b]" : "text-[#b88a3b]"}`}>{q.baitRevealed ? q.trueBaitRank : q.rank}</span>
+                        {(() => {
+                          const dispRank = q.baitRevealed ? q.trueBaitRank : q.rank;
+                          return (
+                            <span className={`text-[8px] font-black shrink-0 ${
+                              dispRank === "S"
+                                ? "px-1 rounded bg-gradient-to-r from-[#8e2a2b] to-[#b88a3b] text-[#fff8e7]"
+                                : active
+                                ? "text-[#8e2a2b]"
+                                : "text-[#b88a3b]"
+                            }`}>
+                              {dispRank}
+                            </span>
+                          );
+                        })()}
                       </div>
                     </button>
                   );
@@ -2170,7 +2230,18 @@ function GameApp() {
                     </span>
                     <div className="flex items-center gap-1 shrink-0">
                       <button type="button" onClick={() => { foley.paperFlip(); setRulesOpen((v) => !v); }} className="px-1.5 py-0.5 rounded bg-[#efe3c6] border border-[#c8b89b] text-[#1e4a50] text-[8.5px] font-black">？ 基準</button>
-                      <span className="px-1.5 py-0.5 rounded bg-[#2e231c] text-[#f5ecd7] font-black text-[9px]">{activeQuest.baitRevealed ? activeQuest.trueBaitRank : activeQuest.rank}</span>
+                      {(() => {
+                        const dispRank = activeQuest.baitRevealed ? activeQuest.trueBaitRank : activeQuest.rank;
+                        return (
+                          <span className={`px-1.5 py-0.5 rounded font-black text-[9px] ${
+                            dispRank === "S"
+                              ? "bg-gradient-to-r from-[#8e2a2b] to-[#b88a3b] text-[#fff8e7] border border-[#f5ecd7]/70 shadow-sm"
+                              : "bg-[#2e231c] text-[#f5ecd7]"
+                          }`}>
+                            {dispRank === "S" ? "S・規格外" : dispRank}
+                          </span>
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -2360,9 +2431,16 @@ function GameApp() {
                       <div className="text-[10px] font-black flex items-center justify-center gap-0.5"><span>{activeQuest.inspected ? "検分済" : "調べる"}</span>{!activeQuest.inspected && <Icon name={ap > 0 ? "apDiamond" : "apDiamondHollow"} className="w-2.5 h-2.5 text-[#5eead4]" />}</div>
                       <div className="text-[7.5px] opacity-85">確実に全調査</div>
                     </button>
-                    <button onClick={actPrep} onMouseEnter={() => ap > 0 && !activeQuest.preppedTag && activeQuest.revealedTags.length > 0 && setApHoverPreview(true)} onMouseLeave={() => setApHoverPreview(false)} disabled={ap <= 0 || !!activeQuest.preppedTag || !activeQuest.revealedTags.length || activeQuest.declined} className="py-1 rounded-lg bg-[#3d2f24] text-[#f5ecd7] disabled:opacity-40 text-center transition">
-                      <div className="text-[10px] font-black flex items-center justify-center gap-0.5"><span>事前手配</span><Icon name={ap > 0 ? "apDiamond" : "apDiamondHollow"} className="w-2.5 h-2.5 text-[#5eead4]" /></div>
-                      <div className="text-[7.5px] opacity-80">危険1つ消去</div>
+                    <button
+                      onClick={actPrep}
+                      title={nextPrepTag ? `「${DANGER_TAGS[nextPrepTag]?.label}」を優先消去（編成の未対応タグを優先）` : "開示済みの危険タグを1つ消去"}
+                      onMouseEnter={() => ap > 0 && !activeQuest.preppedTag && activeQuest.revealedTags.length > 0 && setApHoverPreview(true)}
+                      onMouseLeave={() => setApHoverPreview(false)}
+                      disabled={ap <= 0 || !!activeQuest.preppedTag || !activeQuest.revealedTags.length || activeQuest.declined}
+                      className="py-1 rounded-lg bg-[#3d2f24] text-[#f5ecd7] disabled:opacity-40 text-center transition"
+                    >
+                      <div className="text-[10px] font-black flex items-center justify-center gap-0.5"><span>{activeQuest.preppedTag ? "手配済" : "事前手配"}</span>{!activeQuest.preppedTag && <Icon name={ap > 0 ? "apDiamond" : "apDiamondHollow"} className="w-2.5 h-2.5 text-[#5eead4]" />}</div>
+                      <div className="text-[7.5px] opacity-80">{activeQuest.preppedTag ? `${DANGER_TAGS[activeQuest.preppedTag]?.label}を消去済` : nextPrepTag ? `「${DANGER_TAGS[nextPrepTag]?.label}」消去` : "危険1つ消去"}</div>
                     </button>
                     <button onClick={() => { foley.paperFlip(); setSupplyOpen(true); setTonicOpen(false); }} disabled={activeQuest.declined || (isTut && !!activeTut)} className="py-1 rounded-lg bg-[#efe3c6] text-[#2e231c] border border-[#b88a3b] disabled:opacity-40 text-center transition">
                       <div className="text-[10px] font-black flex items-center justify-center gap-1"><Icon name="coin" className="w-[14px] h-[14px] text-[#b88a3b] shrink-0" /><span>支給品 {suppliesToday.length}/{maxSuppliesPerDay}</span></div>
@@ -2712,7 +2790,7 @@ function GameApp() {
               <h2 className="font-serif font-black text-lg mb-3">机に置く備品を1つ選ぶ</h2>
               <div className="space-y-2">
                 {relicOptions.map((r) => (
-                  <button key={r.id} onClick={() => { foley.coinClink(); setRelics((p) => [...p, r.id]); beginDay(day + 1, modeId, diffRank, eye, roster, save.totalClears); }} className="w-full p-3 rounded-xl bg-[#efe3c6] border border-[#c8b89b] text-left active:scale-95 transition">
+                  <button key={r.id} onClick={() => { foley.coinClink(); const nextRelicsCount = relics.length + 1; setRelics((p) => [...p, r.id]); beginDay(day + 1, modeId, diffRank, eye, roster, save.totalClears, { recordsCount: records.length, credit, maxCredit, gold, relicsCount: nextRelicsCount }); }} className="w-full p-3 rounded-xl bg-[#efe3c6] border border-[#c8b89b] text-left active:scale-95 transition">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-serif font-black text-sm text-[#8e2a2b]">{r.name}</span>
                       {r.cat && <span className="px-1.5 py-0.5 rounded bg-[#2e231c] text-[#f5ecd7] text-[9px] font-black shrink-0">{r.cat}</span>}
