@@ -15,7 +15,7 @@ import { RARE_DOCS, RARE_TIER_META } from "./rareQuests";
 
 export { RARE_DOCS, RARE_TIER_META };
 
-export const RANKS = ["E", "D", "C", "B", "A"];
+export const RANKS = ["E", "D", "C", "B", "A", "S"];
 export const rankVal = (r) => Math.max(1, RANKS.indexOf(r) + 1);
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -30,7 +30,11 @@ export const RANK_REWARD_RANGES = {
   A: [120, 175],
 };
 
+// Sランクは規格外（基準表外・特例査定）のため、RANK_REWARD_RANGES（5列基準表）には含めない
+const S_REWARD_RANGE = [185, 235];
+
 export function rankRewardRange(r) {
+  if (r === "S") return S_REWARD_RANGE;
   return RANK_REWARD_RANGES[r] || [30, 50];
 }
 
@@ -1315,19 +1319,36 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     ? ctxMeta.seenRareIds
     : new Set(Array.isArray(ctxMeta.seenRareIds) ? ctxMeta.seenRareIds : []);
 
+  const condCtx = {
+    eye: currentEye,
+    maxTrust: ctxMeta.maxTrust || 0,
+    day,
+    totalClears: ctxMeta.totalClears || 0,
+    diffRank: rankCfg?.rank || 1,
+    recordsCount: ctxMeta.recordsCount || 0,
+    credit: ctxMeta.credit ?? 4,
+    maxCredit: ctxMeta.maxCredit ?? 4,
+    gold: ctxMeta.gold ?? 95,
+    relicsCount: ctxMeta.relicsCount || 0,
+    modeId,
+  };
+
   const rareCandidates = RARE_DOCS.filter((r) => {
     if (usedRareSet.has(r.id)) return false;
     if (contradictionType === "area" && r.area === sharedArea.id && r.subLoc === areaClosure.sub) return false;
-    return r.cond({
-      eye: currentEye,
-      maxTrust: ctxMeta.maxTrust || 0,
-      day,
-      totalClears: ctxMeta.totalClears || 0,
-    });
+    return r.cond(condCtx);
   });
 
+  const isSpecificRare = (r) => Boolean(r.condHint && !/^[1-7]日目〜$/.test(r.condHint));
+
   const pickUnclearedWeighted = (list) => {
-    const weights = list.map((r) => (seenRareSet.has(r.id) ? 1.0 : 2.2));
+    const weights = list.map((r) => {
+      let w = seenRareSet.has(r.id) ? 1.0 : 2.2;
+      if (isSpecificRare(r)) w *= 1.75;
+      if (r.rank === "S") w *= 1.45;
+      if ((r.tags?.length || 0) >= 3) w *= 1.25;
+      return w;
+    });
     const total = weights.reduce((a, b) => a + b, 0);
     let roll = Math.random() * total;
     for (let i = 0; i < list.length; i += 1) {
@@ -1345,7 +1366,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     const unclearedCands = rarePool.filter((r) => !clearedRareSet.has(r.id));
     const clearedCands = rarePool.filter((r) => clearedRareSet.has(r.id));
     // 未達成枠が残っているうちは出現率をわずかに上げ（65%）、全達成後は通常（50%）
-    const spawnProb = unclearedCands.length > 0 ? 0.65 : 0.5;
+    const spawnProb = unclearedCands.length > 0 ? 0.72 : 0.55;
     if (Math.random() < spawnProb) {
       if (unclearedCands.length === 0) {
         chosenRare = pick(clearedCands);
@@ -1393,10 +1414,19 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       ? pick(areaObj.subs.filter((s) => s !== areaClosure.sub))
       : pick(areaObj.subs);
 
-    const rank = isFinal ? "A"
-      : isBaitSlot ? pick(["B", "C", "A"])
+    const highAssessment = (rankCfg.rank || 1) >= 4;
+    const allowRandomS = (highAssessment && day >= 5) || day >= 6;
+    const slot2NormalRank = day <= 2
+      ? "C"
+      : day <= 4
+      ? "B"
+      : day === 5
+      ? (highAssessment && Math.random() < 0.32 ? "S" : highAssessment ? "A" : "B")
+      : (Math.random() < (highAssessment ? 0.52 : 0.35) ? "S" : "A");
+    const rank = isFinal ? ((rankCfg.rank || 1) >= 3 ? "S" : "A")
+      : isBaitSlot ? (allowRandomS ? pick(["B", "A", "S"]) : pick(["B", "C", "A"]))
       : useRare ? chosenRare.rank
-      : slot === 2 ? (day <= 2 ? "C" : day <= 5 ? "B" : "A")
+      : slot === 2 ? slot2NormalRank
       : day <= 2 ? pick(["E", "D"]) : day <= 4 ? pick(["D", "C"]) : pick(["C", "B"]);
 
     const allTagKeys = Object.keys(DANGER_TAGS);
@@ -1416,7 +1446,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     }
 
     const [lo, hi] = rankRewardRange(rank);
-    let reward = isFinal ? 160 : useRare ? chosenRare.reward : randStep5(lo, hi);
+    let reward = isFinal ? (rank === "S" ? 200 : 160) : useRare ? chosenRare.reward : randStep5(lo, hi);
     let rewardDisplaySuffix = "G";
     let rewardTamperIdx = -1;
     let rewardFootnote = null;
@@ -1469,7 +1499,9 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
         });
 
     let revealedTags = [];
-    if (useRare && chosenRare.tier === "high_risk" && tags.length >= 2) {
+    if (useRare && chosenRare.tier === "high_risk" && tags.length >= 3) {
+      revealedTags = [tags[0], tags[1]];
+    } else if (useRare && chosenRare.tier === "high_risk" && tags.length >= 2) {
       revealedTags = [tags[0]];
     } else if (slot === 2 && !isBaitSlot && tags.length === 2 && Math.random() < 0.25) {
       revealedTags = [tags[0], tags[1]];
@@ -1523,7 +1555,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       }
       if (contradictionType === "serial" || Math.random() < 0.65) {
         const extraCands = ["seal", "client", "header_stamp", "reward", "date_area"].filter(
-          (z) => !anomalies[z] && !(contradictionType === "client" && z === "client")
+          (z) => !anomalies[z] && !(contradictionType === "client" && z === "client") && !(rank === "S" && z === "reward")
         );
         const extra = pick(extraCands);
         if (extra === "seal") {
@@ -1559,7 +1591,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
           ? "控えめな表書きだが、裏に別口の手当や隠れ報奨が絡んでいる気配"
           : "大げさな文面で腕利きを釘付けにする陽動工作の疑い",
       };
-      const secondTell = pick(["seal", "header_stamp", "reward", "client", "date_area"]);
+      const secondTell = pick(rank === "S" ? ["seal", "header_stamp", "client", "date_area"] : ["seal", "header_stamp", "reward", "client", "date_area"]);
       if (secondTell === "seal") {
         sealVariant = pick(["wrong_mark", "tilt", "double_press", "upside_down"]);
         anomalies.seal = { kind: "shady", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
@@ -1634,7 +1666,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
         const makeSuspect = shadyBeforeSlot3 < maxShadyCap && (modeId === "forgery" || Math.random() < shadyChance * 0.8);
         if (makeSuspect) {
           isShady = true;
-          const z = pick(["reward", "seal", "header_stamp", "client", "date_area"]);
+          const z = pick(rank === "S" ? ["seal", "header_stamp", "client", "date_area"] : ["reward", "seal", "header_stamp", "client", "date_area"]);
           if (z === "reward") {
             const cands = rank === "E" || rank === "D" ? ["overpriced", "underpriced"] : ["underpriced", "overpriced"];
             const rType = pickUniqueRewardType(cands);
@@ -1667,7 +1699,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     const trueBaitRank = isBaitSlot ? (isBoostBait ? rank : pick(["E", "D"])) : rank;
     const trueBaitReward = isBaitSlot
       ? isBoostBait
-        ? Math.min(220, Math.max(reward + 25, randStep5(lo + 25, hi + 40)))
+        ? Math.min(rank === "S" ? 280 : 220, Math.max(reward + 25, randStep5(lo + 25, hi + 40)))
         : Math.max(15, randStep5(15, Math.min(40, Math.max(20, Math.floor(reward * 0.5)))))
       : reward;
 
@@ -1736,9 +1768,22 @@ export function buildChloeNuance(quest, context = {}) {
   if (!quest) return "書類を見比べなさい。";
   if (quest.reported) return "査察局へ回す控えよ。証拠は手元に残らないけど、監視の目は少し緩むわ。";
   if (quest.declined) return "却下済みの控えよ。余計なAPは使わなくていいわ。";
-  if (quest.isRare && quest.rareWarning) return quest.rareWarning;
 
   const { day = 1, allQuests = [] } = context;
+
+  if (quest.rank === "S") {
+    if ((quest.tags?.length || 0) >= 3) {
+      return "……規格外の『S』、しかも厄介事が三重に重なってるわ。主力も事前手配も惜しむなら、迷わず見送りなさい。";
+    }
+    return "……規格外の『S』よ。基準表にも載らない特例案件だから、主力と備えを惜しむなら迷わず見送りなさい。";
+  }
+  if (quest.isRare && quest.rareTier === "high_risk") {
+    return "申し送りを見ただけで嫌な汗が出るわね……。受けるなら特効と備えをきちんと揃えてからにしなさい。";
+  }
+  if (quest.isRare && quest.rareTier === "intrigue") {
+    return "……なんだか妙な匂いのする特別票ね。申し送りと書類の隅まで見比べてから腹を決めなさい。";
+  }
+
   const candidates = [...NUANCE_POOLS.neutral];
 
   if (quest.isRare) {
