@@ -571,7 +571,7 @@ function GameApp() {
 
   const [stats, setStats] = useState({
     greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0,
-    keenTotal: 0, garethMiyuWon: false, finalCleared: false, finalDeclined: false, earlyCause: null,
+    keenTotal: 0, garethMiyuWon: false, finalCleared: false, finalDeclined: false, accusationSucceeded: false, earlyCause: null,
   });
 
   const rankCfg = useMemo(() => ASSESSMENT_RANKS.find((r) => r.rank === diffRank) || ASSESSMENT_RANKS[0], [diffRank]);
@@ -845,7 +845,7 @@ function GameApp() {
     magnifierHitsRef.current = 0; blotterUsedRef.current = false;
     usedRareIdsRef.current = new Set();
     accusationPendingRef.current = false;
-    setStats({ greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0, keenTotal: 0, garethMiyuWon: false, finalCleared: false, finalDeclined: false, earlyCause: null });
+    setStats({ greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0, keenTotal: 0, garethMiyuWon: false, finalCleared: false, finalDeclined: false, accusationSucceeded: false, earlyCause: null });
     beginDay(1, mId, dRank, initEye, initRoster, save.totalClears, {
       isTutRun: false,
       accDoneNow: false,
@@ -1286,9 +1286,11 @@ function GameApp() {
       setGold((g) => g + bonusGold);
       setNetRevenue((r) => r + bonusGold);
 
+      setStats((s) => ({ ...s, accusationSucceeded: true }));
       const creditRecovered = isBondedMole && credit < maxCredit;
       if (creditRecovered) {
         setCredit((c) => Math.min(maxCredit, c + 1));
+        setRepairsUsed((r) => r + 1);
         setEye((e) => Math.max(0, e - 1));
       } else {
         setEye((e) => Math.max(0, e - (isBondedMole ? 2 : 1)));
@@ -1812,7 +1814,7 @@ function GameApp() {
       ...st, greatWins: st.greatWins + greatToday, solved: st.solved + solvedToday, fails: st.fails + failsToday,
       injuredTotal: st.injuredTotal + injuredToday, garethMiyuWon: st.garethMiyuWon || garethMiyuWon,
       finalCleared: st.finalCleared || finalCleared, finalDeclined: st.finalDeclined || finalDeclined,
-      earlyCause: nextCredit <= 0 ? (collusionHit ? "X04" : allSkippedToday ? "X05" : shortfall > 0 ? "X02" : day <= 3 ? "X01" : injuredToday >= 1 ? "X03" : "X06") : st.earlyCause,
+      earlyCause: nextCredit <= 0 ? (collusionHit ? "X04" : allSkippedToday ? "X05" : shortfall > 0 ? "X02" : day <= 3 ? "X01" : (injuredToday >= 1 && st.injuredTotal + injuredToday >= 2) ? "X03" : "X06") : st.earlyCause,
     }));
     if (clearedRareBatch.length > 0) {
       persistRareCodex((prev) => {
@@ -1851,8 +1853,6 @@ function GameApp() {
   };
 
   const resolveFinal = () => {
-    if (modeId === "audit") return triggerEnding(netRevenue >= 240 ? "S01" : "X02", netRevenue >= 240);
-    if (modeId === "forgery") { const ok = accusationDone && records.length >= 1; return triggerEnding(ok ? "S02" : "X06", ok); }
     if (modeId === "prequel") return triggerEnding(records.length >= 3 ? "S03" : "X06", records.length >= 3);
 
     const candidates = [];
@@ -1861,6 +1861,8 @@ function GameApp() {
     if (records.length >= 5 && eye >= 3) candidates.push("T02");
     if (eye >= 4 && records.length >= 3) candidates.push("T04");
     if (stats.finalCleared) candidates.push("T05");
+    if (stats.fails === 0 && netRevenue >= 240) candidates.push("S01");
+    if (stats.accusationSucceeded && records.length >= 3) candidates.push("S02");
     if (repairsUsed >= 1 && credit <= 2) candidates.push("S05");
     if (repairsUsed >= 1) candidates.push("C04", "S05");
     if (stats.fails === 0 && stats.keenTotal >= 4) candidates.push("C01");
@@ -2642,6 +2644,7 @@ function GameApp() {
                     <div><span className="font-black text-[#8e2a2b]">・番号帯：</span>本日 {day}日目 → <strong>{day}00番台</strong></div>
                     <div><span className="font-black text-[#8e2a2b]">・指定条件：</span>依頼文に1名のみ／2名必須／個人指名／役割指定がある場合、違反すると契約破棄。守って成功すると指定手当+10G＆信頼▲</div>
                     <div><span className="font-black text-[#8e2a2b]">・内通者（商会の内通）：</span>常連の中に潜む裏切り者。<strong>不審案件</strong>へ送り込むと工作で<strong>強制大失敗</strong>（負傷・信用印-1・本部の目+1／口止め茶菓子や守り手も無効）。通常案件では発動しない。「見抜く◆」で素性を突き止め、5日目の査問で摘発できる（縁持ちの摘発なら特別報奨＋余罪資料で証拠追加・信用回復）。</div>
+                    <div><span className="font-black text-[#8e2a2b]">・信用印の修復：</span>信用が欠けている時に、検分済みの不審案件を<strong>大成功</strong>させると信用印が+1修復される（1日1回・計2回まで）。</div>
                     {!isTut && todayUpkeep > 0 && (
                       <div><span className="font-black text-[#8e2a2b]">・本部納付金：</span>締切時に運営費（本日 <strong>{todayUpkeep}G</strong>）を精算。資金不足で赤字になると<strong>納付未達で信用印 -1</strong>（残高は0Gで翌朝へ）。</div>
                     )}
