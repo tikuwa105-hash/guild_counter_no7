@@ -1255,22 +1255,91 @@ function GameApp() {
     const target = rosterMap[targetIdOrSkip];
     if (!target) return;
 
+    const formerPartner = target.pair ? rosterMap[target.pair] : null;
+    const relLabel = target.pairLabel || "相棒";
+
     if (target.hidden === "collusion") {
       foley.fanfare();
-      const bonusGold = 30;
-      const aceAdv = createAceAdventurer(new Set(roster.map((a) => a.name)));
-      setRoster((prev) => [...prev.filter((a) => a.id !== target.id), aceAdv]);
+      const isBondedMole = Boolean(formerPartner);
+      const bonusGold = isBondedMole ? 60 : 30;
+      const baseAce = createAceAdventurer(new Set(roster.map((a) => a.name)));
+      const aceAdv = isBondedMole
+        ? { ...baseAce, pair: formerPartner.id, pairLabel: "戦友" }
+        : baseAce;
+
+      setRoster((prev) => {
+        const next = prev
+          .filter((a) => a.id !== target.id)
+          .map((a) =>
+            isBondedMole && a.id === formerPartner.id
+              ? {
+                  ...a,
+                  pair: aceAdv.id,
+                  pairLabel: "戦友",
+                  status: "fresh",
+                  trust: clamp(a.trust + 1, 0, 3),
+                }
+              : a
+          );
+        return [...next, aceAdv];
+      });
       setCoreIds((prev) => [...prev.filter((id) => id !== target.id), aceAdv.id]);
       setUnlockedReserveIds((prev) => prev.filter((id) => id !== target.id));
       setSummonedIds((prev) => prev.filter((id) => id !== target.id));
       setQuests((prev) => prev.map((q) => ({ ...q, assignedIds: q.assignedIds.filter((id) => id !== target.id) })));
-      setGold((g) => g + bonusGold); setNetRevenue((r) => r + bonusGold); setEye((e) => Math.max(0, e - 1));
-      setRecords((prev) => [...prev, `告発成功：内通者「${target.name}」を摘発`]);
-      setAccusationResult({ kind: "success", title: `告発成功！ ${target.name}は内通者だった`, body: `摘発報奨 +${bonusGold}G・本部の目 -1。助っ人「${aceAdv.name}（A・${aceAdv.fee}G）」が加入！` });
-      updateMsg(hostSpeaker, "soft", isPrequel ? `仕留めたな。${target.name}が商会の内通者だったぞ。` : `やったわね！ ${target.name}が商会の内通者だったわ。`, false);
+      setGold((g) => g + bonusGold);
+      setNetRevenue((r) => r + bonusGold);
+
+      const creditRecovered = isBondedMole && credit < maxCredit;
+      if (creditRecovered) {
+        setCredit((c) => Math.min(maxCredit, c + 1));
+        setEye((e) => Math.max(0, e - 1));
+      } else {
+        setEye((e) => Math.max(0, e - (isBondedMole ? 2 : 1)));
+      }
+
+      setRecords((prev) => [
+        ...prev,
+        isBondedMole
+          ? `告発成功（${relLabel}摘発）：内通者「${target.name}」を摘発`
+          : `告発成功：内通者「${target.name}」を摘発`,
+      ]);
+
+      if (isBondedMole) {
+        const extraPerk = creditRecovered ? "信用印 +1・本部の目 -1" : "本部の目 -2";
+        setAccusationResult({
+          kind: "success",
+          title: `★ 相棒の裏切りを摘発！ ${target.name}は内通者だった`,
+          body: `私情を断った特別功労！ 摘発報奨 +${bonusGold}G（特別+30G込）・${extraPerk}。残された${formerPartner.name}は全快＆信頼+1で立ち直り、加入した助っ人「${aceAdv.name}（A・${aceAdv.fee}G）」と新たな【戦友】になった！`,
+        });
+        updateMsg(
+          hostSpeaker,
+          "soft",
+          isPrequel
+            ? `苦しい決断だったな……${formerPartner.name}の${relLabel}だった${target.name}が内通者とは。だが、${formerPartner.name}も新入りの${aceAdv.name}と前を向き直したぞ。`
+            : `つらい役目をよくやり切ったわね……${formerPartner.name}の${relLabel}が内通者だったなんて。でも、${formerPartner.name}も${aceAdv.name}と新しい戦友を組む気になったみたいよ。`,
+          false
+        );
+      } else {
+        setAccusationResult({
+          kind: "success",
+          title: `告発成功！ ${target.name}は内通者だった`,
+          body: `摘発報奨 +${bonusGold}G・本部の目 -1。助っ人「${aceAdv.name}（A・${aceAdv.fee}G）」が加入！`,
+        });
+        updateMsg(
+          hostSpeaker,
+          "soft",
+          isPrequel ? `仕留めたな。${target.name}が商会の内通者だったぞ。` : `やったわね！ ${target.name}が商会の内通者だったわ。`,
+          false
+        );
+      }
     } else {
       foley.crackGlass(); triggerChloeShock();
-      setRoster((prev) => prev.filter((a) => a.id !== target.id));
+      setRoster((prev) =>
+        prev
+          .filter((a) => a.id !== target.id)
+          .map((a) => (a.pair === target.id ? { ...a, pair: null, pairLabel: null } : a))
+      );
       setCoreIds((prev) => prev.filter((id) => id !== target.id));
       setUnlockedReserveIds((prev) => prev.filter((id) => id !== target.id));
       setSummonedIds((prev) => prev.filter((id) => id !== target.id));
@@ -1376,7 +1445,15 @@ function GameApp() {
       if (adv.hidden) {
         const info = HIDDEN_TRAITS[adv.hidden];
         if (info.kind === "good") { foley.matchChime(); setStats((s) => ({ ...s, hiddenGoods: s.hiddenGoods + 1 })); }
-        updateMsg(hostSpeaker, isPrequel ? (info.kind === "good" ? "soft" : "warn") : (info.kind === "good" ? "smug" : "shock"), isPrequel ? `${adv.name}は【${info.label}】だ。覚えておけ。` : `${adv.name}は【${info.label}】よ。`, !isPrequel && adv.hidden === "collusion");
+        const descSuffix = info.desc ? `（${info.desc}）` : "";
+        const msgText = adv.hidden === "collusion"
+          ? isPrequel
+            ? `……まずいな、${adv.name}は【商会の内通】だ。不審案件に送ると工作で強制大失敗（負傷・信用-1・本部の目+1／茶菓子も無効）になる。通常案件だけ任せるか外して、5日目の告発で押さえろ。`
+            : `……信じられない、${adv.name}は【商会の内通】よ！ 不審案件に送ると工作で強制大失敗（負傷・信用-1・本部の目+1／茶菓子も無効）になるわ。不審票には回さず、5日目の告発で突き出しなさい！`
+          : isPrequel
+          ? `${adv.name}は【${info.label}】だ${descSuffix}。覚えておけ。`
+          : `${adv.name}は【${info.label}】よ${descSuffix}。`;
+        updateMsg(hostSpeaker, isPrequel ? (info.kind === "good" ? "soft" : "warn") : (info.kind === "good" ? "smug" : "shock"), msgText, !isPrequel && adv.hidden === "collusion");
       } else {
         updateMsg(hostSpeaker, "normal", isPrequel ? `${adv.name}に裏表はなさそうだな。` : `${adv.name}に裏表はなさそうよ。`, false);
       }
@@ -2519,7 +2596,10 @@ function GameApp() {
                             </span>
                           )}
                         </div>
-                        <span className={`shrink-0 ${adv.inspected && hInfo ? (homeMatch ? "text-[#4ade80] font-black" : hInfo.kind === "good" ? "text-[#73d49b]" : hInfo.kind === "quirk" ? "text-[#f2d086]" : "text-[#f87171]") : adv.inspected ? "text-[#8a7760]" : "text-[#6a5543]"}`}>
+                        <span
+                          title={adv.inspected && hInfo ? `${hInfo.label}：${hInfo.desc}` : adv.inspected ? "隠れた素性なし" : "「見抜く◆」で素性を確認"}
+                          className={`shrink-0 ${adv.inspected && hInfo ? (homeMatch ? "text-[#4ade80] font-black" : hInfo.kind === "good" ? "text-[#73d49b]" : hInfo.kind === "quirk" ? "text-[#f2d086]" : "text-[#f87171]") : adv.inspected ? "text-[#8a7760]" : "text-[#6a5543]"}`}
+                        >
                           {hiddenLabel}
                         </span>
                       </div>
@@ -2540,6 +2620,7 @@ function GameApp() {
                     <div><span className="font-black text-[#8e2a2b]">・正規窓口：</span>第7窓口（第2・3・9などは偽造・混入）</div>
                     <div><span className="font-black text-[#8e2a2b]">・番号帯：</span>本日 {day}日目 → <strong>{day}00番台</strong></div>
                     <div><span className="font-black text-[#8e2a2b]">・指定条件：</span>依頼文に1名のみ／2名必須／個人指名／役割指定がある場合、違反すると契約破棄。守って成功すると指定手当+10G＆信頼▲</div>
+                    <div><span className="font-black text-[#8e2a2b]">・内通者（商会の内通）：</span>常連の中に潜む裏切り者。<strong>不審案件</strong>へ送り込むと工作で<strong>強制大失敗</strong>（負傷・信用印-1・本部の目+1／口止め茶菓子や守り手も無効）。通常案件では発動しない。「見抜く◆」で素性を突き止め、5日目の告発で摘発できる（相棒枠の摘発なら特別報奨＋新戦友結成）。</div>
                     {!isTut && todayUpkeep > 0 && (
                       <div><span className="font-black text-[#8e2a2b]">・本部納付金：</span>締切時に運営費（本日 <strong>{todayUpkeep}G</strong>）を精算。資金不足で赤字になると<strong>納付未達で信用印 -1</strong>（残高は0Gで翌朝へ）。</div>
                     )}
@@ -2646,16 +2727,33 @@ function GameApp() {
                     <div className="text-[9.5px] font-black text-[#8e2a2b]">5日目・特別査問イベント</div>
                     <h3 className="font-serif font-black text-base text-[#1e4a50]">内通者告発（現在 {visibleAdvs.length}/6 名）</h3>
                   </div>
+                  <div className="mb-2 px-2.5 py-1.5 rounded-xl bg-[#efe3c6] border border-[#c8b89b] text-[9.5px] leading-snug text-[#4a3525] space-y-0.5 shrink-0">
+                    <div><span className="font-black text-[#8e2a2b]">・内通者を放置すると：</span>不審案件へ送った際に工作で<strong>強制大失敗</strong>（負傷・信用-1・本部の目+1／茶菓子や守り手も無効）。</div>
+                    <div><span className="font-black text-[#1e4a50]">・告発的中：</span>報奨+30G・本部の目-1・A級助っ人加入（<strong>相棒枠の摘発なら特別報奨+30G＆残された相棒と新戦友結成・信用回復</strong>）。</div>
+                    <div><span className="font-black text-[#7a644e]">・冤罪／見送り：</span>無実なら離脱＆信用-1・目+1 ／ 見送りならペナルティなし（内通者は残留）。</div>
+                  </div>
                   <div className="space-y-1.5 overflow-y-auto flex-1 pr-0.5 mb-2.5">
-                    {visibleAdvs.map((adv) => (
-                      <button key={adv.id} onClick={() => resolveAccusation(adv.id)} className="w-full p-2 rounded-xl bg-[#efe3c6] hover:bg-[#e5d5b3] border border-[#c8b89b] text-left flex items-center justify-between gap-2 transition">
-                        <div className="min-w-0">
-                          <div className="text-xs font-black truncate">[{adv.role}] {adv.name} ({adv.rank}・{adv.fee}G)</div>
-                          <div className="text-[9.5px] text-[#6e5844] truncate">{adv.inspected ? (adv.hidden ? `素性確認済：${HIDDEN_TRAITS[adv.hidden]?.label}` : "素性確認済：裏表なし") : "素性未確認"}</div>
-                        </div>
-                        <span className="px-2 py-1 rounded bg-[#8e2a2b] text-[#f5ecd7] text-[10px] font-black shrink-0">告発する</span>
-                      </button>
-                    ))}
+                    {visibleAdvs.map((adv) => {
+                      const pObj = adv.pair ? rosterMap[adv.pair] : null;
+                      return (
+                        <button key={adv.id} onClick={() => resolveAccusation(adv.id)} className="w-full p-2 rounded-xl bg-[#efe3c6] hover:bg-[#e5d5b3] border border-[#c8b89b] text-left flex items-center justify-between gap-2 transition">
+                          <div className="min-w-0">
+                            <div className="text-xs font-black truncate flex items-center gap-1">
+                              <span>[{adv.role}] {adv.name} ({adv.rank}・{adv.fee}G)</span>
+                              {pObj && (
+                                <span className="px-1 py-0.2 rounded bg-[#b88a3b]/25 border border-[#b88a3b]/70 text-[#5c4218] text-[8.5px] font-black shrink-0">
+                                  {adv.pairLabel || "相棒"}:{pObj.name}
+                                </span>
+                              )}
+                            </div>
+                            <div className={`text-[9.5px] truncate ${adv.inspected && adv.hidden === "collusion" ? "text-[#8e2a2b] font-black" : "text-[#6e5844]"}`}>
+                              {adv.inspected ? (adv.hidden ? `素性確認済：${HIDDEN_TRAITS[adv.hidden]?.label}` : "素性確認済：裏表なし") : "素性未確認"}
+                            </div>
+                          </div>
+                          <span className="px-2 py-1 rounded bg-[#8e2a2b] text-[#f5ecd7] text-[10px] font-black shrink-0">告発する</span>
+                        </button>
+                      );
+                    })}
                   </div>
                   <button onClick={() => resolveAccusation("skip")} className="w-full min-h-[38px] rounded-xl bg-[#2e231c] text-[#f5ecd7] text-xs font-black shrink-0">告発しない（見送る）</button>
                 </div>
