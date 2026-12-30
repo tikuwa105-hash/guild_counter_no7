@@ -1672,20 +1672,27 @@ function GameApp() {
     }
     if (!allSkippedToday && shadyHandled === 0 && failsToday === 0 && nextEye > 0) pushEye(hasAuditMirror ? "平穏営業・写し提出（監視が大きく緩む）" : "平穏営業（監視が緩む）", hasAuditMirror ? -2 : -1);
 
-    const endGold = Math.max(0, gold + dGold);
+    const rawEndGold = gold + dGold;
+    const shortfall = rawEndGold < 0 ? Math.abs(rawEndGold) : 0;
+    const endGold = Math.max(0, rawEndGold);
+    if (shortfall > 0) {
+      nextCredit = Math.max(0, nextCredit - 1);
+      setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock();
+      scheduleTimer(() => foley.crackGlass(), 320);
+    }
     setRoster((prev) => prev.map((a) => (rPatch[a.id] ? { ...a, ...rPatch[a.id] } : !dispatchedSet.has(a.id) ? { ...a, status: a.status === "injured" ? "tired" : "fresh" } : a)));
     setEyeBefore(prevEye); setEye(nextEye); setEyeLog(log);
     if (nextEye !== prevEye) foley.eyePulse(nextEye > prevEye);
     setGold(endGold); setNetRevenue((r) => r + dNet); setCredit(nextCredit); setRepairsUsed(nextRepairs);
-    setRecords(nextRecords); setDayBonuses(bonuses); setDaySummary({ upkeep: todayUpkeep, dayNet: dGold, endGold }); setReportRows(rows); setRevealedCount(0);
+    setRecords(nextRecords); setDayBonuses(bonuses); setDaySummary({ upkeep: todayUpkeep, dayNet: dGold, endGold, shortfall }); setReportRows(rows); setRevealedCount(0);
     setEveningStory(getEveningStory({
-      modeId, day, maxDays, recordsCount: nextRecords.length, eye: nextEye, credit: nextCredit, failsToday,
+      modeId, day, maxDays, recordsCount: nextRecords.length, eye: nextEye, credit: nextCredit, failsToday: failsToday + (shortfall > 0 ? 1 : 0),
     }));
     setStats((st) => ({
       ...st, greatWins: st.greatWins + greatToday, solved: st.solved + solvedToday, fails: st.fails + failsToday,
       injuredTotal: st.injuredTotal + injuredToday, garethMiyuWon: st.garethMiyuWon || garethMiyuWon,
       finalCleared: st.finalCleared || finalCleared, finalDeclined: st.finalDeclined || finalDeclined,
-      earlyCause: nextCredit <= 0 ? (collusionHit ? "X04" : allSkippedToday ? "X05" : day <= 3 ? "X01" : injuredToday >= 1 ? "X03" : "X06") : st.earlyCause,
+      earlyCause: nextCredit <= 0 ? (collusionHit ? "X04" : allSkippedToday ? "X05" : shortfall > 0 ? "X02" : day <= 3 ? "X01" : injuredToday >= 1 ? "X03" : "X06") : st.earlyCause,
     }));
     if (clearedRareBatch.length > 0) {
       persistRareCodex((prev) => {
@@ -2019,7 +2026,7 @@ function GameApp() {
                 ))}
               </span>
               <div className="flex items-center gap-1.5">
-                {!isTut && todayUpkeep > 0 && <span title="営業終了時に差し引かれる本部納付金（窓口運営費）" className="px-1.5 py-0.5 rounded bg-[#2b2019] border border-[#5a4637] text-[#e6c786] text-[9px]">納付 -{todayUpkeep}G</span>}
+                {!isTut && todayUpkeep > 0 && <span title="営業終了時に差し引かれる本部納付金（窓口運営費）。精算後に資金がマイナスになると納付未達で信用印 -1（残高は0Gで再出発）" className="px-1.5 py-0.5 rounded bg-[#2b2019] border border-[#5a4637] text-[#e6c786] text-[9px]">納付 -{todayUpkeep}G</span>}
                 {keenHitsToday > 0 && <span className="px-1.5 py-0.5 rounded bg-[#1e4a50] text-[#f5ecd7] text-[9px]">慧眼 {keenHitsToday}</span>}
                 {relics.length > 0 && <button onClick={() => setModal("relics")} className="px-1.5 py-0.5 rounded bg-[#b88a3b]/20 border border-[#b88a3b]/50 text-[#f2d086] text-[9px]">備品 {relics.length}</button>}
                 <button onClick={() => setModal("records")} className="px-1.5 py-0.5 rounded bg-[#2b2019] border border-[#4a372a] text-[#cbb899] text-[9px]">証拠 {records.length}</button>
@@ -2457,6 +2464,9 @@ function GameApp() {
                     <div><span className="font-black text-[#8e2a2b]">・正規窓口：</span>第7窓口（第2・3・9などは偽造・混入）</div>
                     <div><span className="font-black text-[#8e2a2b]">・番号帯：</span>本日 {day}日目 → <strong>{day}00番台</strong></div>
                     <div><span className="font-black text-[#8e2a2b]">・指定条件：</span>依頼文に1名のみ／2名必須／個人指名／役割指定がある場合、違反すると契約破棄。守って成功すると指定手当+10G＆信頼▲</div>
+                    {!isTut && todayUpkeep > 0 && (
+                      <div><span className="font-black text-[#8e2a2b]">・本部納付金：</span>締切時に運営費（本日 <strong>{todayUpkeep}G</strong>）を精算。資金不足で赤字になると<strong>納付未達で信用印 -1</strong>（残高は0Gで翌朝へ）。</div>
+                    )}
                     <div className="grid grid-cols-5 gap-1 text-center text-[8.5px]">
                       {Object.entries(RANK_REWARD_RANGES).map(([rank, [lo, hi]]) => (
                         <div key={rank} className="bg-[#efe3c6] rounded px-1 py-0.5 border border-[#d4c4a6]/80">
@@ -2633,7 +2643,7 @@ function GameApp() {
             )}
 
             {revealedCount >= reportRows.length && daySummary && (
-              <div className="mb-2 p-2.5 rounded-xl bg-[#211914] border border-[#5a4637] text-[10.5px] font-bold space-y-1">
+              <div className={`mb-2 p-2.5 rounded-xl border text-[10.5px] font-bold space-y-1 ${daySummary.shortfall > 0 ? "bg-[#8e2a2b]/25 border-[#8e2a2b]" : "bg-[#211914] border-[#5a4637]"}`}>
                 {daySummary.upkeep > 0 && (
                   <div className="flex items-center justify-between text-[#e6c786]">
                     <span>本部納付金（第{day}日・窓口運営費）</span>
@@ -2646,6 +2656,11 @@ function GameApp() {
                     {daySummary.dayNet >= 0 ? `+${daySummary.dayNet}G` : `${daySummary.dayNet}G`}
                   </span>
                 </div>
+                {daySummary.shortfall > 0 && (
+                  <div className="pt-1 border-t border-[#8e2a2b]/50 text-[10px] font-black text-[#fca5a5]">
+                    ⚠ 納付未達（資金不足 -{daySummary.shortfall}G）：信用印 -1（残高は0Gで翌朝へ再出発）
+                  </div>
+                )}
               </div>
             )}
 
