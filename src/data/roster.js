@@ -1292,7 +1292,7 @@ export function evaluateParty(q, advs, relics, eye = 0) {
   const isBondedPair = advs.length >= 2 && advs[0].pair === advs[1].id;
   if (isBondedPair) synergy += 1;
 
-  let bonus = 0;
+  let bonus = advs.length === 1 && relics.includes("compass") ? 1 : 0;
   let pen = 0;
   let collusion = false;
   let sticky = false;
@@ -1337,5 +1337,102 @@ export function evaluateParty(q, advs, relics, eye = 0) {
     noPartnerFatigue: advs.some((a) => a.hidden === "caring"),
     caringIds: advs.filter((a) => a.hidden === "caring").map((a) => a.id),
     noSelfFatigue: q.supplies.includes("tonic_buff"),
+  };
+}
+
+/**
+ * 表向きの見立て（余裕／堅実／五分／無謀）を返す。
+ * ※ プレイヤーに見えている情報のみで計算する（未開示の危険タグ・未確認の隠れ素性・
+ *    内通者工作・指定条件違反・未開示の陽動/不審は一切含めない）。
+ */
+export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
+  if (!q || !Array.isArray(advs) || advs.length === 0) return null;
+
+  const visibleTags = (q.revealedTags || []).filter((t) => t !== q.preppedTag);
+  const unhandled = visibleTags.filter(
+    (t) => DANGER_TAGS[t] && !advs.some((a) => (a.traits || []).includes(DANGER_TAGS[t].trait))
+  );
+
+  const effRanks = advs.map((a) => {
+    let r = rankVal(a.rank);
+    if (a.inspected) {
+      if (a.hidden === "hidden_ace") r += 2;
+      if (a.hidden === "fraud") r = Math.max(1, r - 2);
+    }
+    if (a.status === "tired") r = Math.max(1, r - 1);
+    return r;
+  });
+
+  const mainR = Math.max(...effRanks);
+  const partnerBonus = advs.length >= 2 ? Math.max(1, Math.floor(Math.min(...effRanks) / 2)) : 0;
+  let synergy = advs.length >= 2 ? 1 + (relics.includes("rulebook") ? 1 : 0) : 0;
+  if (advs.length >= 2 && advs.some((a) => a.inspected && a.hidden === "caring")) synergy += 1;
+  const isBondedPair = advs.length >= 2 && advs[0].pair === advs[1].id;
+  if (isBondedPair) synergy += 1;
+
+  let bonus = advs.length === 1 && relics.includes("compass") ? 1 : 0;
+  let pen = 0;
+
+  advs.forEach((a) => {
+    if (!a.inspected) return;
+    if (a.hidden === "local_sense" && a.home === q.area) bonus += 1;
+    if (a.hidden === "late_bloom" && a.trust >= 2) bonus += a.trust >= 3 ? 2 : 1;
+    if (a.hidden === "lone_wolf") {
+      if (advs.length === 1) bonus += 1;
+      else pen += 1;
+    }
+    if (a.hidden === "perfectionist") {
+      if (q.inspected) bonus += 1;
+      else pen += 1;
+    }
+    if (a.hidden === "old_wound" && (visibleTags.includes("strong") || visibleTags.length >= 2)) {
+      pen += 2;
+    }
+  });
+
+  const gear = (q.supplies || []).includes("gear") ? 2 : 0;
+  const tonic = (q.supplies || []).includes("tonic_buff") ? 1 : 0;
+  const trustBonus = advs.some((a) => a.trust >= 3) ? 1 : 0;
+  const eyePressure = eye >= 4 && (q.shadyRevealed || q.baitRevealed) ? 1 : 0;
+  const shownRank = q.baitRevealed && q.trueBaitRank ? q.trueBaitRank : q.rank;
+
+  const V = mainR + partnerBonus + synergy + bonus + gear + tonic + trustBonus;
+  const T = rankVal(shownRank) + unhandled.length * 2 + pen + eyePressure;
+  const margin = V - T;
+  const hasUnknowns = !q.inspected || advs.some((a) => !a.inspected);
+
+  if (margin >= 2) {
+    return {
+      tier: "easy",
+      label: "余裕",
+      margin,
+      hasUnknowns,
+      cls: "bg-[#1e4a50] text-[#5eead4] border border-[#2dd4bf]/60",
+    };
+  }
+  if (margin === 1) {
+    return {
+      tier: "solid",
+      label: "堅実",
+      margin,
+      hasUnknowns,
+      cls: "bg-[#256d49] text-[#f5ecd7] border border-[#48a878]/60",
+    };
+  }
+  if (margin === 0) {
+    return {
+      tier: "even",
+      label: "五分",
+      margin,
+      hasUnknowns,
+      cls: "bg-[#b88a3b]/30 text-[#5c3a0e] border border-[#b88a3b]",
+    };
+  }
+  return {
+    tier: "reckless",
+    label: "無謀",
+    margin,
+    hasUnknowns,
+    cls: "bg-[#8e2a2b] text-[#f5ecd7] border border-[#f87171]/60",
   };
 }
