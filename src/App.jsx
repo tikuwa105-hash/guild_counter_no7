@@ -32,9 +32,10 @@ import {
 import {
   HIDDEN_TRAITS,
   buildCampaignCast,
+  createAceAdventurer,
   evaluateParty,
-  generateUniqueAdvName,
   getAdvMemoryLine,
+  getAdvTonicLine,
 } from "./data/roster";
 import TitleScreen from "./components/TitleScreen";
 import SceneCard from "./components/SceneCard";
@@ -463,16 +464,13 @@ function GameApp() {
   const [pendingEnding, setPendingEnding] = useState(null);
 
   const [ap, setAp] = useState(3);
+  const [maxAp, setMaxAp] = useState(3);
   const [suppliesToday, setSuppliesToday] = useState([]);
   const [keenHitsToday, setKeenHitsToday] = useState(0);
-  const [keenStreakToday, setKeenStreakToday] = useState(0);
-  const [maxStreakToday, setMaxStreakToday] = useState(0);
   const [missCountToday, setMissCountToday] = useState(0);
-  const morningComboNoteRef = useRef(null);
   const magnifierHitsRef = useRef(0);
   const usedRareIdsRef = useRef(new Set());
   const accusationPendingRef = useRef(false);
-  const [reportTitles, setReportTitles] = useState([]);
   const [quests, setQuests] = useState([]);
   const [selIdx, setSelIdx] = useState(0);
   const [inspectMode, setInspectMode] = useState(false);
@@ -766,8 +764,10 @@ function GameApp() {
       });
     }
 
+    const startAp = !isTutNow && curEye >= 5 ? 2 : 3;
     setDay(nextDay);
-    setAp(3);
+    setMaxAp(startAp);
+    setAp(startAp);
     setSuppliesToday([]);
     setSummonedIds([]);
     setInspectMode(false);
@@ -779,8 +779,6 @@ function GameApp() {
     setModal(null);
     clearCardEffects();
     setKeenHitsToday(0);
-    setKeenStreakToday(0);
-    setMaxStreakToday(0);
     setMissCountToday(0);
     magnifierHitsRef.current = 0;
     setQuests(qs);
@@ -788,10 +786,7 @@ function GameApp() {
 
     const morning = getMorningStory(mId, nextDay, { totalClears: curClears || 0 });
     const firstLine = morning.lines?.[0] || { speaker: "クロエ", mood: "normal", text: "" };
-    const comboNote = morningComboNoteRef.current;
-    const comboSuffix = comboNote ? `（${comboNote}）` : "";
-    updateMsg(firstLine.speaker, firstLine.mood, `${firstLine.text}${comboSuffix}`, firstLine.mood === "shock");
-    morningComboNoteRef.current = null;
+    updateMsg(firstLine.speaker, firstLine.mood, firstLine.text, firstLine.mood === "shock");
 
     const shouldAccuse = !isTutNow && nextDay === 5 && !accDoneNow && partyCount >= 2;
     if (!isTutNow && morning.sceneKey) {
@@ -828,7 +823,7 @@ function GameApp() {
     setRecords([]); setRelics([]);
     setRoster(initRoster); setCoreIds(cIds); setReserveIds(rIds); setSummonedIds([]); setUnlockedReserveIds([]);
     setAccusationDone(false); setAccusationOpen(false); setAccusationResult(null); setPendingEnding(null);
-    morningComboNoteRef.current = null; setReportTitles([]);
+    setMaxAp(3);
     magnifierHitsRef.current = 0;
     usedRareIdsRef.current = new Set();
     accusationPendingRef.current = false;
@@ -844,14 +839,14 @@ function GameApp() {
   const startTutorial = () => {
     foley.paperFlip();
     const tRoster = [
-      { id: "t_lina", name: "リナ", role: "薬", rank: "D", fee: 9, traits: ["毒耐"], home: "王都郊外", hidden: "connected", inspected: false, status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「毒の匂いはすぐ分かるわ。任せて」" },
-      { id: "t_gareth", name: "ガレス", role: "盾", rank: "B", fee: 22, traits: ["対強"], home: "北坑道", hidden: null, inspected: false, status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「盾なら任せろ。若い連中に無理はさせん」" },
-      { id: "t_cecil", name: "セシル", role: "斥", rank: "D", fee: 11, traits: ["暗視"], home: "港湾", hidden: "fraud", inspected: false, status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「夜道と裏口なら、俺の庭みたいなもんだ」" },
-      { id: "t_iris", name: "イリス", role: "祈", rank: "C", fee: 13, traits: ["浄化"], home: "教会区", hidden: null, inspected: false, status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「穢れを祓うのが私の務めですから」" },
+      { id: "t_lina", name: "リナ", persona: "f_ane", role: "薬", rank: "D", fee: 9, traits: ["毒耐"], home: "王都郊外", hidden: "connected", inspected: false, status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「毒の匂いはすぐ分かるわ。任せて」" },
+      { id: "t_gareth", name: "ガレス", persona: "m_bold", role: "盾", rank: "B", fee: 22, traits: ["対強"], home: "北坑道", hidden: null, inspected: false, status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「盾なら任せろ。若い連中に無理はさせん」" },
+      { id: "t_cecil", name: "セシル", persona: "m_cool", role: "斥", rank: "D", fee: 11, traits: ["暗視"], home: "港湾", hidden: "fraud", inspected: false, status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「夜道と裏口なら、俺の庭みたいなもんだ」" },
+      { id: "t_iris", name: "イリス", persona: "f_polite", role: "祈", rank: "C", fee: 13, traits: ["浄化"], home: "教会区", hidden: null, inspected: false, status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「穢れを祓うのが私の務めですから」" },
     ];
     setIsTut(true); setTutStep(1); setModeId("main"); setDiffRank(1);
-    setDay(1); setMaxDays(7); setGold(140); setCredit(4); setMaxCredit(4); setEye(0); setAp(3);
-    setSuppliesToday([]); setRelics([]); setRecords([]); setKeenHitsToday(0); setKeenStreakToday(0); setMaxStreakToday(0); setMissCountToday(0); morningComboNoteRef.current = null; setReportTitles([]); magnifierHitsRef.current = 0; usedRareIdsRef.current = new Set(); accusationPendingRef.current = false;
+    setDay(1); setMaxDays(7); setGold(140); setCredit(4); setMaxCredit(4); setEye(0); setMaxAp(3); setAp(3);
+    setSuppliesToday([]); setRelics([]); setRecords([]); setKeenHitsToday(0); setMissCountToday(0); magnifierHitsRef.current = 0; usedRareIdsRef.current = new Set(); accusationPendingRef.current = false;
     setSceneModal(null); setEveningStory(null);
     setInspectMode(false); setSupplyOpen(false); setTonicOpen(false); setRulesOpen(false); setModal(null);
     clearCardEffects();
@@ -946,11 +941,6 @@ function GameApp() {
       setNetRevenue((r) => r + 10 + (magBonus ? 10 : 0));
       if (magBonus) foley.coinClink();
       setKeenHitsToday((c) => c + 1);
-      setKeenStreakToday((s) => {
-        const nextS = s + 1;
-        setMaxStreakToday((m) => Math.max(m, nextS));
-        return nextS;
-      });
       setStats((s) => ({ ...s, keenTotal: s.keenTotal + 1 }));
 
       setQuests((prev) => prev.map((q, i) => {
@@ -1068,11 +1058,6 @@ function GameApp() {
       }));
 
       setKeenHitsToday((c) => c + 1);
-      setKeenStreakToday((s) => {
-        const nextS = s + 1;
-        setMaxStreakToday((m) => Math.max(m, nextS));
-        return nextS;
-      });
       setStats((s) => ({ ...s, keenTotal: s.keenTotal + 1 }));
       if (magBonus) { setGold((g) => g + 10); setNetRevenue((r) => r + 10); foley.coinClink(); }
 
@@ -1112,7 +1097,6 @@ function GameApp() {
     } else {
       foley.spotMiss(); triggerCardShake(); showFloat("見誤り・直接検分終了", "#f87171");
       setMissCountToday((m) => m + 1);
-      setKeenStreakToday(0);
       setQuests((prev) => prev.map((q, i) => (i === selIdx ? {
         ...q, missCount: (q.missCount || 0) + 1,
         missedZones: (q.missedZones || []).includes(zoneKey) ? q.missedZones : [...(q.missedZones || []), zoneKey],
@@ -1211,16 +1195,9 @@ function GameApp() {
     if (target.hidden === "collusion") {
       foley.fanfare();
       const bonusGold = 30;
-      const aceId = `ace_${Date.now().toString(36)}`;
-      const aceAdv = {
-        id: aceId, name: generateUniqueAdvName(new Set(roster.map((a) => a.name))),
-        role: "剣", rank: "A", fee: 18, traits: ["対強", "暗視"], home: "北坑道",
-        pair: null, pairLabel: null, line: "「摘発の協力、礼を言う。ここからは俺も力を貸そう」",
-        duoLine: "「背中合わせでいけば、どんな罠も抜けてみせる」", hidden: "hidden_ace",
-        inspected: true, status: "fresh", trust: 2, guardianUsed: false, lastOutcome: "great", treatedByPotion: false,
-      };
+      const aceAdv = createAceAdventurer(new Set(roster.map((a) => a.name)));
       setRoster((prev) => [...prev.filter((a) => a.id !== target.id), aceAdv]);
-      setCoreIds((prev) => [...prev.filter((id) => id !== target.id), aceId]);
+      setCoreIds((prev) => [...prev.filter((id) => id !== target.id), aceAdv.id]);
       setUnlockedReserveIds((prev) => prev.filter((id) => id !== target.id));
       setSummonedIds((prev) => prev.filter((id) => id !== target.id));
       setQuests((prev) => prev.map((q) => ({ ...q, assignedIds: q.assignedIds.filter((id) => id !== target.id) })));
@@ -1271,7 +1248,7 @@ function GameApp() {
     foley.potionFizz(); setGold((g) => g - cost); setNetRevenue((r) => r - cost); setSuppliesToday((p) => [...p, "tonic"]);
     setRoster((prev) => prev.map((a) => (a.id === id ? { ...a, status: "fresh", treatedByPotion: true } : a)));
     setTonicOpen(false); setSupplyOpen(false); showFloat("+全快", "#48a878");
-    updateMsg(target.name, "soft", "「助かった……！ これで今日も現場に出られる」", false);
+    updateMsg(target.name, "soft", getAdvTonicLine(target), false);
   };
 
   const toggleDecline = () => {
@@ -1303,7 +1280,7 @@ function GameApp() {
       if (isTut && tutStep === 6) setTutStep(7);
       return;
     }
-    if (adv.status === "injured") { foley.paperFlip(); updateMsg(adv.name, "warn", getAdvMemoryLine(adv, null), false); return; }
+    if (adv.status === "injured") { foley.paperFlip(); updateMsg(adv.name, "warn", getAdvMemoryLine(adv, null, activeQuest, { day, isTut }), false); return; }
     if (!activeQuest || activeQuest.declined) return;
     const otherIdx = findQuestOfAdv(adv.id);
     if (otherIdx !== -1 && otherIdx !== selIdx) return;
@@ -1316,7 +1293,7 @@ function GameApp() {
     if (activeQuest.assignedIds.length >= 2) return;
     foley.assignPop(activeQuest.assignedIds.length + 1);
     const partner = activeQuest.assignedIds.length === 1 ? rosterMap[activeQuest.assignedIds[0]] : null;
-    updateMsg(adv.name, "normal", getAdvMemoryLine(adv, partner), false);
+    updateMsg(adv.name, "normal", getAdvMemoryLine(adv, partner, activeQuest, { day, isTut }), false);
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, assignedIds: [...q.assignedIds, adv.id] } : q)));
     if (isTut && tutStep === 5) setTutStep(6);
   };
@@ -1341,6 +1318,9 @@ function GameApp() {
     let shadyHandled = 0, failsToday = 0, greatToday = 0, solvedToday = 0, injuredToday = 0;
     let garethMiyuWon = false, finalCleared = false, finalDeclined = false, collusionHit = false;
     const allow = (prevEye >= 4 ? 30 : prevEye >= 2 ? 15 : 0) + (prevEye >= 2 && relics.includes("sealbox") ? 15 : 0);
+    const eyePenExtra = prevEye >= 4 ? 15 : prevEye === 3 ? 10 : prevEye === 2 ? 5 : 0;
+    const uninspectedShadyFine = prevEye >= 4 ? 30 : prevEye === 3 ? 25 : prevEye === 2 ? 15 : 0;
+    const uninspectedShadyCreditLoss = prevEye >= 4;
     const dispatchedSet = new Set();
     const clearedRareBatch = [];
     const prevClearedRareSet = new Set(rareCodexRef.current?.cleared || []);
@@ -1369,7 +1349,7 @@ function GameApp() {
 
       const advs = q.assignedIds.map((id) => rosterMap[id]).filter(Boolean);
       advs.forEach((a) => dispatchedSet.add(a.id));
-      const ev = evaluateParty(q, advs, relics);
+      const ev = evaluateParty(q, advs, relics, prevEye);
       const calcAdvFee = (a) => {
         let f = a.fee;
         if (a.hidden === "thrifty") f = Math.max(3, Math.floor(f / 2));
@@ -1383,7 +1363,7 @@ function GameApp() {
       const reqCheck = checkDispatchRequirement(q.dispatchReq, advs);
       if (q.dispatchReq && !reqCheck.ok) {
         failsToday++;
-        const pen = 20;
+        const pen = 20 + eyePenExtra;
         const net = -pen - totalFee;
         dGold += net; dNet += net;
         nextCredit = Math.max(0, nextCredit - 1);
@@ -1393,7 +1373,7 @@ function GameApp() {
           q,
           advs,
           stamp: "契約違反",
-          payLine: `報酬 0G（違約賠償 -${pen}G）`,
+          payLine: eyePenExtra > 0 ? `報酬 0G（違約賠償 -${pen}G・目+${eyePenExtra}G）` : `報酬 0G（違約賠償 -${pen}G）`,
           feeLine,
           net,
           note: reqCheck.reason,
@@ -1407,27 +1387,40 @@ function GameApp() {
             const isGreat = ev.margin >= 2;
             if (isGreat) greatToday++;
             solvedToday++;
+            const uninspectedShady = !q.baitRevealed && !q.shadyRevealed && q.isShady;
+            const auditFine = uninspectedShady ? uninspectedShadyFine : 0;
             const gross = q.trueBaitReward + (isGreat ? 20 : 0) + (ev.proFinisher ? 20 : 0) + (q.shadyRevealed ? allow : 0) - (ev.sticky ? 15 : 0);
-            const net = gross - totalFee;
+            const net = gross - auditFine - totalFee;
             dGold += net; dNet += net;
             if (q.baitRevealed) { shadyHandled++; nextRecords.push(`証拠：隠れ報奨（${q.title}）`); pushEye("隠れ報奨案件の突破", 1); }
-            else if (q.isShady) { shadyHandled++; pushEye("未検分の不審案件を通過", 1); }
+            else if (q.isShady) {
+              shadyHandled++; pushEye("未検分の不審案件を通過", 1);
+              if (uninspectedShadyCreditLoss) {
+                nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock();
+              }
+            }
             const boostTrustGain = 1 + (ev.hasHush ? 1 : 0);
             const boostTags = [];
             if (isGreat && ev.proFinisher) boostTags.push("仕事人+20G");
             if (ev.sticky) boostTags.push("手癖-15G");
             if (ev.hasHush) boostTags.push("茶菓子で信頼▲");
+            if (auditFine > 0) boostTags.push(uninspectedShadyCreditLoss ? `未検分査察罰金-${auditFine}G・信用印-1` : `未検分査察罰金-${auditFine}G`);
             const boostSuffix = boostTags.length > 0 ? `（${boostTags.join("／")}）` : "";
             advs.forEach((a) => {
               const savedByCaring = ev.caringIds?.some((cid) => cid !== a.id);
               const stayFresh = ev.noSelfFatigue || a.hidden === "iron_lungs" || savedByCaring;
               patchAdv(a.id, { status: stayFresh ? "fresh" : "tired", trust: clamp(a.trust + boostTrustGain, 0, 3), lastOutcome: isGreat ? "great" : "ok", treatedByPotion: false });
             });
-            return { q, advs, stamp: "隠れ報奨", payLine: `表示 ${q.reward}G → 実額 +${gross}G`, feeLine, net, note: (isGreat ? "実力で押し切り、上乗せ手当まで満額回収した！" : "裏口の手当が上乗せされ実報酬が伸びた。") + boostSuffix };
+            return {
+              q, advs, stamp: "隠れ報奨",
+              payLine: auditFine > 0 ? `実額 +${gross}G（査察罰金 -${auditFine}G）` : `表示 ${q.reward}G → 実額 +${gross}G`,
+              feeLine, net,
+              note: (isGreat ? "実力で押し切り、上乗せ手当まで満額回収した！" : "裏口の手当が上乗せされ実報酬が伸びた。") + boostSuffix,
+            };
           }
           failsToday++;
           const isCrit = ev.margin <= -3 || ev.collusion;
-          const pen = Math.round((isCrit ? 32 : 20) * (ev.hasHush && !ev.collusion ? 0.5 : 1));
+          const pen = Math.round(((isCrit ? 32 : 20) + eyePenExtra) * (ev.hasHush && !ev.collusion ? 0.5 : 1));
           const net = -pen - totalFee; dGold += net; dNet += net;
           if (ev.collusion) { collusionHit = true; pushEye("商会の内通工作", 1); }
           const blocked = (ev.hasHush || ev.hasGuardian) && !ev.collusion;
@@ -1438,7 +1431,12 @@ function GameApp() {
             if (ev.hasGuardian && !ev.hasHush) { const g = advs.find((a) => a.hidden === "guardian" && !a.guardianUsed); if (g) patchAdv(g.id, { guardianUsed: true }); }
             advs.forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close" }));
           }
-          return { q, advs, stamp: isCrit ? "大失敗" : "失敗", payLine: `報酬 0G（賠償 -${pen}G）`, feeLine, net, note: ev.collusion ? "内通者に工作された。" : blocked ? "備えで負傷と信用割れを防いだ。" : "隠れ報奨に挑んだが戦力が足りず撤退した。" };
+          return {
+            q, advs, stamp: isCrit ? "大失敗" : "失敗",
+            payLine: eyePenExtra > 0 ? `報酬 0G（賠償 -${pen}G・監視圧込）` : `報酬 0G（賠償 -${pen}G）`,
+            feeLine, net,
+            note: ev.collusion ? "内通者に工作された。" : blocked ? "備えで負傷と信用割れを防いだ。" : "隠れ報奨に挑んだが戦力が足りず撤退した。",
+          };
         }
         const hasAce = advs.some((a) => a.rank === "B" || a.rank === "A");
         const net = q.trueBaitReward - totalFee;
@@ -1459,23 +1457,32 @@ function GameApp() {
 
       const reqBonus = q.dispatchReq ? 10 : 0;
       const trustGain = (q.dispatchReq ? 2 : 1) + (ev.hasHush ? 1 : 0);
-      const makeBonusSuffix = (isGreat) => {
+      const makeBonusSuffix = (isGreat, auditFine = 0, auditCreditLoss = false) => {
         const tags = [];
         if (reqBonus > 0) tags.push(`手当+${reqBonus}G・信頼▲`);
         if (isGreat && ev.proFinisher) tags.push("仕事人+20G");
         if (ev.sticky) tags.push("手癖-15G");
         if (ev.hasHush) tags.push("茶菓子で信頼▲");
+        if (auditFine > 0) tags.push(auditCreditLoss ? `未検分査察罰金-${auditFine}G・信用印-1` : `未検分査察罰金-${auditFine}G`);
         return tags.length > 0 ? `（${tags.join("／")}）` : "";
       };
 
       if (ev.margin >= 2) {
         greatToday++; solvedToday++; if (q.isFinal) finalCleared = true;
+        const uninspectedShady = !q.shadyRevealed && q.isShady;
+        const auditFine = uninspectedShady ? uninspectedShadyFine : 0;
+        const auditCreditLoss = uninspectedShady && uninspectedShadyCreditLoss;
         const gross = q.reward + 20 + reqBonus + (ev.proFinisher ? 20 : 0) + (q.shadyRevealed ? allow : 0) - (ev.sticky ? 15 : 0);
-        const net = gross - totalFee; dGold += net; dNet += net;
+        const net = gross - auditFine - totalFee; dGold += net; dNet += net;
         if (q.shadyRevealed) {
           shadyHandled++; nextRecords.push(`証拠：${q.title}`); pushEye("不審あり案件の突破", 1);
           if (!repairedToday && nextRepairs < 2 && nextCredit < maxCredit) { nextCredit++; nextRepairs++; repairedToday = true; }
-        } else if (q.isShady) { shadyHandled++; pushEye("未検分の不審案件を通過", 1); }
+        } else if (q.isShady) {
+          shadyHandled++; pushEye("未検分の不審案件を通過", 1);
+          if (auditCreditLoss) {
+            nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock();
+          }
+        }
         advs.forEach((a) => {
           const savedByCaring = ev.caringIds?.some((cid) => cid !== a.id);
           const stayFresh = ev.noSelfFatigue || a.hidden === "iron_lungs" || savedByCaring;
@@ -1487,19 +1494,31 @@ function GameApp() {
           q,
           advs,
           stamp: "大成功",
-          payLine: reqBonus > 0 ? `依頼報酬 +${gross}G（指定手当+${reqBonus}G込）` : `依頼報酬 +${gross}G`,
+          payLine: auditFine > 0
+            ? `依頼報酬 +${gross}G（査察罰金 -${auditFine}G）`
+            : reqBonus > 0
+            ? `依頼報酬 +${gross}G（指定手当+${reqBonus}G込）`
+            : `依頼報酬 +${gross}G`,
           feeLine,
           net,
           rareNewlyCleared: isNewRare,
-          note: (reqBonus > 0 ? "見事な段取りで指定条件まで完遂した！" : "見事な段取りで完遂した！") + makeBonusSuffix(true),
+          note: (reqBonus > 0 ? "見事な段取りで指定条件まで完遂した！" : "見事な段取りで完遂した！") + makeBonusSuffix(true, auditFine, auditCreditLoss),
         };
       }
       if (ev.margin >= 0) {
         solvedToday++; if (q.isFinal) finalCleared = true;
+        const uninspectedShady = !q.shadyRevealed && q.isShady;
+        const auditFine = uninspectedShady ? uninspectedShadyFine : 0;
+        const auditCreditLoss = uninspectedShady && uninspectedShadyCreditLoss;
         const gross = q.reward + reqBonus + (q.shadyRevealed ? allow : 0) - (ev.sticky ? 15 : 0);
-        const net = gross - totalFee; dGold += net; dNet += net;
+        const net = gross - auditFine - totalFee; dGold += net; dNet += net;
         if (q.shadyRevealed) { shadyHandled++; nextRecords.push(`証拠：${q.title}`); pushEye("不審あり案件の突破", 1); }
-        else if (q.isShady) { shadyHandled++; pushEye("未検分の不審案件を通過", 1); }
+        else if (q.isShady) {
+          shadyHandled++; pushEye("未検分の不審案件を通過", 1);
+          if (auditCreditLoss) {
+            nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock();
+          }
+        }
         advs.forEach((a) => {
           const savedByCaring = ev.caringIds?.some((cid) => cid !== a.id);
           const stayFresh = ev.noSelfFatigue || (a.hidden === "iron_lungs" && Math.random() < 0.55) || savedByCaring;
@@ -1511,19 +1530,23 @@ function GameApp() {
           q,
           advs,
           stamp: "成功",
-          payLine: reqBonus > 0 ? `依頼報酬 +${gross}G（指定手当+${reqBonus}G込）` : `依頼報酬 +${gross}G`,
+          payLine: auditFine > 0
+            ? `依頼報酬 +${gross}G（査察罰金 -${auditFine}G）`
+            : reqBonus > 0
+            ? `依頼報酬 +${gross}G（指定手当+${reqBonus}G込）`
+            : `依頼報酬 +${gross}G`,
           feeLine,
           net,
           rareNewlyCleared: isNewRare,
           note: (reqBonus > 0
             ? `${advs.map((a) => a.name).join("・")}が指定条件どおり完遂した！`
-            : `${advs.map((a) => a.name).join("・")}が無事に役目を果たした。`) + makeBonusSuffix(false),
+            : `${advs.map((a) => a.name).join("・")}が無事に役目を果たした。`) + makeBonusSuffix(false, auditFine, auditCreditLoss),
         };
       }
 
       failsToday++;
       const isCrit = ev.margin <= -3 || ev.collusion;
-      const pen = Math.round((isCrit ? 32 : 20) * (ev.hasHush && !ev.collusion ? 0.5 : 1));
+      const pen = Math.round(((isCrit ? 32 : 20) + eyePenExtra) * (ev.hasHush && !ev.collusion ? 0.5 : 1));
       const net = -pen - totalFee; dGold += net; dNet += net;
       if (ev.collusion) { collusionHit = true; pushEye("商会の内通工作", 1); }
       const blocked = (ev.hasHush || ev.hasGuardian) && !ev.collusion;
@@ -1534,7 +1557,12 @@ function GameApp() {
         if (ev.hasGuardian && !ev.hasHush) { const g = advs.find((a) => a.hidden === "guardian" && !a.guardianUsed); if (g) patchAdv(g.id, { guardianUsed: true }); }
         advs.forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close" }));
       }
-      return { q, advs, stamp: isCrit ? "大失敗" : "失敗", payLine: `報酬 0G（賠償 -${pen}G）`, feeLine, net, note: ev.collusion ? "内通者に工作された。" : blocked ? "備えで負傷と信用割れを防いだ。" : "撤退を余儀なくされた。" };
+      return {
+        q, advs, stamp: isCrit ? "大失敗" : "失敗",
+        payLine: eyePenExtra > 0 ? `報酬 0G（賠償 -${pen}G・監視圧込）` : `報酬 0G（賠償 -${pen}G）`,
+        feeLine, net,
+        note: ev.collusion ? "内通者に工作された。" : blocked ? "備えで負傷と信用割れを防いだ。" : ev.eyePressure ? "査察の目が厳しく、押し切れず撤退した。" : "撤退を余儀なくされた。",
+      };
     });
 
     const bonuses = [];
@@ -1542,36 +1570,16 @@ function GameApp() {
     if (allSkippedToday) { nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock(); bonuses.push("全件見送りにより信用印 -1"); }
     if (solvedToday === 3 && failsToday === 0) { dGold += 20; dNet += 20; bonuses.push("満点処理（3件全勝） +20G"); scheduleTimer(() => foley.fanfare(), 550); }
     if (keenHitsToday >= 1) {
-      const keenBonus = keenHitsToday * 5 + (keenHitsToday >= 5 ? 10 : 0);
+      const spotlessBonus = missCountToday === 0 && keenHitsToday >= 2 ? 10 : 0;
+      const highHitBonus = keenHitsToday >= 5 ? 10 : 0;
+      const keenBonus = keenHitsToday * 5 + spotlessBonus + highHitBonus;
       dGold += keenBonus;
       dNet += keenBonus;
-      bonuses.push(
-        keenHitsToday >= 5
-          ? `慧眼査定（検分${keenHitsToday}回的中・特別賞+10G） +${keenBonus}G`
-          : `慧眼査定（検分${keenHitsToday}回的中） +${keenBonus}G`
-      );
-    }
-
-    const titles = [];
-    if (missCountToday === 0 && keenHitsToday >= 1) titles.push("無傷の眼");
-    const sealSerialAnoms = quests.flatMap((q) =>
-      ["seal", "header_stamp"]
-        .filter((zk) => q.anomalies?.[zk])
-        .map((zk) => ({ q, zk }))
-    );
-    const allSealSerialCovered =
-      sealSerialAnoms.length >= 1 &&
-      sealSerialAnoms.every(({ q, zk }) => q.foundZones.includes(zk) || q.inspected);
-    if (allSealSerialCovered) titles.push("蝋と控の番人");
-    if (maxStreakToday >= 3) titles.push("見抜き通し");
-    setReportTitles(titles);
-    if (titles.length > 0) {
-      morningComboNoteRef.current =
-        modeId === "prequel"
-          ? `昨日の「${titles[0]}」、悪くなかったぞ。`
-          : `昨日の「${titles[0]}」、少しだけ見直したわ。`;
-    } else {
-      morningComboNoteRef.current = null;
+      const extraParts = [];
+      if (spotlessBonus > 0) extraParts.push("無傷+10G");
+      if (highHitBonus > 0) extraParts.push("特別賞+10G");
+      const extraStr = extraParts.length > 0 ? `・${extraParts.join("・")}` : "";
+      bonuses.push(`慧眼査定（検分${keenHitsToday}回的中${extraStr}） +${keenBonus}G`);
     }
     if (!allSkippedToday && shadyHandled === 0 && failsToday === 0 && nextEye > 0) pushEye("平穏営業（監視が緩む）", -1);
 
@@ -1861,12 +1869,16 @@ function GameApp() {
                 <span className="relative flex items-center gap-0.5">
                   <span className="text-[9px] text-[#2dd4bf] mr-0.5">AP</span>
                   {[0, 1, 2].map((i) => {
-                    const isFilled = i < ap;
+                    const isBlocked = i >= maxAp;
+                    const isFilled = !isBlocked && i < ap;
                     const isPreview = isFilled && i === ap - 1 && (inspectMode || apHoverPreview);
                     const isPop = spentDiamondIdx === i;
                     return (
-                      <span key={i} className="relative inline-flex items-center justify-center w-3.5 h-3.5" style={isPreview ? { animation: "apPreviewPulse 0.85s ease-in-out infinite" } : undefined}>
-                        <Icon name={isFilled ? "apDiamond" : "apDiamondHollow"} className={`w-3.5 h-3.5 ${isFilled ? "text-[#14b8a6]" : "text-[#3f5957]"}`} />
+                      <span key={i} title={isBlocked ? "本部の目5（査察介入）によりAP-1" : undefined} className="relative inline-flex items-center justify-center w-3.5 h-3.5" style={isPreview ? { animation: "apPreviewPulse 0.85s ease-in-out infinite" } : undefined}>
+                        <Icon
+                          name={isBlocked ? "lock" : isFilled ? "apDiamond" : "apDiamondHollow"}
+                          className={`w-3.5 h-3.5 ${isBlocked ? "text-[#f87171]/80 w-3 h-3" : isFilled ? "text-[#14b8a6]" : "text-[#3f5957]"}`}
+                        />
                         {isPop && (
                           <span className="pointer-events-none absolute inset-0 flex items-center justify-center" style={{ animation: "apPop 0.45s ease-out forwards" }}>
                             <Icon name="apDiamond" className="w-3.5 h-3.5 text-[#5eead4]" />
@@ -2176,11 +2188,14 @@ function GameApp() {
                           </div>
                         ))}
                         <div className="text-[8px] font-black text-[#4a372a] mt-0.5">
-                          {isBoost
-                            ? "相応の戦力で通せば：実報酬が上乗せ（戦力不足だと通常どおり撤退）"
-                            : isTrap
-                            ? "断れば：阻止報奨+10G（＋証拠） ／ E・Dで流せば：陽動回避 ／ B・Aで踏むと：空振り＆目▲"
-                            : "通せば：証拠＋危険手当（▲本部の目） ／ 断れば：安全に却下"}
+                          {(() => {
+                            const curAllow = (eye >= 4 ? 30 : eye >= 2 ? 15 : 0) + (eye >= 2 && relics.includes("sealbox") ? 15 : 0);
+                            if (isBoost) return "相応の戦力で通せば：実報酬が上乗せ（戦力不足だと通常どおり撤退）";
+                            if (isTrap) return "断れば：阻止報奨+10G（＋証拠） ／ E・Dで流せば：陽動回避 ／ B・Aで踏むと：空振り＆目▲";
+                            const allowTxt = curAllow > 0 ? `＋危険手当+${curAllow}G` : "";
+                            const pressTxt = eye >= 4 ? "・厳戒で難度+1" : "";
+                            return `通せば：証拠${allowTxt}（▲本部の目${pressTxt}） ／ 断れば：安全に却下`;
+                          })()}
                         </div>
                       </div>
                     );
@@ -2227,27 +2242,56 @@ function GameApp() {
                   const inCur = otherIdx === selIdx;
                   const locked = otherIdx !== -1 && otherIdx !== selIdx;
                   const injured = adv.status === "injured";
+                  const tired = adv.status === "tired";
                   const matchedTag = activeQuest && activeQuest.revealedTags.length > 0 && !locked && !inCur && !injured ? activeQuest.revealedTags.find((t) => t !== activeQuest.preppedTag && adv.traits.includes(DANGER_TAGS[t].trait)) : null;
                   const hInfo = adv.hidden ? HIDDEN_TRAITS[adv.hidden] : null;
-                  const partnerInCur = activeQuest && activeQuest.assignedIds.some((id) => id !== adv.id && rosterMap[id]?.pair === adv.id);
+                  const pairAdv = adv.pair ? rosterMap[adv.pair] : null;
+                  const pairVisible = Boolean(pairAdv && visibleAdvs.some((v) => v.id === pairAdv.id));
+                  const partnerInCur = Boolean(activeQuest && pairAdv && activeQuest.assignedIds.includes(pairAdv.id));
+                  const homeMatch = Boolean(adv.inspected && adv.hidden === "local_sense" && activeQuest?.area === adv.home);
                   const showReqHint = Boolean(activeQuest && (activeQuest.reqRevealed || activeQuest.inspected) && activeQuest.dispatchReq && !locked && !injured);
                   const isReqAdv = showReqHint && activeQuest.dispatchReq.type === "adv" && (adv.id === activeQuest.dispatchReq.advId || adv.name === activeQuest.dispatchReq.advName);
                   const isReqRole = showReqHint && activeQuest.dispatchReq.type === "role" && adv.role === activeQuest.dispatchReq.role;
+                  const hiddenLabel = adv.inspected && hInfo
+                    ? adv.hidden === "local_sense"
+                      ? `現場勘:${adv.home}`
+                      : adv.hidden === "guardian" && adv.guardianUsed
+                      ? "守り手(済)"
+                      : hInfo.label
+                    : adv.inspected
+                    ? "裏表なし"
+                    : "？";
                   return (
-                    <div key={adv.id} onClick={() => tapAdv(adv)} className={`p-1.5 rounded-xl border-2 relative transition min-h-[54px] flex flex-col justify-between ${injured ? "bg-[#2a1516] border-[#6e242a] opacity-65 cursor-pointer" : locked ? "bg-[#181310] border-[#2e231c] opacity-40 cursor-not-allowed" : inCur ? "bg-[#1e4a50]/80 border-[#b88a3b] cursor-pointer" : inspectMode && !adv.inspected ? "bg-[#33261d] border-[#2dd4bf] cursor-pointer" : matchedTag ? `bg-[#2b2019] cursor-pointer ${DANGER_TAGS[matchedTag].glow}` : (isReqAdv || isReqRole) ? "bg-[#2b2019] border-[#2dd4bf]/75 cursor-pointer" : "bg-[#2b2019] border-[#3f3126] cursor-pointer"}`}>
+                    <div key={adv.id} onClick={() => tapAdv(adv)} className={`p-1.5 rounded-xl border-2 relative transition min-h-[62px] flex flex-col justify-between ${injured ? "bg-[#2a1516] border-[#6e242a] opacity-70 cursor-pointer" : locked ? "bg-[#181310] border-[#2e231c] opacity-40 cursor-not-allowed" : inCur ? "bg-[#1e4a50]/80 border-[#b88a3b] cursor-pointer" : inspectMode && !adv.inspected ? "bg-[#33261d] border-[#2dd4bf] cursor-pointer" : matchedTag ? `bg-[#2b2019] cursor-pointer ${DANGER_TAGS[matchedTag].glow}` : (isReqAdv || isReqRole) ? "bg-[#2b2019] border-[#2dd4bf]/75 cursor-pointer" : tired ? "bg-[#241b15] border-[#6e5232] cursor-pointer" : "bg-[#2b2019] border-[#3f3126] cursor-pointer"}`}>
                       {locked && <span className="absolute top-1 right-1 px-1 rounded bg-[#181310] border border-[#5a4637] text-[8px] font-bold text-[#b88a3b]">依頼{otherIdx + 1}</span>}
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-[11px] font-black truncate"><span className={`mr-0.5 ${isReqRole ? "text-[#2dd4bf]" : "text-[#b88a3b]"}`}>[{adv.role}]</span>{adv.name}{isReqAdv && <span className="ml-1 px-1 rounded bg-[#2dd4bf]/20 border border-[#2dd4bf]/60 text-[#5eead4] text-[7.5px] font-black">指名</span>}</span>
                         {!locked && <div className="flex items-center gap-0.5 shrink-0"><span className="px-1 rounded bg-[#181310] text-[#d4a64a] text-[8px] font-bold">{adv.fee}G</span><span className="px-1 rounded bg-[#b88a3b]/25 text-[#f2d086] text-[9px] font-black">{adv.rank}</span></div>}
                       </div>
                       <div className="flex items-center justify-between gap-1 mt-0.5">
-                        <div className="flex flex-wrap gap-0.5">
+                        <div className="flex flex-wrap items-center gap-0.5">
                           {adv.traits.map((t) => <span key={t} className={`px-1 rounded text-[8px] font-bold ${matchedTag && TRAIT_TO_TAG[t] === matchedTag ? DANGER_TAGS[matchedTag].cls : "bg-[#181310] text-[#f5ecd7]/85"}`}>{t}</span>)}
-                          {partnerInCur && <span className="px-1 rounded bg-[#b88a3b]/30 border border-[#b88a3b]/60 text-[#f2d086] text-[8px] font-black">{adv.pairLabel || "相棒"}</span>}
+                          {injured && <span className="px-1 rounded bg-[#8e2a2b] text-[#f5ecd7] text-[7.5px] font-black">負傷</span>}
+                          {tired && <span className="px-1 rounded bg-[#6e4c1e] text-[#fde68a] text-[7.5px] font-black">疲労-1</span>}
                         </div>
-                        <div className="flex items-center gap-1 text-[8px] font-bold shrink-0">
-                          {adv.inspected && hInfo ? <span className={hInfo.kind === "good" ? "text-[#73d49b]" : hInfo.kind === "quirk" ? "text-[#f2d086]" : "text-[#f87171]"}>{hInfo.label}</span> : adv.inspected ? <span className="text-[#8a7760]">裏表なし</span> : <span className="text-[#6a5543]">？</span>}
+                        <span
+                          title={adv.trust >= 3 ? "信頼MAX（戦力+1）" : `信頼 ${adv.trust}/3（3で戦力+1）`}
+                          className={`text-[8px] tracking-tighter shrink-0 font-black ${adv.trust >= 3 ? "text-[#facc15]" : "text-[#b88a3b]"}`}
+                        >
+                          {"★".repeat(adv.trust)}<span className="text-[#4a3b2e]">{"☆".repeat(Math.max(0, 3 - adv.trust))}</span>
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-1 mt-0.5 text-[7.5px] font-bold">
+                        <div className="truncate min-w-0">
+                          {pairVisible && (
+                            <span className={`px-1 rounded ${partnerInCur ? "bg-[#b88a3b]/35 border border-[#b88a3b] text-[#fde68a] font-black" : "text-[#a69278]"}`}>
+                              {adv.pairLabel || "相棒"}:{pairAdv.name}{partnerInCur ? " +1" : ""}
+                            </span>
+                          )}
                         </div>
+                        <span className={`shrink-0 ${adv.inspected && hInfo ? (homeMatch ? "text-[#4ade80] font-black" : hInfo.kind === "good" ? "text-[#73d49b]" : hInfo.kind === "quirk" ? "text-[#f2d086]" : "text-[#f87171]") : adv.inspected ? "text-[#8a7760]" : "text-[#6a5543]"}`}>
+                          {hiddenLabel}
+                        </span>
                       </div>
                     </div>
                   );
@@ -2421,22 +2465,22 @@ function GameApp() {
               {eyeLog.length === 0 ? <p className="text-[10px] text-[#cbb899]">本日の監視に変化はありません。</p> : eyeLog.map((e, i) => (
                 <div key={i} className="flex justify-between text-[10px]"><span>・{e.label}</span><span className="font-black">{e.delta > 0 ? `+${e.delta}` : e.delta}</span></div>
               ))}
+              {eye >= 5 && (
+                <div className="mt-1.5 pt-1 border-t border-[#8e2a2b]/50 text-[10px] font-black text-[#fca5a5]">
+                  ⚠ 監視最大（査察介入）：翌朝の対応に追われ AP が 2 に減少します
+                </div>
+              )}
+              {eye === 4 && (
+                <div className="mt-1.5 pt-1 border-t border-[#8e2a2b]/40 text-[10px] font-bold text-[#fdba74]">
+                  ⚠ 厳戒態勢：不審案件の難度+1・未検分不審は信用印-1（平穏営業で監視を緩められます）
+                </div>
+              )}
             </div>
 
             {revealedCount >= reportRows.length && dayBonuses.length > 0 && (
               <div className="mb-2 space-y-1">
                 {dayBonuses.map((b, i) => (
                   <div key={i} className="px-2.5 py-1.5 rounded-xl bg-[#b88a3b] text-[#1d1815] text-center font-serif font-black text-xs border border-[#f5ecd7]">★ {b} ★</div>
-                ))}
-              </div>
-            )}
-
-            {revealedCount >= reportRows.length && reportTitles.length > 0 && (
-              <div className="mb-2 flex flex-wrap gap-1.5 justify-center">
-                {reportTitles.map((t, i) => (
-                  <span key={i} className="px-2.5 py-0.5 rounded-full bg-[#1e4a50] border border-[#2dd4bf]/60 text-[#f5ecd7] text-[10.5px] font-serif font-black tracking-wide">
-                    ❖ 称号：{t}
-                  </span>
                 ))}
               </div>
             )}
@@ -2551,9 +2595,35 @@ function GameApp() {
               </div>
               {modal === "eye" && (
                 <div className="space-y-2 text-xs">
-                  <p className="text-[#f5ecd7]/90">本部の目が高いほど危険手当が増えますが、監視の圧も強まります。</p>
-                  <p className="text-[11px] text-[#f87171]">▲ 目をつけられる：不審あり案件の突破、陽動工作、内通工作</p>
-                  <p className="text-[11px] text-[#2dd4bf]">▼ 監視が緩む：不審案件を通さず平穏に営業する</p>
+                  <p className="text-[#f5ecd7]/90">本部の目が上がるほど不審突破の危険手当が増えますが、目2から査察の締め付けが始まります。</p>
+                  <div className="space-y-1 text-[10.5px]">
+                    {[
+                      { lv: "0〜1", active: eye <= 1, title: "平穏", desc: "危険手当なし・監視ペナルティなし" },
+                      { lv: "2", active: eye === 2, title: "うっすら監視", desc: "危険手当+15G ／ 未検分不審-15G・失敗賠償+5G" },
+                      { lv: "3", active: eye === 3, title: "査察の注視", desc: "危険手当+15G ／ 未検分不審-25G・失敗賠償+10G" },
+                      { lv: "4", active: eye === 4, title: "厳戒態勢", desc: "危険手当+30G ／ 不審難度+1・未検分不審-30G＆信用-1・賠償+15G" },
+                      { lv: "5", active: eye >= 5, title: "査察介入（最大）", desc: "目4の効果すべて＋翌朝の調査 AP が 3 → 2 に減少" },
+                    ].map((row) => (
+                      <div
+                        key={row.lv}
+                        className={`p-2 rounded-lg border ${
+                          row.active
+                            ? "bg-[#8e2a2b]/30 border-[#d4a64a] text-[#f5ecd7]"
+                            : "bg-[#181310] border-[#3f3126] text-[#cbb899]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between font-black">
+                          <span>目 {row.lv}：{row.title}</span>
+                          {row.active && <span className="px-1.5 py-0.2 rounded bg-[#d4a64a] text-[#1d1815] text-[9px]">現在</span>}
+                        </div>
+                        <div className="text-[10px] mt-0.5 leading-snug opacity-90">{row.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="pt-1 border-t border-[#3f3126] space-y-0.5 text-[10.5px]">
+                    <p className="text-[#f87171]">▲ 上がる：不審案件の通過、陽動に主力を送る、内通工作</p>
+                    <p className="text-[#2dd4bf]">▼ 下がる：不審案件を1件も通さず失敗ゼロで営業する（平穏営業）</p>
+                  </div>
                 </div>
               )}
               {modal === "records" && (
