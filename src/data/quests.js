@@ -1267,9 +1267,10 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
   const tier = day <= 2 ? "easy" : day <= 4 ? "med" : "weird";
   const tendency = DAY_QUEST_TENDENCIES[day] || {};
   const shadyChance = Math.min(0.95, (rankCfg.shady ?? 0.5) + (tendency.shadyBoost || 0));
+  const isFinalDay = (modeId === "main" || modeId === "prequel") && day === 7;
   const maxShadyCap = modeId === "forgery"
     ? 4
-    : modeId === "main" && day === 7
+    : isFinalDay
     ? Math.max(rankCfg.maxShadyCap ?? 3, 3)
     : (rankCfg.maxShadyCap ?? 3);
   const contradictionPool = tendency.contradictionBias || ["area", "serial", "client", "none_same_area"];
@@ -1283,8 +1284,8 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     contradictionType = "none_same_area";
   }
 
-  // 7日目の最終案件は北坑道・第3縦坑に固定のため、同日の封鎖矛盾と被らないよう北坑道を除外
-  const sharedArea = modeId === "main" && day === 7 && contradictionType === "area"
+  // 7日目の最終案件は本編・外伝ともに北坑道・第3縦坑に固定のため、同日の封鎖矛盾と被らないよう北坑道を除外
+  const sharedArea = isFinalDay && contradictionType === "area"
     ? pick(AREAS.filter((a) => a.id !== "北坑道"))
     : pick(AREAS);
   const areaClosure = buildAreaClosureScenario(sharedArea);
@@ -1310,7 +1311,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
   const baseBaitProb = modeId !== "main" ? (day === 2 ? 1 : 0.55) : (tendency.baitChance ?? 0.62);
   const baitProb = Math.min(0.9, baseBaitProb * (modeId === "main" ? (rankCfg.baitScale ?? 1) : 1));
   const slot1WillBeShady = contradictionType !== "none_same_area";
-  const slot2IsFinal = modeId === "main" && day === 7;
+  const slot2IsFinal = isFinalDay;
   const spawnBait = !slot2IsFinal && day >= 2 && (slot1WillBeShady ? 1 : 0) < maxShadyCap && Math.random() < baitProb;
   const slot2NonBaitShady = !slot2IsFinal && !spawnBait && (slot1WillBeShady ? 1 : 0) < maxShadyCap && Math.random() < shadyChance * 0.72;
   const shadyBeforeSlot3 = (slot1WillBeShady ? 1 : 0) + (slot2IsFinal || spawnBait || slot2NonBaitShady ? 1 : 0);
@@ -1398,7 +1399,9 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
   };
 
   const rawQuests = [0, 1, 2, 3].map((slot) => {
-    const isFinal = modeId === "main" && day === 7 && slot === 2;
+    const isMainFinal = modeId === "main" && day === 7 && slot === 2;
+    const isPrequelFinal = modeId === "prequel" && day === 7 && slot === 2;
+    const isFinal = isMainFinal || isPrequelFinal;
     const isBaitSlot = spawnBait && slot === 2 && !isFinal;
     const useRare = Boolean(chosenRare && slot === 3 && !isFinal);
 
@@ -1431,7 +1434,8 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       : day === 5
       ? (highAssessment && Math.random() < 0.32 ? "S" : highAssessment ? "A" : "B")
       : (Math.random() < (highAssessment ? 0.52 : 0.35) ? "S" : "A");
-    const rank = isFinal ? ((rankCfg.rank || 1) >= 3 ? "S" : "A")
+    const rank = isPrequelFinal ? "A"
+      : isMainFinal ? ((rankCfg.rank || 1) >= 3 ? "S" : "A")
       : isBaitSlot ? (allowRandomS ? pick(["B", "A", "S"]) : pick(["B", "C", "A"]))
       : useRare ? chosenRare.rank
       : slot === 2 ? slot2NormalRank
@@ -1439,7 +1443,8 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
 
     const allTagKeys = Object.keys(DANGER_TAGS);
     let tags = [];
-    if (isFinal) tags = ["dark", "curse"];
+    if (isPrequelFinal) tags = ["dark", "poison"];
+    else if (isMainFinal) tags = ["dark", "curse"];
     else if (isBaitSlot) tags = [pick(allTagKeys)];
     else if (useRare) tags = [...chosenRare.tags];
     else if (slot === 2) {
@@ -1454,7 +1459,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     }
 
     const [lo, hi] = rankRewardRange(rank);
-    let reward = isFinal ? (rank === "S" ? 200 : 160) : useRare ? chosenRare.reward : randStep5(lo, hi);
+    let reward = isPrequelFinal ? 155 : isMainFinal ? (rank === "S" ? 200 : 160) : useRare ? chosenRare.reward : randStep5(lo, hi);
     let rewardDisplaySuffix = "G";
     let rewardTamperIdx = -1;
     let rewardFootnote = null;
@@ -1472,7 +1477,11 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     let officialNoticeRef = null;
     let bodyLocked = useRare || isFinal;
 
-    let client = isFinal ? "坑道保全部・封鎖線監督" : genClientForArea(areaObj);
+    let client = isPrequelFinal
+      ? "採掘組合・現場監督"
+      : isMainFinal
+      ? "坑道保全部・封鎖線監督"
+      : genClientForArea(areaObj);
     if (!isFinal && (slot === 0 || slot >= 2) && contradictionType === "client" && client === sharedClient) {
       const altFactions = areaObj.factions.filter((f) => !sharedClient.startsWith(f));
       if (altFactions.length) client = `${pick(altFactions)}・${pick(CLIENT_TITLES)}`;
@@ -1487,17 +1496,23 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     const styleIdx = randInt(0, QUEST_STYLES.length - 1);
     const chosenAction = pickActionForArea(areaObj.id);
     const baitAction = isBaitSlot ? pick(isBoostBait ? BOOST_BOASTS : BAIT_BOASTS) : null;
-    const title = isFinal
+    const title = isPrequelFinal
+      ? "北坑道：第3縦坑・封鎖直前の名簿回収"
+      : isMainFinal
       ? "北坑道：第3縦坑・封鎖線突破査察"
       : useRare
       ? `${areaObj.id}：${chosenRare.title}`
       : `${areaObj.id}：${chosenAction.title}`;
     const FINAL_CLIMAX_TEXT =
       "二年前の落盤事故以来、厳重に閉ざされてきた第3縦坑の封鎖線を、今夜ついに公式査察で開ける。だが直前になって査察の段取りが何者かに細工された形跡があり、真相ごと闇へ葬ろうとする気配が濃い。最奥は松明の火がすぐ落ちる漆黒の闇で、誰もいないはずの坑夫歌と骨まで凍える冷気が満ちている。覚悟ある精鋭を送り、封鎖線の向こう側を見届けろ。";
+    const PREQUEL_FINAL_TEXT =
+      "先月の落盤事故の現場となった第3縦坑が、上層部の通達で今夜ついに完全封鎖される。だが封鎖直前になって、公式の犠牲者名簿から削られた坑夫たちの認識札と出役控えが、奥の詰所に残されたままだという密報が届いた。坑内は松明の火がすぐ落ちる漆黒の闇で、割れ目から銀貨が黒ずむ毒ガスが滲んでいる。蓋をされる前に名簿の原本を持ち帰れ。";
     const clueList = useRare || isFinal ? [] : tags.map((t) => buildHazardClueText(t, tier, Math.random, { compact: tags.length >= 2 })).filter(Boolean);
     const flavorText = Math.random() < 0.42 ? pickFrom(FLAVOR_LINES) : null;
     const extraAtmo = Math.random() < 0.12 ? pickFrom(ATMOSPHERE_LINES) : null;
-    let bodyText = isFinal
+    let bodyText = isPrequelFinal
+      ? PREQUEL_FINAL_TEXT
+      : isMainFinal
       ? FINAL_CLIMAX_TEXT
       : useRare
       ? chosenRare.text
@@ -1635,7 +1650,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       }
       if (isFinal) {
         isShady = true;
-        sealVariant = "chipped";
+        sealVariant = isPrequelFinal ? "double_press" : "chipped";
         anomalies.seal = { kind: "shady", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
       } else if (slot2NonBaitShady) {
         isShady = true;
@@ -1722,7 +1737,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     );
 
     return {
-      id: isFinal ? "main_d7_final" : `q_${day}_${slot}_${Math.random().toString(36).slice(2, 6)}`,
+      id: isPrequelFinal ? "prequel_d7_final" : isMainFinal ? "main_d7_final" : `q_${day}_${slot}_${Math.random().toString(36).slice(2, 6)}`,
       title, area: areaObj.id, areaCode: areaObj.code, areaDisplay, dateDisplay,
       headerStamp, headerAnom, serialTamperIdx, statusStamp, serialDupRole, serialDupCode, serialDupResolved: false,
       clientDupRole, officialNoticeType, officialNoticeRef, bodyLocked,
