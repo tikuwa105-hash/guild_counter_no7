@@ -1283,7 +1283,10 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     contradictionType = "none_same_area";
   }
 
-  const sharedArea = pick(AREAS);
+  // 7日目の最終案件は北坑道・第3縦坑に固定のため、同日の封鎖矛盾と被らないよう北坑道を除外
+  const sharedArea = modeId === "main" && day === 7 && contradictionType === "area"
+    ? pick(AREAS.filter((a) => a.id !== "北坑道"))
+    : pick(AREAS);
   const areaClosure = buildAreaClosureScenario(sharedArea);
   const sharedSubsShuffled = [...sharedArea.subs].sort(() => Math.random() - 0.5);
   const usedSerials = new Set();
@@ -1407,7 +1410,9 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       ? sharedArea
       : pick(AREAS);
 
-    const subLoc = useRare
+    const subLoc = isFinal
+      ? "第3縦坑"
+      : useRare
       ? chosenRare.subLoc
       : slot === 1 && contradictionType === "area"
       ? areaClosure.sub
@@ -1465,10 +1470,10 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     let clientDupRole = null;
     let officialNoticeType = null;
     let officialNoticeRef = null;
-    let bodyLocked = useRare;
+    let bodyLocked = useRare || isFinal;
 
-    let client = genClientForArea(areaObj);
-    if ((slot === 0 || slot >= 2) && contradictionType === "client" && client === sharedClient) {
+    let client = isFinal ? "坑道保全部・封鎖線監督" : genClientForArea(areaObj);
+    if (!isFinal && (slot === 0 || slot >= 2) && contradictionType === "client" && client === sharedClient) {
       const altFactions = areaObj.factions.filter((f) => !sharedClient.startsWith(f));
       if (altFactions.length) client = `${pick(altFactions)}・${pick(CLIENT_TITLES)}`;
     }
@@ -1483,14 +1488,18 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     const chosenAction = pickActionForArea(areaObj.id);
     const baitAction = isBaitSlot ? pick(isBoostBait ? BOOST_BOASTS : BAIT_BOASTS) : null;
     const title = isFinal
-      ? "北坑道・封鎖線査察同行"
+      ? "北坑道：第3縦坑・封鎖線突破査察"
       : useRare
       ? `${areaObj.id}：${chosenRare.title}`
       : `${areaObj.id}：${chosenAction.title}`;
-    const clueList = useRare ? [] : tags.map((t) => buildHazardClueText(t, tier, Math.random, { compact: tags.length >= 2 })).filter(Boolean);
+    const FINAL_CLIMAX_TEXT =
+      "二年前の落盤事故以来、厳重に閉ざされてきた第3縦坑の封鎖線を、今夜ついに公式査察で開ける。だが直前になって査察の段取りが何者かに細工された形跡があり、真相ごと闇へ葬ろうとする気配が濃い。最奥は松明の火がすぐ落ちる漆黒の闇で、誰もいないはずの坑夫歌と骨まで凍える冷気が満ちている。覚悟ある精鋭を送り、封鎖線の向こう側を見届けろ。";
+    const clueList = useRare || isFinal ? [] : tags.map((t) => buildHazardClueText(t, tier, Math.random, { compact: tags.length >= 2 })).filter(Boolean);
     const flavorText = Math.random() < 0.42 ? pickFrom(FLAVOR_LINES) : null;
     const extraAtmo = Math.random() < 0.12 ? pickFrom(ATMOSPHERE_LINES) : null;
-    let bodyText = useRare
+    let bodyText = isFinal
+      ? FINAL_CLIMAX_TEXT
+      : useRare
       ? chosenRare.text
       : composeQuestBodyText({
           styleIdx,
@@ -1502,7 +1511,9 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
         });
 
     let revealedTags = [];
-    if (useRare && chosenRare.tier === "high_risk" && tags.length >= 3) {
+    if (isFinal) {
+      revealedTags = [];
+    } else if (useRare && chosenRare.tier === "high_risk" && tags.length >= 3) {
       revealedTags = [tags[0], tags[1]];
     } else if (useRare && chosenRare.tier === "high_risk" && tags.length >= 2) {
       revealedTags = [tags[0]];
@@ -1769,6 +1780,21 @@ const NUANCE_POOLS = {
 
 export function buildChloeNuance(quest, context = {}) {
   if (!quest) return "書類を見比べなさい。";
+  if (quest.isFinal) {
+    if (quest.reported) {
+      return "……正気なの？ 第3縦坑の査察票を査察局へ突き出したら、相手の懐へそのまま返すようなものよ。本当にそれでいいのか、締める前にもう一度考えなさい。";
+    }
+    if (quest.declined) {
+      return "……そう、第3縦坑の査察は見送るのね。無理に命を散らすよりは賢明かもしれない……でも、これで二年前の真実には手が届かなくなるわよ。";
+    }
+    if (quest.inspected) {
+      return "封蝋の破損も、奥に潜む暗闇と呪いも全部見抜いたわね。……あとはあんたが誰を送り出すかだけよ。暗視と浄化、特注装備まで総動員して、封鎖線の向こう側を暴いてきなさい！";
+    }
+    if (quest.rank === "S") {
+      return "……ついに来たわね。二年前のあの日から閉ざされたままだった第3縦坑――しかも規格外の『S』よ。封蝋も文面も隅まで見極めなさい。ここで退いたら、真実は永遠に闇の中よ。";
+    }
+    return "……来たわね。二年前のあの日から、ずっと閉ざされたままだった第3縦坑の査察票よ。封蝋も文面も隅まで見極めなさい。これが第七窓口の――私とあんたの、正念場よ。";
+  }
   if (quest.reported) return "査察局へ回す控えよ。証拠は手元に残らないけど、監視の目は少し緩むわ。";
   if (quest.declined) return "却下済みの控えよ。余計なAPは使わなくていいわ。";
   if (quest.isRare && quest.rareWarning) return quest.rareWarning;
