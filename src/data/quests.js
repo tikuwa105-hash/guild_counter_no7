@@ -13,7 +13,6 @@ import {
 } from "./questTexts";
 import { RARE_DOCS, RARE_TIER_META } from "./rareQuests";
 
-
 export { RARE_DOCS, RARE_TIER_META };
 
 export const RANKS = ["E", "D", "C", "B", "A"];
@@ -1255,6 +1254,13 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
   const baitProb = modeId !== "main" ? (day === 2 ? 1 : 0.55) : (tendency.baitChance ?? 0.62);
   const spawnBait = day >= 2 && Math.random() < baitProb;
 
+  const clearedRareSet = ctxMeta.clearedRareIds instanceof Set
+    ? ctxMeta.clearedRareIds
+    : new Set(Array.isArray(ctxMeta.clearedRareIds) ? ctxMeta.clearedRareIds : []);
+  const seenRareSet = ctxMeta.seenRareIds instanceof Set
+    ? ctxMeta.seenRareIds
+    : new Set(Array.isArray(ctxMeta.seenRareIds) ? ctxMeta.seenRareIds : []);
+
   const rareCandidates = RARE_DOCS.filter((r) => {
     if (usedRareSet.has(r.id)) return false;
     if (contradictionType === "area" && r.area === sharedArea.id && r.subLoc === areaClosure.sub) return false;
@@ -1265,7 +1271,39 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       totalClears: ctxMeta.totalClears || 0,
     });
   });
-  const chosenRare = rareCandidates.length > 0 && Math.random() < 0.5 ? pick(rareCandidates) : null;
+
+  const pickUnclearedWeighted = (list) => {
+    const weights = list.map((r) => (seenRareSet.has(r.id) ? 1.0 : 2.2));
+    const total = weights.reduce((a, b) => a + b, 0);
+    let roll = Math.random() * total;
+    for (let i = 0; i < list.length; i += 1) {
+      roll -= weights[i];
+      if (roll <= 0) return list[i];
+    }
+    return list[list.length - 1];
+  };
+
+  let chosenRare = null;
+  if (rareCandidates.length > 0) {
+    const unclearedCands = rareCandidates.filter((r) => !clearedRareSet.has(r.id));
+    const clearedCands = rareCandidates.filter((r) => clearedRareSet.has(r.id));
+    // 未達成枠が残っているうちは出現率をわずかに上げ（65%）、全達成後は通常（50%）
+    const spawnProb = unclearedCands.length > 0 ? 0.65 : 0.5;
+    if (Math.random() < spawnProb) {
+      if (unclearedCands.length === 0) {
+        chosenRare = pick(clearedCands);
+      } else if (clearedCands.length === 0) {
+        chosenRare = pickUnclearedWeighted(unclearedCands);
+      } else {
+        // 残り1〜2個になっても沼らないよう、最低65%〜最大88%の確率で未達成プールから抽選
+        const unclearedRatio = unclearedCands.length / rareCandidates.length;
+        const pickUnclearedProb = Math.max(unclearedRatio, Math.min(0.88, 0.65 + unclearedRatio * 0.25));
+        chosenRare = Math.random() < pickUnclearedProb
+          ? pickUnclearedWeighted(unclearedCands)
+          : pick(clearedCands);
+      }
+    }
+  }
 
   const pickActionForArea = (areaId) => {
     const matched = QUEST_ACTIONS.filter((a) => (!a.areas || a.areas.includes(areaId)) && !usedTitles.has(a.title));
