@@ -935,7 +935,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       : useRare
       ? `${areaObj.id}：${chosenRare.title}`
       : `${areaObj.id}：${chosenAction.title}`;
-    const clueList = useRare ? [] : tags.map((t) => buildHazardClueText(t, tier)).filter(Boolean);
+    const clueList = useRare ? [] : tags.map((t) => buildHazardClueText(t, tier, Math.random, { compact: tags.length >= 2 })).filter(Boolean);
     const flavorText = Math.random() < 0.42 ? pickFrom(FLAVOR_LINES) : null;
     const extraAtmo = Math.random() < 0.12 ? pickFrom(ATMOSPHERE_LINES) : null;
     let bodyText = useRare
