@@ -6,6 +6,7 @@ const RARE_TIERS = [
   { id: "normal", label: "★特別票" },
   { id: "intrigue", label: "◆因縁" },
   { id: "high_risk", label: "⚠特務" },
+  { id: "RANK_S", label: "★規格外S" },
 ];
 const RARE_STATUS_FILTERS = [
   { id: "ALL", label: "すべて" },
@@ -93,14 +94,14 @@ export default function CodexScreen({
     [rareDocs, clearedSet, seenSet, greatSet, clearCounts]
   );
 
-  const rankOrder = { E: 1, D: 2, C: 3, B: 4, A: 5 };
+  const rankOrder = { E: 1, D: 2, C: 3, B: 4, A: 5, S: 6 };
   const statusOrder = { cleared: 0, seen: 1, unseen: 2 };
 
   const filteredRares = useMemo(() => {
     const q = rareQuery.trim().toLowerCase();
     const list = indexedRares.filter((item) => {
       const { doc, status, isCleared, isSeen, code } = item;
-      if (rareTier !== "ALL" && doc.tier !== rareTier) return false;
+      if (rareTier === "RANK_S" ? doc.rank !== "S" : rareTier !== "ALL" && doc.tier !== rareTier) return false;
       if (rareArea !== "ALL" && doc.area !== rareArea) return false;
       if (rareStatus !== "ALL" && status !== rareStatus) return false;
       if (q) {
@@ -437,7 +438,11 @@ export default function CodexScreen({
                         </div>
                       </div>
                       <div className="flex items-center justify-between text-[9.5px] text-[#5c4832]">
-                        <span>{doc.area} ・ ランク{doc.rank} ・ {doc.reward}G</span>
+                        <span className="flex items-center gap-1">
+                          <span>{doc.area} ・</span>
+                          <span className={doc.rank === "S" ? "px-1 rounded bg-[#8e2a2b] text-[#fde68a] font-black" : ""}>ランク{doc.rank}</span>
+                          <span>・ {doc.reward}G</span>
+                        </span>
                         <div className="flex items-center gap-1">
                           {(doc.tags || []).map((tk) => {
                             const d = dangerTags[tk];
@@ -473,9 +478,13 @@ export default function CodexScreen({
                           遭遇・未完遂
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-[9.5px] text-[#cbb899]">
-                        <span>{doc.area} ・ ランク{doc.rank} ・ {doc.reward}G</span>
-                        <span className="text-[8.5px] text-[#a69278] truncate ml-2">{doc.condHint || ""}</span>
+                      <div className="flex items-center justify-between gap-1.5 text-[9.5px] text-[#cbb899]">
+                        <span className="flex items-center gap-1 shrink-0">
+                          <span>{doc.area} ・</span>
+                          <span className={doc.rank === "S" ? "px-1 rounded bg-[#8e2a2b] text-[#fde68a] font-black" : ""}>ランク{doc.rank}</span>
+                          <span>・ {doc.reward}G</span>
+                        </span>
+                        <span className="text-[8.5px] text-[#a69278] text-right truncate">{doc.condHint || ""}</span>
                       </div>
                     </button>
                   );
@@ -496,9 +505,11 @@ export default function CodexScreen({
                         {tMeta.label}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-[9.5px] text-[#7a6855]">
-                      <span>区画：{doc.area}（ランク{doc.rank}）</span>
-                      <span>条件：{doc.condHint || "通常業務で出現"}</span>
+                    <div className="flex items-start justify-between gap-2 text-[9.5px] text-[#7a6855]">
+                      <span className="shrink-0">
+                        区画：{doc.area}（{doc.rank === "S" ? "S・規格外" : `ランク${doc.rank}`}{(doc.tags?.length || 0) >= 3 ? "・3重危険" : ""}）
+                      </span>
+                      <span className="text-right leading-tight">条件：{doc.condHint || "通常業務で出現"}</span>
                     </div>
                   </div>
                 );
@@ -528,8 +539,12 @@ export default function CodexScreen({
                 >
                   {rareTierMeta[selectedItem.doc.tier]?.label || selectedItem.doc.tier}
                 </span>
-                <span className="px-1.5 py-0.5 rounded bg-[#2e231c] text-[#f5ecd7] text-[9.5px] font-black shrink-0">
-                  {selectedItem.doc.rank}
+                <span className={`px-1.5 py-0.5 rounded text-[9.5px] font-black shrink-0 ${
+                  selectedItem.doc.rank === "S"
+                    ? "bg-gradient-to-r from-[#8e2a2b] to-[#b88a3b] text-[#fff8e7] border border-[#f5ecd7]/70"
+                    : "bg-[#2e231c] text-[#f5ecd7]"
+                }`}>
+                  {selectedItem.doc.rank === "S" ? "S・規格外" : selectedItem.doc.rank}
                 </span>
               </div>
               <button
