@@ -1333,11 +1333,14 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     modeId,
   };
 
-  const rareCandidates = RARE_DOCS.filter((r) => {
-    if (usedRareSet.has(r.id)) return false;
-    if (contradictionType === "area" && r.area === sharedArea.id && r.subLoc === areaClosure.sub) return false;
-    return r.cond(condCtx);
-  });
+  // 特別依頼（レア枠）は通常業務（modeId === "main"）でのみ出現させる（外伝では完全オフ）
+  const rareCandidates = modeId === "main"
+    ? RARE_DOCS.filter((r) => {
+        if (usedRareSet.has(r.id)) return false;
+        if (contradictionType === "area" && r.area === sharedArea.id && r.subLoc === areaClosure.sub) return false;
+        return r.cond(condCtx);
+      })
+    : [];
 
   const isSpecificRare = (r) => Boolean(r.condHint && !/^[1-7]日目〜$/.test(r.condHint));
 
@@ -1768,20 +1771,15 @@ export function buildChloeNuance(quest, context = {}) {
   if (!quest) return "書類を見比べなさい。";
   if (quest.reported) return "査察局へ回す控えよ。証拠は手元に残らないけど、監視の目は少し緩むわ。";
   if (quest.declined) return "却下済みの控えよ。余計なAPは使わなくていいわ。";
+  if (quest.isRare && quest.rareWarning) return quest.rareWarning;
 
   const { day = 1, allQuests = [] } = context;
 
   if (quest.rank === "S") {
-    if ((quest.tags?.length || 0) >= 3) {
-      return "……規格外の『S』、しかも厄介事が三重に重なってるわ。主力も事前手配も惜しむなら、迷わず見送りなさい。";
-    }
     return "……規格外の『S』よ。基準表にも載らない特例案件だから、主力と備えを惜しむなら迷わず見送りなさい。";
   }
-  if (quest.isRare && quest.rareTier === "high_risk") {
-    return "申し送りを見ただけで嫌な汗が出るわね……。受けるなら特効と備えをきちんと揃えてからにしなさい。";
-  }
   if (quest.isRare && quest.rareTier === "intrigue") {
-    return "……なんだか妙な匂いのする特別票ね。申し送りと書類の隅まで見比べてから腹を決めなさい。";
+    return "……なんだか妙な匂いのする特別票ね。書類の隅まで見比べてから腹を決めなさい。";
   }
 
   const candidates = [...NUANCE_POOLS.neutral];
