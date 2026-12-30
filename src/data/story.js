@@ -1,14 +1,14 @@
 export const SCENE_IMAGES = {
-  day1_meet: "/images/scene_day1_meet.jpg",
-  day2_ledger: "/images/scene_day2_ledger.jpg",
-  day3_bait: "/images/scene_day3_bait.jpg",
-  day4_coffee: "/images/scene_day4_coffee.jpg",
-  day5_vaud: "/images/scene_day5_vaud.jpg",
-  day6_ink: "/images/scene_day6_ink.jpg",
-  prequel_rain: "/images/scene_prequel_rain.jpg",
-  prequel_end: "/images/scene_prequel_end.jpg",
-  ending_dawn: "/images/scene_ending_dawn.jpg",
-  ending_closed: "/images/scene_ending_closed.jpg",
+  day1_meet: "/images/scene_day1_meet.webp",
+  day2_ledger: "/images/scene_day2_ledger.webp",
+  day3_bait: "/images/scene_day3_bait.webp",
+  day4_coffee: "/images/scene_day4_coffee.webp",
+  day5_vaud: "/images/scene_day5_vaud.webp",
+  day6_ink: "/images/scene_day6_ink.webp",
+  prequel_rain: "/images/scene_prequel_rain.webp",
+  prequel_end: "/images/scene_prequel_end.webp",
+  ending_dawn: "/images/scene_ending_dawn.webp",
+  ending_closed: "/images/scene_ending_closed.webp",
 };
 
 export const ENDING_CATS = [
