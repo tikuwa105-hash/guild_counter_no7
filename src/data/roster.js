@@ -5,7 +5,7 @@ export const HIDDEN_TRAITS = {
   local_sense: { label: "現場勘", kind: "good", desc: "出身区画の現場では戦力+1" },
   connected: { label: "顔利き", kind: "good", desc: "二人組で出ると全員の雇い代が4G引き" },
   guardian: { label: "守り手", kind: "good", desc: "失敗時の負傷と信用割れを1度だけ防ぐ（内通工作は不可）" },
-  caring: { label: "相棒思い", kind: "good", desc: "二人組で出ると連携+1＆相方の疲労を防ぐ" },
+  caring: { label: "仲間思い", kind: "good", desc: "二人組で出ると連携+1＆連れの疲労を防ぐ" },
   thrifty: { label: "倹約家", kind: "good", desc: "雇い代が常に半額になる" },
   pro_finisher: { label: "仕事人", kind: "good", desc: "大成功時に報奨金+20Gが上乗せされる" },
   late_bloom: { label: "大器晩成", kind: "good", desc: "信頼2で戦力+1、信頼3で戦力+2に化ける" },
@@ -116,7 +116,7 @@ const ROLE_BY_TRAIT = {
   "浄化": ["祈", "封", "術", "鐘", "詠"],
 };
 
-const PAIR_RELATIONS = ["相棒", "師弟", "腐れ縁", "元同僚"];
+const PAIR_RELATIONS = ["盟友", "師弟", "腐れ縁", "元同僚"];
 const RANK_FEE_RANGE = { E: [8, 11], D: [13, 18], C: [20, 26], B: [28, 35], A: [38, 46] };
 
 // ============================================================================
@@ -738,7 +738,7 @@ const PERSONA_VOICES = {
     duo: [
       "「やった、一緒に行けるんだね！ 息ぴったりで決めちゃおう！」",
       "「このコンビなら無敵だよ！ 安心して待っててね！」",
-      "「へへっ、相棒と組むとやっぱり楽しいね！」",
+      "「へへっ、このコンビで組むとやっぱり楽しいね！」",
     ],
     partnered: [
       "「二人組だね！ お互いカバーし合って頑張ろう！」",
@@ -1088,7 +1088,7 @@ export function buildCampaignCast(moleCount = 1) {
     };
   });
 
-  // 一匹狼（lone_wolf）は二人組と噛み合わないため相棒対象から除外（内通者はドラマ演出として対象のまま残す）
+  // 一匹狼（lone_wolf）は二人組と噛み合わないため縁持ちペア対象から除外（内通者はドラマ演出として対象のまま残す）
   const corePairCands = [0, 1, 2, 3].filter((i) => members[i].hidden !== "lone_wolf");
   const pIdxA = pick(corePairCands.length ? corePairCands : [0, 1, 2, 3]);
   const partnerCands = [0, 1, 2, 3, 4, 5].filter((i) => i !== pIdxA && members[i].hidden !== "lone_wolf");
@@ -1249,7 +1249,7 @@ export function getAdvMemoryLine(adv, partner, quest = null, ctx = {}) {
     }
   }
 
-  // 4. 相棒（絆ペア）の掛け合い
+  // 4. 縁持ちペアの掛け合い
   if (partner && adv.pair === partner.id) {
     return detPick(voice.duo, `${seedBase}:duo`);
   }
