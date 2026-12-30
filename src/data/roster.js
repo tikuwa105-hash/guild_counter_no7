@@ -117,7 +117,7 @@ const ROLE_BY_TRAIT = {
 };
 
 const PAIR_RELATIONS = ["相棒", "師弟", "腐れ縁", "元同僚"];
-const RANK_FEE_RANGE = { E: [5, 7], D: [8, 12], C: [12, 16], B: [18, 23], A: [25, 30] };
+const RANK_FEE_RANGE = { E: [8, 11], D: [13, 18], C: [20, 26], B: [28, 35], A: [38, 46] };
 
 // ============================================================================
 // ペルソナ別セリフバンク（7口調 × 各種状況・素性匂わせ・無害な紛らわし）
@@ -1071,7 +1071,7 @@ export function buildCampaignCast(moleCount = 1) {
       persona,
       role: pick(ROLE_BY_TRAIT[pTrait]),
       rank,
-      fee: randInt(fLo, fHi) + (traits.length > 1 ? 2 : 0),
+      fee: randInt(fLo, fHi) + (traits.length > 1 ? 3 : 0),
       traits,
       home: pick(areaIds),
       pair: null,
@@ -1112,7 +1112,7 @@ export function createAceAdventurer(usedNamesSet) {
     persona,
     role: "剣",
     rank: "A",
-    fee: 22,
+    fee: 34,
     traits: ["対強", "暗視"],
     home: "北坑道",
     pair: null,
@@ -1286,8 +1286,8 @@ export function evaluateParty(q, advs, relics, eye = 0) {
     return r;
   });
   const mainR = Math.max(...effRanks);
-  const partnerBonus = advs.length >= 2 ? Math.max(1, Math.floor(Math.min(...effRanks) / 2)) : 0;
-  let synergy = advs.length >= 2 ? 1 + (relics.includes("rulebook") ? 1 : 0) : 0;
+  const partnerBonus = advs.length >= 2 ? Math.floor(Math.min(...effRanks) / 2) : 0;
+  let synergy = advs.length >= 2 && relics.includes("rulebook") ? 1 : 0;
   if (advs.length >= 2 && advs.some((a) => a.hidden === "caring")) synergy += 1;
   const isBondedPair = advs.length >= 2 && advs[0].pair === advs[1].id;
   if (isBondedPair) synergy += 1;
@@ -1364,8 +1364,8 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
   });
 
   const mainR = Math.max(...effRanks);
-  const partnerBonus = advs.length >= 2 ? Math.max(1, Math.floor(Math.min(...effRanks) / 2)) : 0;
-  let synergy = advs.length >= 2 ? 1 + (relics.includes("rulebook") ? 1 : 0) : 0;
+  const partnerBonus = advs.length >= 2 ? Math.floor(Math.min(...effRanks) / 2) : 0;
+  let synergy = advs.length >= 2 && relics.includes("rulebook") ? 1 : 0;
   if (advs.length >= 2 && advs.some((a) => a.inspected && a.hidden === "caring")) synergy += 1;
   const isBondedPair = advs.length >= 2 && advs[0].pair === advs[1].id;
   if (isBondedPair) synergy += 1;
