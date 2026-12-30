@@ -246,27 +246,27 @@ export const SUPPLIES = [
 
 export const ASSESSMENT_RANKS = [
   {
-    rank: 1, roman: "I", name: "標準査定", stamps: 4, startGold: 100, upkeep: 50, upkeepStep: 15,
+    rank: 1, roman: "I", name: "標準査定", stamps: 4, startGold: 110, upkeep: 30, upkeepStep: 8,
     shady: 0.36, extraTag: 0.2, baitScale: 0.6, mismatchChance: 0.22, contraCleanBonus: 0.32, maxShadyCap: 2,
     desc: "不審票は1〜2件中心で平穏営業も狙いやすい入門査定。雇い代と納付金のやりくりを掴め。",
   },
   {
-    rank: 2, roman: "II", name: "実務査定", stamps: 4, startGold: 95, upkeep: 58, upkeepStep: 15,
+    rank: 2, roman: "II", name: "実務査定", stamps: 4, startGold: 105, upkeep: 40, upkeepStep: 10,
     shady: 0.48, extraTag: 0.32, baitScale: 0.78, mismatchChance: 0.32, contraCleanBonus: 0.18, maxShadyCap: 3,
     desc: "不審票・食い違い・陽動が増加。3件不審の日も混ざるため、通報と却下の見極めが効く。",
   },
   {
-    rank: 3, roman: "III", name: "厳格査定", stamps: 3, startGold: 90, upkeep: 65, upkeepStep: 15,
+    rank: 3, roman: "III", name: "厳格査定", stamps: 3, startGold: 95, upkeep: 50, upkeepStep: 12,
     shady: 0.6, extraTag: 0.45, baitScale: 0.95, mismatchChance: 0.42, contraCleanBonus: 0.08, maxShadyCap: 3,
     desc: "信用3開始＆納付増額。複合危険タグや陽動が増え、疲労管理と支給品の判断が勝敗を分ける。",
   },
   {
-    rank: 4, roman: "IV", name: "特務査定", stamps: 3, startGold: 85, upkeep: 72, upkeepStep: 15,
+    rank: 4, roman: "IV", name: "特務査定", stamps: 3, startGold: 90, upkeep: 60, upkeepStep: 14,
     shady: 0.72, extraTag: 0.58, baitScale: 1.08, mismatchChance: 0.52, contraCleanBonus: 0, maxShadyCap: 4,
     desc: "全件不審の日も発生する高圧査定。本部の目の調整と固定6名のローテーションが生命線。",
   },
   {
-    rank: 5, roman: "V", name: "筆頭査定", stamps: 3, startGold: 80, upkeep: 80, upkeepStep: 15,
+    rank: 5, roman: "V", name: "筆頭査定", stamps: 3, startGold: 85, upkeep: 70, upkeepStep: 15,
     shady: 0.84, extraTag: 0.7, baitScale: 1.18, mismatchChance: 0.62, contraCleanBonus: 0, maxShadyCap: 4,
     desc: "最高難度。高い納付金と偽装ラッシュを突破すれば専用の筆頭結末を解放。",
   },
@@ -274,13 +274,13 @@ export const ASSESSMENT_RANKS = [
 
 export function getDailyUpkeep(day, modeId, rankCfg) {
   const op = modeId !== "main" ? SPECIAL_OPS.find((s) => s.id === modeId) : null;
-  const base = op?.upkeep ?? rankCfg?.upkeep ?? 50;
-  const step = op?.upkeepStep ?? rankCfg?.upkeepStep ?? 15;
+  const base = op?.upkeep ?? rankCfg?.upkeep ?? 30;
+  const step = op?.upkeepStep ?? rankCfg?.upkeepStep ?? 8;
   return base + Math.max(0, (day || 1) - 1) * step;
 }
 
 export const SPECIAL_OPS = [
-{ id: "prequel", title: "外伝：消された名簿", days: 7, stamps: 3, startGold: 95, upkeep: 55, upkeepStep: 15, startEye: 0, goalText: "証拠 3件以上", moleCount: 1, badge: "7日間・セドリック", desc: "二年前の北坑道事故。クロエと元相棒セドリックが追った名簿の闇を辿り、7日間で証拠3件以上を集める。" },
+  { id: "prequel", title: "外伝：消された名簿", days: 7, stamps: 3, startGold: 105, upkeep: 40, upkeepStep: 10, startEye: 0, goalText: "証拠 3件以上", moleCount: 1, badge: "7日間・セドリック", desc: "二年前の北坑道事故。クロエと元相棒セドリックが追った名簿の闇を辿り、7日間で証拠3件以上を集める。" },
 {
     id: "first_window",
     locked: true,
