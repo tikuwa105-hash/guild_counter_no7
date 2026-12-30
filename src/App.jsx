@@ -1256,16 +1256,13 @@ function GameApp() {
     if (!target) return;
 
     const formerPartner = target.pair ? rosterMap[target.pair] : null;
-    const relLabel = target.pairLabel || "相棒";
+    const relLabel = target.pairLabel || "盟友";
 
     if (target.hidden === "collusion") {
       foley.fanfare();
       const isBondedMole = Boolean(formerPartner);
       const bonusGold = isBondedMole ? 60 : 30;
-      const baseAce = createAceAdventurer(new Set(roster.map((a) => a.name)));
-      const aceAdv = isBondedMole
-        ? { ...baseAce, pair: formerPartner.id, pairLabel: "戦友" }
-        : baseAce;
+      const aceAdv = createAceAdventurer(new Set(roster.map((a) => a.name)));
 
       setRoster((prev) => {
         const next = prev
@@ -1274,9 +1271,8 @@ function GameApp() {
             isBondedMole && a.id === formerPartner.id
               ? {
                   ...a,
-                  pair: aceAdv.id,
-                  pairLabel: "戦友",
-                  status: "fresh",
+                  pair: null,
+                  pairLabel: null,
                   trust: clamp(a.trust + 1, 0, 3),
                 }
               : a
@@ -1298,26 +1294,29 @@ function GameApp() {
         setEye((e) => Math.max(0, e - (isBondedMole ? 2 : 1)));
       }
 
-      setRecords((prev) => [
-        ...prev,
+      setRecords((prev) =>
         isBondedMole
-          ? `告発成功（${relLabel}摘発）：内通者「${target.name}」を摘発`
-          : `告発成功：内通者「${target.name}」を摘発`,
-      ]);
+          ? [
+              ...prev,
+              `告発成功（${formerPartner.name}の${relLabel}）：内通者「${target.name}」を摘発`,
+              `余罪資料：「${target.name}」の自供から得た商会連絡控え`,
+            ]
+          : [...prev, `告発成功：内通者「${target.name}」を摘発`]
+      );
 
       if (isBondedMole) {
         const extraPerk = creditRecovered ? "信用印 +1・本部の目 -1" : "本部の目 -2";
         setAccusationResult({
           kind: "success",
-          title: `★ 相棒の裏切りを摘発！ ${target.name}は内通者だった`,
-          body: `私情を断った特別功労！ 摘発報奨 +${bonusGold}G（特別+30G込）・${extraPerk}。残された${formerPartner.name}は全快＆信頼+1で立ち直り、加入した助っ人「${aceAdv.name}（A・${aceAdv.fee}G）」と新たな【戦友】になった！`,
+          title: `★ ${formerPartner.name}の${relLabel}が内通者だった（${target.name}摘発）`,
+          body: `つらい決断をやり切った特別功労！ 摘発報奨 +${bonusGold}G（特別+30G込）・${extraPerk}・余罪資料（証拠+1）。${formerPartner.name}は言葉を失いながらも、真実を伏せず決着をつけた窓口へ静かに信頼を寄せた（信頼+1）。助っ人「${aceAdv.name}（A・${aceAdv.fee}G）」が加入！`,
         });
         updateMsg(
           hostSpeaker,
           "soft",
           isPrequel
-            ? `苦しい決断だったな……${formerPartner.name}の${relLabel}だった${target.name}が内通者とは。だが、${formerPartner.name}も新入りの${aceAdv.name}と前を向き直したぞ。`
-            : `つらい役目をよくやり切ったわね……${formerPartner.name}の${relLabel}が内通者だったなんて。でも、${formerPartner.name}も${aceAdv.name}と新しい戦友を組む気になったみたいよ。`,
+            ? `……${formerPartner.name}には酷な結末になったな。${relLabel}だった${target.name}が内通者とは、すぐには飲み込めまい。だが、事実を隠さず決着をつけた筋はちゃんと通ったぞ。`
+            : `……${formerPartner.name}には酷な決着だったわね。${relLabel}だった${target.name}が裏切り者だなんて、そう簡単には割り切れないでしょう。でも、真実を伏せずに切ってくれたことは、ちゃんと届いてるはずよ。`,
           false
         );
       } else {
@@ -1446,10 +1445,17 @@ function GameApp() {
         const info = HIDDEN_TRAITS[adv.hidden];
         if (info.kind === "good") { foley.matchChime(); setStats((s) => ({ ...s, hiddenGoods: s.hiddenGoods + 1 })); }
         const descSuffix = info.desc ? `（${info.desc}）` : "";
+        if (adv.hidden === "collusion") {
+          showFloat("内通発覚！不審票に注意", "#f87171");
+        }
         const msgText = adv.hidden === "collusion"
-          ? isPrequel
-            ? `……まずいな、${adv.name}は【商会の内通】だ。不審案件に送ると工作で強制大失敗（負傷・信用-1・本部の目+1／茶菓子も無効）になる。通常案件だけ任せるか外して、5日目の告発で押さえろ。`
-            : `……信じられない、${adv.name}は【商会の内通】よ！ 不審案件に送ると工作で強制大失敗（負傷・信用-1・本部の目+1／茶菓子も無効）になるわ。不審票には回さず、5日目の告発で突き出しなさい！`
+          ? accusationDone
+            ? isPrequel
+              ? `……遅かったか、${adv.name}は商会の内通だ。査問は終わった後だが、不審な案件からは徹底して外しておけ。`
+              : `……今ごろ尻尾を出すなんてね、${adv.name}は商会の内通だったわ。査問の場はもう過ぎたけど、不審な票にだけは絶対に回さないでちょうだい！`
+            : isPrequel
+            ? `……まずいな、${adv.name}が商会の内通だ。不審な案件に出せば、裏で工作されるぞ。今は証拠を握ったまま泳がせておけ。いずれ査問の場で決着をつける。`
+            : `……信じられない、${adv.name}が商会の内通だったなんて！ 不審な票に回したら、土壇場で足を掬われるわよ。今は泳がせておいて、確かな査問の場が来るまで危ない仕事からは外しなさい！`
           : isPrequel
           ? `${adv.name}は【${info.label}】だ${descSuffix}。覚えておけ。`
           : `${adv.name}は【${info.label}】よ${descSuffix}。`;
@@ -2498,7 +2504,7 @@ function GameApp() {
 
                   {visibleEstimate && (
                     <div
-                      title="見えている条件（表示ランク・開示済み危険タグ・疲労・信頼・相棒・備品・支給品・確認済み素性）のみで算出した表向きの見立てです。未開示タグ・未確認の素性・内通工作・指定条件違反は反映されません。"
+                      title="見えている条件（表示ランク・開示済み危険タグ・疲労・信頼・縁持ち・備品・支給品・確認済み素性）のみで算出した表向きの見立てです。未開示タグ・未確認の素性・内通工作・指定条件違反は反映されません。"
                       className="mb-1.5 px-2 py-1 rounded-lg bg-[#e8dab9]/85 border border-[#cbb794] flex items-center justify-between gap-2 text-[9.5px]"
                     >
                       <div className="font-bold text-[#4a3525] truncate min-w-0">
@@ -2607,7 +2613,7 @@ function GameApp() {
                         <div className="truncate min-w-0">
                           {pairVisible && (
                             <span className={`px-1 rounded ${partnerInCur ? "bg-[#b88a3b]/35 border border-[#b88a3b] text-[#fde68a] font-black" : "text-[#a69278]"}`}>
-                              {adv.pairLabel || "相棒"}:{pairAdv.name}{partnerInCur ? " +1" : ""}
+                              {adv.pairLabel || "盟友"}:{pairAdv.name}{partnerInCur ? " +1" : ""}
                             </span>
                           )}
                         </div>
@@ -2635,7 +2641,7 @@ function GameApp() {
                     <div><span className="font-black text-[#8e2a2b]">・正規窓口：</span>第7窓口（第2・3・9などは偽造・混入）</div>
                     <div><span className="font-black text-[#8e2a2b]">・番号帯：</span>本日 {day}日目 → <strong>{day}00番台</strong></div>
                     <div><span className="font-black text-[#8e2a2b]">・指定条件：</span>依頼文に1名のみ／2名必須／個人指名／役割指定がある場合、違反すると契約破棄。守って成功すると指定手当+10G＆信頼▲</div>
-                    <div><span className="font-black text-[#8e2a2b]">・内通者（商会の内通）：</span>常連の中に潜む裏切り者。<strong>不審案件</strong>へ送り込むと工作で<strong>強制大失敗</strong>（負傷・信用印-1・本部の目+1／口止め茶菓子や守り手も無効）。通常案件では発動しない。「見抜く◆」で素性を突き止め、5日目の告発で摘発できる（相棒枠の摘発なら特別報奨＋新戦友結成）。</div>
+                    <div><span className="font-black text-[#8e2a2b]">・内通者（商会の内通）：</span>常連の中に潜む裏切り者。<strong>不審案件</strong>へ送り込むと工作で<strong>強制大失敗</strong>（負傷・信用印-1・本部の目+1／口止め茶菓子や守り手も無効）。通常案件では発動しない。「見抜く◆」で素性を突き止め、5日目の査問で摘発できる（縁持ちの摘発なら特別報奨＋余罪資料で証拠追加・信用回復）。</div>
                     {!isTut && todayUpkeep > 0 && (
                       <div><span className="font-black text-[#8e2a2b]">・本部納付金：</span>締切時に運営費（本日 <strong>{todayUpkeep}G</strong>）を精算。資金不足で赤字になると<strong>納付未達で信用印 -1</strong>（残高は0Gで翌朝へ）。</div>
                     )}
@@ -2744,7 +2750,7 @@ function GameApp() {
                   </div>
                   <div className="mb-2 px-2.5 py-1.5 rounded-xl bg-[#efe3c6] border border-[#c8b89b] text-[9.5px] leading-snug text-[#4a3525] space-y-0.5 shrink-0">
                     <div><span className="font-black text-[#8e2a2b]">・内通者を放置すると：</span>不審案件へ送った際に工作で<strong>強制大失敗</strong>（負傷・信用-1・本部の目+1／茶菓子や守り手も無効）。</div>
-                    <div><span className="font-black text-[#1e4a50]">・告発的中：</span>報奨+30G・本部の目-1・A級助っ人加入（<strong>相棒枠の摘発なら特別報奨+30G＆残された相棒と新戦友結成・信用回復</strong>）。</div>
+                    <div><span className="font-black text-[#1e4a50]">・告発的中：</span>報奨+30G・本部の目-1・A級助っ人加入（<strong>縁持ちの摘発なら特別報奨+30G・余罪資料で証拠+1・信用回復</strong>）。</div>
                     <div><span className="font-black text-[#7a644e]">・冤罪／見送り：</span>無実なら離脱＆信用-1・目+1 ／ 見送りならペナルティなし（内通者は残留）。</div>
                   </div>
                   <div className="space-y-1.5 overflow-y-auto flex-1 pr-0.5 mb-2.5">
@@ -2757,7 +2763,7 @@ function GameApp() {
                               <span>[{adv.role}] {adv.name} ({adv.rank}・{adv.fee}G)</span>
                               {pObj && (
                                 <span className="px-1 py-0.2 rounded bg-[#b88a3b]/25 border border-[#b88a3b]/70 text-[#5c4218] text-[8.5px] font-black shrink-0">
-                                  {adv.pairLabel || "相棒"}:{pObj.name}
+                                  {adv.pairLabel || "盟友"}:{pObj.name}
                                 </span>
                               )}
                             </div>
