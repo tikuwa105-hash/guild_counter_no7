@@ -7,7 +7,10 @@ export const SCENE_IMAGES = {
   day6_ink: "/images/scene_day6_ink.webp",
   prequel_rain: "/images/scene_prequel_rain.webp",
   prequel_end: "/images/scene_prequel_end.webp",
+  day7_final: "/images/scene_day7_final.webp",
   ending_dawn: "/images/scene_ending_dawn.webp",
+  ending_tavern: "/images/scene_ending_tavern.webp",
+  ending_chloe: "/images/scene_ending_chloe.webp",
   ending_closed: "/images/scene_ending_closed.webp",
 };
 
@@ -183,7 +186,7 @@ export const ENDINGS = [
     title: "綱渡りの七日間",
     subtitle: "数日後・最後の一個の信用印",
     hint: "信用印をひとつだけ残し完遂",
-    sceneKey: null,
+    sceneKey: "ending_tavern",
     epilogue: "割れかけた信用印が、ぎりぎりの踏ん張りを物語っていた。ボロボロになりながらも守り抜いた机には、妙な愛着が湧いている。",
     afterword: [
       "七日目の終業印を押し終えた瞬間、二人は示し合わせたように椅子へ深く沈み込み、しばらく天井を見上げたまま動けなかった。箱に残った最後の信用印には細いヒビが走り、金庫の底もほとんど見えている。あと一つ判断を誤っていれば、今ごろ扉には閉鎖の封が貼られていただろう。",
@@ -219,7 +222,7 @@ export const ENDINGS = [
     title: "変わらぬ日常の印",
     subtitle: "翌週の月曜・開門前の第七窓口",
     hint: "堅実に七日間の窓口を守る",
-    sceneKey: null,
+    sceneKey: "day4_coffee",
     epilogue: "綺麗に綴じられた台帳に、終業の封蝋が押された。当たり前の明日を守り抜いたこの机で、また新しい一週間が始まる。",
     afterword: [
       "英雄譚のように語り継がれる派手な一週間ではなかったかもしれない。だが、届いた依頼を一枚ずつ丹念に見比べ、無理な仕事を弾き、常連たちを無事に送り出して迎え入れる――その当たり前の積み重ねこそが、王都の片隅を支えている。",
@@ -237,7 +240,7 @@ export const ENDINGS = [
     title: "背中を預ける相棒",
     subtitle: "一ヶ月後・夕暮れの帰り道",
     hint: "失敗なくクロエとの絆を深める",
-    sceneKey: "day4_coffee",
+    sceneKey: "ending_chloe",
     epilogue: "一度の失敗もなく駆け抜けた七日間が、二人の距離を確かなものにした。言葉にしなくても伝わる呼吸が、いつの間にか一番の宝物になっている。",
     afterword: [
       "一度の失態もなく七日間を完璧に捌き切った頃から、第七窓口では長い打ち合わせが要らなくなった。あんたが黙って封蝋の隅を指先で叩けば、クロエが即座に基準帳の該当頁を開く。先輩と後輩でも上司と部下でもない、互いの腕を認め合った対等な相棒の呼吸だった。",
@@ -275,7 +278,7 @@ export const ENDINGS = [
     title: "予想を超えた後輩",
     subtitle: "二週間後・検分机の攻防",
     hint: "鋭い書類検分を何度も決める",
-    sceneKey: null,
+    sceneKey: "ending_chloe",
     epilogue: "鋭い目で次々と偽造を見抜いた結果、気づけばクロエのほうがこちらの判断を真っ先に頼るようになっていた。",
     afterword: [
       "ほんの微かな印影のズレ、一桁だけの数字の改ざん、別票の通達との食い違い――七日間で何度も偽造の化けの皮を剥がしてみせたことで、クロエの見る目はすっかり変わった。今では新しい束が届くと、自分の意見を言う前に『あんた、どう見る？』と真っ先に尋ねてくる。",
@@ -293,7 +296,7 @@ export const ENDINGS = [
     title: "償いの終わり",
     subtitle: "一ヶ月後・羽根ペンを置く午後",
     hint: "割れた信用印を修復して完遂する（不審案件の大成功など）",
-    sceneKey: "day4_coffee",
+    sceneKey: "ending_chloe",
     epilogue: "一度傷ついた信用を二人で取り戻したことで、ずっと自分を責め続けていたクロエが、ようやく前を向いて羽根ペンを置いた。",
     afterword: [
       "二年前のあの日、声を上げられずにセドリックを一人で行かせてしまったこと。その自責の念を、クロエはずっと厳しい規則と冷たい態度の裏に隠し続けていた。一度でも失敗すれば取り返しがつかない――そう思い詰めていた彼女の心をほどいたのは、割れた信用印を恐れず立て直してみせた、この七日間だった。",
@@ -311,7 +314,7 @@ export const ENDINGS = [
     title: "皮肉の定位置",
     subtitle: "翌週の午後・いつもの小競り合い",
     hint: "賑やかなやり取りのまま完遂",
-    sceneKey: null,
+    sceneKey: "ending_chloe",
     epilogue: "軽口と皮肉が飛び交ういつもの机。素直じゃない言い回しの奥に、確かな居心地の良さが滲んでいる。",
     afterword: [
       "七日間を終えても、クロエの口調が急に甘くなることはない。相変わらず『印影がわずかに斜め』『字が雑』と容赦ない指摘が飛んでくるし、こちらも負けじとやり返す。",
@@ -329,7 +332,7 @@ export const ENDINGS = [
     title: "名配役の伝説",
     subtitle: "一ヶ月後・酒場『赤錨亭』の夜",
     hint: "数多くの大成功を収める",
-    sceneKey: null,
+    sceneKey: "ending_tavern",
     epilogue: "誰をどの現場へ送り出すか。次々と大成功を引き寄せた第七窓口の見立ては、王都中の酒場で語り草になった。",
     afterword: [
       "『第七窓口の配役は外れない』――そんな噂が酒場から酒場へと駆け巡るのに、ひと月もかからなかった。険しい現場でも、特性と相性を見抜いて送り出された冒険者たちが次々と満点以上の成果を持ち帰ったからだ。",
@@ -365,7 +368,7 @@ export const ENDINGS = [
     title: "掘り出し物の達人",
     subtitle: "一ヶ月後・化けた常連たち",
     hint: "仲間の隠れた長所を見つけ出す",
-    sceneKey: null,
+    sceneKey: "ending_tavern",
     epilogue: "表のランクに囚われず隠れた才能を拾い上げた結果、第七窓口は王都随一の曲者ぞろいの精鋭部隊を抱えることになった。",
     afterword: [
       "低い等級のまま埋もれていた隠れ実力者、地元区画なら誰より速い現場勘の持ち主、仲間を気遣う縁の下の力持ち――他の窓口が紙の上のランクだけで弾いた冒険者たちを、あんたは丁寧に見抜き、確かな居場所を与えた。",
@@ -383,7 +386,7 @@ export const ENDINGS = [
     title: "縁の絆と連携",
     subtitle: "数週間後・背中を預け合う二人組",
     hint: "縁のある二人組の連携を成功させる",
-    sceneKey: null,
+    sceneKey: "ending_tavern",
     epilogue: "息の合った二人組の連携は若手たちの憧れとなり、第七窓口には『いい組を作ってほしい』と頼む冒険者が増えた。",
     afterword: [
       "縁のある二人組を信じ、ここぞという現場へ送り出した判断が見事に噛み合った。ひとりで背負えば折れる難題も、互いの死角を補い合えば綺麗に抜ける――その鮮やかな連携は、若手冒険者たちのあいだでたちまち評判になった。",
@@ -401,7 +404,7 @@ export const ENDINGS = [
     title: "酒場の頼れる窓口",
     subtitle: "一ヶ月後・王都の片隅の灯り",
     hint: "深く信頼する冒険者を育てる",
-    sceneKey: null,
+    sceneKey: "ending_tavern",
     epilogue: "『第七窓口なら安心だ』――常連たちと育んだ確かな信頼は、やがて王都の隅々まで温かい評判となって広がっていった。",
     afterword: [
       "一週間前まで『左遷組の吹き溜まり』と陰口を叩かれていた第七窓口は、今や王都でいちばん温かく、いちばん頼られる受付になった。固い信頼で結ばれた常連たちは、急な頼みごとにも快く駆けつけ、街の裏通りの小さな異変まで真っ先に知らせてくれる。",
@@ -645,7 +648,7 @@ export const PREQUEL_DAYS = {
     sceneKey: "day4_coffee",
     lines: [
       { speaker: "セドリック", mood: "soft", text: "ほら、淹れ直しておいたぞ。今日はやけに冷える。少しだけ手を休めろ、クロエ。" },
-      { speaker: "クロエ", mood: "soft", text: "……ありがと。あんた、こういう時だけ妙に気が利くのよね。二年前の事故の控、インクの乾き方が昨日と同じだったわ。" },
+      { speaker: "クロエ", mood: "soft", text: "……ありがと。あんた、こういう時だけ妙に気が利くのよね。先月の落盤事故の控え、インクの乾き方が昨日の偽造票と同じだったわ。" },
     ],
   },
   5: {
@@ -668,7 +671,7 @@ export const PREQUEL_DAYS = {
     chapter: "外伝・最終幕：消された名簿の先へ",
     sceneKey: "prequel_end",
     lines: [
-      { speaker: "セドリック", mood: "soft", text: "これが最後の日だ。集めた控えは、お前の机の奥に預けておく。……もしまた雨が降ったら、この名簿の続きを誰かと見つけてくれ。" },
+      { speaker: "セドリック", mood: "soft", text: "この窓口で並べるのは、今日で区切りだ。集めた控えは、お前の机の奥に預けておく。……もしまた雨が降ったら、この名簿の続きを誰かと見つけてくれ。" },
       { speaker: "クロエ", mood: "soft", text: "……ええ。約束よ、セドリック。冷めた珈琲の続きは、いつかまた。" },
     ],
   },
@@ -679,67 +682,63 @@ export const STORY_DAYS = {
     chapter: "第1幕：冷めた珈琲と最初の綻び",
     sceneKey: "day1_meet",
     lines: [
-      { speaker: "クロエ", mood: "warn", text: "……遅いわよ。吹き溜まりの第七窓口へようこそ。左遷組の相手をするために、私の羽根ペンがあるわけじゃないの。" },
-      { speaker: "クロエ", mood: "smug", text: "ほら、机の隅の珈琲はもう冷めてるわ。毎朝4件届くけど、受けられるのは3件まで。怪しい箇所は直接押さえなさい。" },
-      { speaker: "クロエ", mood: "normal", text: "……まあ、初日から逃げ出さなかったことだけは、少しだけ認めてあげるわ。" },
-    ],
-    returningLines: [
-      { speaker: "クロエ", mood: "smug", text: "あら、またこの埃っぽい窓口に戻ってきたのね。……嫌いじゃないんでしょ、こういう面倒くさい仕事。" },
-      { speaker: "クロエ", mood: "soft", text: "今回も書類の裏にある綻び、あんたの目で見逃さないでちょうだい。" },
+      { speaker: "クロエ", mood: "warn", text: "……遅いわよ。吹き溜まりの第七窓口へようこそ。今日から一週間の査定期間――左遷されてきた新人の子守りまで押し付けられるなんて、こっちもいい迷惑だわ。" },
+      { speaker: "クロエ", mood: "smug", text: "ほら、机の隅の珈琲はもう冷めてるわ。毎朝届く依頼は4件だけど、人手も枠も足りないから受けられるのは3件まで。書類に不審な点を見つけたら、その場で見抜きなさい。" },
+      { speaker: "クロエ", mood: "normal", text: "……まあ、この埃っぽい席を見てすぐ逃げ出さなかったことだけは、少しだけ認めてあげるわ。" },
     ],
   },
   2: {
     chapter: "第2幕：二重の帳簿",
     sceneKey: "day2_ledger",
     lines: [
-      { speaker: "クロエ", mood: "warn", text: "今朝、開門前に敷居を拭いていたらね。二重の足跡が残っていたの。しかも、片方は革靴の踵がすり減ってる。" },
-      { speaker: "クロエ", mood: "smug", text: "控番号の重複や名義の食い違いが増えてきそうよ。数字の嘘にだけは、あんたも騙されないでね。" },
+      { speaker: "クロエ", mood: "warn", text: "今朝、開門前に窓口へ入ったらね、誰もいないはずの床に泥の靴跡がついていたの。しかも棚の台帳が少しずれて、正規便じゃない依頼票が紛れ込んでいたわ。" },
+      { speaker: "クロエ", mood: "smug", text: "夜のうちに誰かが偽の書類を差し込んだみたいね。控番号の重複や名義の食い違いが混ざるはずよ――紙の上の嘘にだけは騙されないで。" },
     ],
   },
   3: {
     chapter: "第3幕：封鎖線と釣り餌",
     sceneKey: "day3_bait",
     lines: [
-      { speaker: "クロエ", mood: "warn", text: "北坑道の封鎖の噂、もう酒場まで回っているわ。現場が止まれば、焦った連中が甘い餌を撒き始める。" },
-      { speaker: "クロエ", mood: "think", text: "高めの報酬や大げさな文面には、腕利きを釘付けにする罠が混ざるわよ。……あんた、そういうのに弱そうだから釘を刺しておくわ。" },
+      { speaker: "クロエ", mood: "warn", text: "北坑道が封鎖されたままって噂、もう酒場まで広まってるわ。裏で動いてる連中も焦り始めたみたいで、今朝からやけに景気のいい依頼が混ざり始めたの。" },
+      { speaker: "クロエ", mood: "think", text: "高めの報酬や大げさな文面には、うちの腕利きを別の現場へ足止めするための陽動が混ざるわよ。……あんた、美味しい話に飛びつきそうだから先に言っておくわ。" },
     ],
   },
   4: {
     chapter: "第4幕：二年前の遺留品",
     sceneKey: "day4_coffee",
     lines: [
-      { speaker: "クロエ", mood: "soft", text: "……少しはマシになったみたいね。昨日の書類の揃え方、悪くなかったわ。" },
-      { speaker: "クロエ", mood: "soft", text: "ほら、淹れたてよ。冷める前に飲みなさい。……二年前の事故の控が、また静かに動き始めているの。" },
-      { speaker: "クロエ", mood: "warn", text: "あの頃、私は何も言えなかった。だから今度こそ、あんたと一緒に見届けたいの。" },
+      { speaker: "クロエ", mood: "soft", text: "……少しは様になってきたじゃない。昨日の書類の捌き方、悪くなかったわ。" },
+      { speaker: "クロエ", mood: "soft", text: "ほら、淹れたてよ。冷める前に飲みなさい。……実はね、二年前に起きた北坑道の落盤事故――あの件に関わる不審な書類が、最近また少しずつ窓口へ流れてきているの。" },
+      { speaker: "クロエ", mood: "warn", text: "あの頃、私は上層部の圧力に押されて何も言えなかった。だから今度こそ、あんたと一緒に真相を見届けたいの。" },
     ],
   },
   5: {
     chapter: "第5幕：査問の朝",
     sceneKey: "day5_vaud",
     lines: [
-      { speaker: "クロエ", mood: "shock", text: "……来たわ。査察局が本腰を入れてきた。廊下の足音まで、いつもより重たい。" },
-      { speaker: "クロエ", mood: "warn", text: "内部にマルコ商会と通じる影があるなら、今日のうちにケリをつける必要があるわ。震えてる暇はないわよ。" },
+      { speaker: "クロエ", mood: "shock", text: "……来たわ。査察局がとうとう本腰を入れてきた。廊下を歩く足音まで、いつもより重たいわね。" },
+      { speaker: "クロエ", mood: "warn", text: "今朝の査問は、こっちの足元をすくう口実探しよ。常連の中にマルコ商会と通じる裏切り者が潜んでいるなら、今日のうちにケリをつけなきゃ駄目。震えてる暇はないわよ。" },
     ],
   },
   6: {
     chapter: "第6幕：包囲網と羽根ペン",
     sceneKey: "day6_ink",
     lines: [
-      { speaker: "クロエ", mood: "warn", text: "本部の目が張り付いているわ。……さっきね、あんたの分も予備のインク壺を棚の奥に忍ばせておいたの。" },
-      { speaker: "クロエ", mood: "soft", text: "ここで引けば二年前と同じ。明日の査察同行までに、残せる証拠をひとつでも多く揃えなさい。" },
+      { speaker: "クロエ", mood: "warn", text: "本部の監視が一段と厳しくなったわ。嫌がらせで備品を止められる前に、あんたの分の予備インクと控え紙も棚の奥へ隠しておいたから使って。" },
+      { speaker: "クロエ", mood: "soft", text: "明日には、いよいよ第3縦坑の公式査察が入るわ。ここで引いたら二年前と同じ――明日の朝までに、動かぬ証拠をひとつでも多く揃えておきなさい。" },
     ],
   },
   7: {
     chapter: "最終幕：封蝋の向こう側",
-    sceneKey: "day4_coffee",
+    sceneKey: "day7_final",
     lines: [
-      { speaker: "クロエ", mood: "soft", text: "いよいよ最終日ね。……なんだか、あんたが隣にいない朝の想像が、もうできなくなってるわ。" },
-      { speaker: "クロエ", mood: "smug", text: "封鎖線の向こうに何が眠っているか、あんたの目で確かめてきなさい。無事に帰ってきたら、今度こそ温かい珈琲を淹れてあげる。" },
+      { speaker: "クロエ", mood: "soft", text: "いよいよ一週間の査定の締め日――そして、第3縦坑の封鎖線を開ける朝ね。……なんだか、あんたが隣にいない朝の想像が、もうできなくなってるわ。" },
+      { speaker: "クロエ", mood: "smug", text: "封鎖線の向こうに何が隠されているのか、私たちの見立てで白日の下に晒してやりましょ。今日を無事に締めくくれたら、今度こそゆっくり温かい珈琲を淹れてあげるわ。" },
     ],
   },
 };
 
-export function getMorningStory(modeId, day, { totalClears = 0 } = {}) {
+export function getMorningStory(modeId, day) {
   if (modeId === "prequel") {
     const entry = PREQUEL_DAYS[day] || PREQUEL_DAYS[1];
     return {
@@ -770,15 +769,11 @@ export function getMorningStory(modeId, day, { totalClears = 0 } = {}) {
   }
 
   const entry = STORY_DAYS[day] || STORY_DAYS[1];
-  const lines =
-    day === 1 && totalClears > 0 && entry.returningLines
-      ? entry.returningLines
-      : entry.lines;
 
   return {
     chapter: entry.chapter,
     sceneKey: entry.sceneKey,
-    lines,
+    lines: entry.lines,
   };
 }
 
