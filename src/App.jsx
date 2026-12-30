@@ -2200,7 +2200,15 @@ function GameApp() {
                         if (!isTut && quests[i]) {
                           if (isPrequel) {
                             const qSel = quests[i];
-                            const cedricText = qSel.reported
+                            const cedricText = qSel.isFinal
+                              ? qSel.reported
+                                ? "……これを査察局へ突き出すのか？ 連中の手へ名簿ごと渡すようなもんだぞ。締める前にもう一度考え直せ。"
+                                : qSel.declined
+                                ? "……そうか、第3縦坑の回収は見送るんだな。無理に命を張らせないのも手だが……今夜封鎖されたら、消された名前は二度と陽の下へ出ないぞ。"
+                                : qSel.inspected
+                                ? "封蝋の二重押しも、奥の暗闇と毒気も全部見抜いたな。……暗視と毒耐、備えを惜しまず送り込め。俺たちがここにいた証を、クロエの机に残すぞ！"
+                                : "……ついに来たな、第3縦坑の封鎖通達だ。今夜蓋をされたら、消された坑夫たちの名簿は永遠に闇の中になる。封蝋も文面も隅まで見極めろ――ここが俺たちの正念場だ。"
+                              : qSel.reported
                               ? "査察局へ回す控えだ。証拠は残らんが、上の目を逸らせる。"
                               : qSel.declined
                               ? "却下済みの控えだ。ここにこれ以上時間を食うな。"
@@ -2217,7 +2225,7 @@ function GameApp() {
                               : qSel.tags?.length
                               ? `${qSel.area}の匂いが濃い。現場の備えを怠るなよ。`
                               : `${qSel.area}の票だ。控番号と名義の筋を通しておこう。`;
-                            updateMsg("セドリック", qSel.rareTier === "high_risk" || (qSel.isBait && qSel.baitRevealed && qSel.baitType !== "boost") ? "warn" : "normal", cedricText, false);
+                            updateMsg("セドリック", qSel.isFinal || qSel.rareTier === "high_risk" || (qSel.isBait && qSel.baitRevealed && qSel.baitType !== "boost") ? "warn" : "normal", cedricText, false);
                           } else {
                             const qSel = quests[i];
                             const chloeMood = qSel.isFinal
@@ -2367,7 +2375,7 @@ function GameApp() {
                   {activeQuest.isFinal && (
                     <div className="flex items-center gap-1.5 mb-1">
                       <span className="px-1.5 py-0.5 rounded text-[8.5px] font-black shrink-0 bg-gradient-to-r from-[#8e2a2b] to-[#5c1618] border border-[#d4a64a] text-[#fde68a] shadow-sm">
-                        ✦ 最終案件・封鎖線査察
+                        {isPrequel ? "✦ 最終案件・消された名簿" : "✦ 最終案件・封鎖線査察"}
                       </span>
                     </div>
                   )}
