@@ -225,7 +225,7 @@ export const DESK_RELICS = [
   { id: "inkwell", cat: "監視", name: "予備インク壺", desc: "見送った不審・陽動書類ごとに整理手当+20G" },
   { id: "sealbox", cat: "監視", name: "真鍮の印箱", desc: "本部の目が2以上の日の不審突破ごとに危険手当+15G" },
   { id: "audit_mirror", cat: "監視", name: "査察控えの写し", desc: "本部の目3以上の失敗賠償・未検分罰金を10G軽減＆平穏営業時の監視低下が-2になる" },
-  { id: "rulebook", cat: "編成", name: "ギルド規約集", desc: "二人組で送り出した際の連携力がさらに+1される" },
+  { id: "rulebook", cat: "編成", name: "ギルド規約集", desc: "二人組で送り出した際、連携力で戦力が+1される" },
   { id: "compass", cat: "編成", name: "単独行の羅針盤", desc: "1名のみで送り出した際、戦力が+1される（単独指定や一匹狼と好相性）" },
   { id: "rosterbook", cat: "編成", name: "控え名簿", desc: "控え解放代が20G引き（30G）＆控え出身の雇い代-3G。呼び出し時に素性開示＆信頼+1" },
   { id: "tea_set", cat: "編成", name: "常連の茶器", desc: "信頼2以上の冒険者は雇い代-4G。依頼成功時の信頼上昇がさらに+1される" },
@@ -241,15 +241,42 @@ export const SUPPLIES = [
 ];
 
 export const ASSESSMENT_RANKS = [
-  { rank: 1, roman: "I", name: "標準査定", stamps: 4, startGold: 95, shady: 0.5, extraTag: 0.25, desc: "4件から最大3件を選ぶ7日間。書類の照合と雇い代のやりくりが鍵。" },
-  { rank: 2, roman: "II", name: "実務査定", stamps: 4, startGold: 90, shady: 0.58, extraTag: 0.35, desc: "控番号や報酬金の巧妙な細工が増加。観察眼で手間と資金を守れ。" },
-  { rank: 3, roman: "III", name: "厳格査定", stamps: 3, startGold: 85, shady: 0.65, extraTag: 0.45, desc: "信用スタンプ3個開始。重い案件と陽動の見極めが勝敗を分ける。" },
-  { rank: 4, roman: "IV", name: "特務査定", stamps: 3, startGold: 80, shady: 0.72, extraTag: 0.55, desc: "巧妙な偽装が増加。固定6名のローテーションと信頼育成が生命線。" },
-  { rank: 5, roman: "V", name: "筆頭査定", stamps: 3, startGold: 75, shady: 0.8, extraTag: 0.65, desc: "最高難度。突破で専用の筆頭結末を解放。" },
+  {
+    rank: 1, roman: "I", name: "標準査定", stamps: 4, startGold: 100, upkeep: 50, upkeepStep: 15,
+    shady: 0.36, extraTag: 0.2, baitScale: 0.6, mismatchChance: 0.22, contraCleanBonus: 0.32, maxShadyCap: 2,
+    desc: "不審票は1〜2件中心で平穏営業も狙いやすい入門査定。雇い代と納付金のやりくりを掴め。",
+  },
+  {
+    rank: 2, roman: "II", name: "実務査定", stamps: 4, startGold: 95, upkeep: 58, upkeepStep: 15,
+    shady: 0.48, extraTag: 0.32, baitScale: 0.78, mismatchChance: 0.32, contraCleanBonus: 0.18, maxShadyCap: 3,
+    desc: "不審票・食い違い・陽動が増加。3件不審の日も混ざるため、通報と却下の見極めが効く。",
+  },
+  {
+    rank: 3, roman: "III", name: "厳格査定", stamps: 3, startGold: 90, upkeep: 65, upkeepStep: 15,
+    shady: 0.6, extraTag: 0.45, baitScale: 0.95, mismatchChance: 0.42, contraCleanBonus: 0.08, maxShadyCap: 3,
+    desc: "信用3開始＆納付増額。複合危険タグや陽動が増え、疲労管理と支給品の判断が勝敗を分ける。",
+  },
+  {
+    rank: 4, roman: "IV", name: "特務査定", stamps: 3, startGold: 85, upkeep: 72, upkeepStep: 15,
+    shady: 0.72, extraTag: 0.58, baitScale: 1.08, mismatchChance: 0.52, contraCleanBonus: 0, maxShadyCap: 4,
+    desc: "全件不審の日も発生する高圧査定。本部の目の調整と固定6名のローテーションが生命線。",
+  },
+  {
+    rank: 5, roman: "V", name: "筆頭査定", stamps: 3, startGold: 80, upkeep: 80, upkeepStep: 15,
+    shady: 0.84, extraTag: 0.7, baitScale: 1.18, mismatchChance: 0.62, contraCleanBonus: 0, maxShadyCap: 4,
+    desc: "最高難度。高い納付金と偽装ラッシュを突破すれば専用の筆頭結末を解放。",
+  },
 ];
 
+export function getDailyUpkeep(day, modeId, rankCfg) {
+  const op = modeId !== "main" ? SPECIAL_OPS.find((s) => s.id === modeId) : null;
+  const base = op?.upkeep ?? rankCfg?.upkeep ?? 50;
+  const step = op?.upkeepStep ?? rankCfg?.upkeepStep ?? 15;
+  return base + Math.max(0, (day || 1) - 1) * step;
+}
+
 export const SPECIAL_OPS = [
-{ id: "prequel", title: "外伝：消された名簿", days: 7, stamps: 3, startGold: 95, startEye: 0, goalText: "証拠 3件以上", moleCount: 1, badge: "7日間・セドリック", desc: "二年前の北坑道事故。クロエと元相棒セドリックが追った名簿の闇を辿り、7日間で証拠3件以上を集める。" },
+{ id: "prequel", title: "外伝：消された名簿", days: 7, stamps: 3, startGold: 95, upkeep: 55, upkeepStep: 15, startEye: 0, goalText: "証拠 3件以上", moleCount: 1, badge: "7日間・セドリック", desc: "二年前の北坑道事故。クロエと元相棒セドリックが追った名簿の闇を辿り、7日間で証拠3件以上を集める。" },
 {
     id: "first_window",
     locked: true,
@@ -1002,8 +1029,11 @@ const DYN_MISMATCH_TEMPLATES = [
   (noun) => `作業内容は${noun}になる。段取りはいつもの手順で構わない。`,
 ];
 
-function applyTitleBodyMismatch(day, dayQuests) {
-  if (day < 2 || dayQuests.length < 1 || Math.random() > 0.45) return dayQuests;
+function applyTitleBodyMismatch(day, dayQuests, opts = {}) {
+  const chance = opts.mismatchChance ?? 0.35;
+  const maxShadyCap = opts.maxShadyCap ?? 4;
+  const curShadyCount = dayQuests.filter((q) => q.isShady).length;
+  if (day < 2 || dayQuests.length < 1 || curShadyCount >= maxShadyCap || Math.random() > chance) return dayQuests;
 
   const isEligible = (q) =>
     !q.isFinal &&
@@ -1232,9 +1262,22 @@ function applyDispatchRequirement(day, dayQuests, ctxMeta = {}) {
 export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}) {
   const tier = day <= 2 ? "easy" : day <= 4 ? "med" : "weird";
   const tendency = DAY_QUEST_TENDENCIES[day] || {};
-  const shadyChance = Math.min(0.95, rankCfg.shady + (tendency.shadyBoost || 0));
+  const shadyChance = Math.min(0.95, (rankCfg.shady ?? 0.5) + (tendency.shadyBoost || 0));
+  const maxShadyCap = modeId === "forgery"
+    ? 4
+    : modeId === "main" && day === 7
+    ? Math.max(rankCfg.maxShadyCap ?? 3, 3)
+    : (rankCfg.maxShadyCap ?? 3);
   const contradictionPool = tendency.contradictionBias || ["area", "serial", "client", "none_same_area"];
-  const contradictionType = pick(contradictionPool);
+  let contradictionType = pick(contradictionPool);
+  if (
+    modeId === "main" &&
+    contradictionType !== "none_same_area" &&
+    (rankCfg.contraCleanBonus || 0) > 0 &&
+    Math.random() < rankCfg.contraCleanBonus
+  ) {
+    contradictionType = "none_same_area";
+  }
 
   const sharedArea = pick(AREAS);
   const areaClosure = buildAreaClosureScenario(sharedArea);
@@ -1257,8 +1300,13 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     return chosen;
   };
 
-  const baitProb = modeId !== "main" ? (day === 2 ? 1 : 0.55) : (tendency.baitChance ?? 0.62);
-  const spawnBait = day >= 2 && Math.random() < baitProb;
+  const baseBaitProb = modeId !== "main" ? (day === 2 ? 1 : 0.55) : (tendency.baitChance ?? 0.62);
+  const baitProb = Math.min(0.9, baseBaitProb * (modeId === "main" ? (rankCfg.baitScale ?? 1) : 1));
+  const slot1WillBeShady = contradictionType !== "none_same_area";
+  const slot2IsFinal = modeId === "main" && day === 7;
+  const spawnBait = !slot2IsFinal && day >= 2 && (slot1WillBeShady ? 1 : 0) < maxShadyCap && Math.random() < baitProb;
+  const slot2NonBaitShady = !slot2IsFinal && !spawnBait && (slot1WillBeShady ? 1 : 0) < maxShadyCap && Math.random() < shadyChance * 0.72;
+  const shadyBeforeSlot3 = (slot1WillBeShady ? 1 : 0) + (slot2IsFinal || spawnBait || slot2NonBaitShady ? 1 : 0);
 
   const clearedRareSet = ctxMeta.clearedRareIds instanceof Set
     ? ctxMeta.clearedRareIds
@@ -1291,8 +1339,11 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
 
   let chosenRare = null;
   if (rareCandidates.length > 0) {
-    const unclearedCands = rareCandidates.filter((r) => !clearedRareSet.has(r.id));
-    const clearedCands = rareCandidates.filter((r) => clearedRareSet.has(r.id));
+    // 不審枠上限に達している日は、可能な限り通常（clean）レアから抽選して査定別の不審数を守る
+    const cleanRares = shadyBeforeSlot3 >= maxShadyCap ? rareCandidates.filter((r) => !r.shady) : [];
+    const rarePool = cleanRares.length > 0 ? cleanRares : rareCandidates;
+    const unclearedCands = rarePool.filter((r) => !clearedRareSet.has(r.id));
+    const clearedCands = rarePool.filter((r) => clearedRareSet.has(r.id));
     // 未達成枠が残っているうちは出現率をわずかに上げ（65%）、全達成後は通常（50%）
     const spawnProb = unclearedCands.length > 0 ? 0.65 : 0.5;
     if (Math.random() < spawnProb) {
@@ -1302,7 +1353,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
         chosenRare = pickUnclearedWeighted(unclearedCands);
       } else {
         // 残り1〜2個になっても沼らないよう、最低65%〜最大88%の確率で未達成プールから抽選
-        const unclearedRatio = unclearedCands.length / rareCandidates.length;
+        const unclearedRatio = unclearedCands.length / rarePool.length;
         const pickUnclearedProb = Math.max(unclearedRatio, Math.min(0.88, 0.65 + unclearedRatio * 0.25));
         chosenRare = Math.random() < pickUnclearedProb
           ? pickUnclearedWeighted(unclearedCands)
@@ -1540,7 +1591,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
         isShady = true;
         sealVariant = "chipped";
         anomalies.seal = { kind: "shady", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
-      } else if (Math.random() < 0.5) {
+      } else if (slot2NonBaitShady) {
         isShady = true;
         const pickZone = pick(["seal", "seal", "date_area", "client"]);
         if (pickZone === "seal") {
@@ -1580,8 +1631,8 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
           }
         }
       } else {
-        const makeSuspect = modeId === "forgery" || Math.random() < shadyChance;
-        if (makeSuspect && Math.random() < 0.78) {
+        const makeSuspect = shadyBeforeSlot3 < maxShadyCap && (modeId === "forgery" || Math.random() < shadyChance * 0.8);
+        if (makeSuspect) {
           isShady = true;
           const z = pick(["reward", "seal", "header_stamp", "client", "date_area"]);
           if (z === "reward") {
@@ -1644,7 +1695,10 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
   });
 
   const shuffled = rawQuests.sort(() => Math.random() - 0.5);
-  const withMismatch = applyTitleBodyMismatch(day, shuffled);
+  const withMismatch = applyTitleBodyMismatch(day, shuffled, {
+    mismatchChance: modeId === "main" ? (rankCfg.mismatchChance ?? 0.35) : 0.38,
+    maxShadyCap,
+  });
   return applyDispatchRequirement(day, withMismatch, ctxMeta);
 }
 
