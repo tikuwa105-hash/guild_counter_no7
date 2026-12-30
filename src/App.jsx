@@ -2119,12 +2119,10 @@ function GameApp() {
                               ? "査察局へ回す控えだ。証拠は残らんが、上の目を逸らせる。"
                               : qSel.declined
                               ? "却下済みの控えだ。ここにこれ以上時間を食うな。"
+                              : qSel.isRare && qSel.rareWarning
+                              ? qSel.rareWarning
                               : qSel.rank === "S"
-                              ? (qSel.tags?.length >= 3
-                                ? "規格外の『S』、しかも危険が三重だ……主力と事前手配を惜しむなら退くのも手だぞ。"
-                                : "規格外の『S』だ……生半可な編成では返り討ちに遭うぞ。")
-                              : qSel.isRare && qSel.rareTier === "high_risk"
-                              ? "申し送りどおり一筋縄じゃいかん現場だ。特効と備えを固めてから送り出せ。"
+                              ? "規格外の『S』だ……生半可な編成では返り討ちに遭うぞ。"
                               : qSel.isRare && qSel.rareTier === "intrigue"
                               ? "妙な因縁が絡んでいそうな特別票だ。隅まで目を通してから判断しよう。"
                               : qSel.isBait && qSel.baitRevealed && qSel.baitType === "boost"
