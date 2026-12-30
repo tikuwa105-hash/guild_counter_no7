@@ -316,6 +316,9 @@ export default function CodexScreen({
                 <span className="text-[#f5ecd7]">{rareStats.byTier.high_risk.cleared}/{rareStats.byTier.high_risk.total}</span>
               </div>
             </div>
+            <div className="text-[9px] text-[#a69278] text-center leading-tight">
+              ※特別依頼は通常業務（7日間）でのみ出現します（外伝では出現しません）
+            </div>
           </div>
 
           {/* 検索＆並び替え */}
