@@ -307,19 +307,19 @@ function ClientApprovalStamp({ variant = "北坑道", size = 26 }) {
 }
 
 const CHLOE_IMAGES = {
-  normal: "/images/chloe_normal.jpg",
-  soft: "/images/chloe_normal.jpg",
-  smug: "/images/chloe_smug.jpg",
-  warn: "/images/chloe_warn.jpg",
-  think: "/images/chloe_think.jpg",
-  shock: "/images/chloe_shock.jpg",
+  normal: "/images/chloe_normal.webp",
+  soft: "/images/chloe_normal.webp",
+  smug: "/images/chloe_smug.webp",
+  warn: "/images/chloe_warn.webp",
+  think: "/images/chloe_think.webp",
+  shock: "/images/chloe_shock.webp",
 };
 
 const CEDRIC_IMAGES = {
-  normal: "/images/cedric_normal.jpg",
-  soft: "/images/cedric_soft.jpg",
-  warn: "/images/cedric_warn.jpg",
-  think: "/images/cedric_think.jpg",
+  normal: "/images/cedric_normal.webp",
+  soft: "/images/cedric_soft.webp",
+  warn: "/images/cedric_warn.webp",
+  think: "/images/cedric_think.webp",
 };
 
 const AnimatedChloe = React.memo(function AnimatedChloe({ mood = "normal", shockOnce = false, size = "md", onClick }) {
@@ -459,7 +459,7 @@ function GameApp() {
 
   useEffect(() => {
     preloadImages([
-      "/images/title_desk_empty.jpg",
+      "/images/title_desk_empty.webp",
       ...Object.values(CHLOE_IMAGES),
       ...Object.values(CEDRIC_IMAGES),
       ...Object.values(SCENE_IMAGES),
