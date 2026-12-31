@@ -902,19 +902,34 @@ function detRoll(seed) {
 
 export function buildCampaignCast(moleCount = 1) {
   const usedNames = new Set();
-  const primaryTraits = ["毒耐", "暗視", "浄化", "対強"].sort(() => Math.random() - 0.5);
-  const reserveTraits = ["毒耐", "暗視", "浄化", "対強"].sort(() => Math.random() - 0.5).slice(0, 2);
-  const allPrimary = [...primaryTraits, ...reserveTraits];
 
-  const coreRankTemplate = pick([
-    ["E", "D", "C", "B"],
-    ["D", "D", "C", "B"],
-    ["E", "C", "C", "B"],
-    ["D", "C", "C", "B"],
-  ]).sort(() => Math.random() - 0.5);
-  // 初期控えは一律Bランク（Aランクは育成または5日目告発助っ人で獲得）
-  const reserveRankTemplate = ["B", "B"];
-  const rankList = [...coreRankTemplate, ...reserveRankTemplate];
+  // 初期6名固定構成（案1：B×1 / C×1 / D×2 / E×2、ランク順で見やすく整列）
+  const rankList = ["B", "C", "D", "D", "E", "E"];
+
+  // 基礎4特性を必ず均等配分（主特性6枠＝4種×1＋2種×1、さらに2特性持ち2名へ残り2種を付与→全体で4特性すべて2名ずつ）
+  const shuffledTraits = ["毒耐", "暗視", "浄化", "対強"].sort(() => Math.random() - 0.5);
+  const allPrimary = [...shuffledTraits, shuffledTraits[0], shuffledTraits[1]].sort(() => Math.random() - 0.5);
+  const missingTwo = [shuffledTraits[2], shuffledTraits[3]];
+
+  // 2特性持ちは必ず2名固定（上位B/Cから1名＋中下位D/Eから1名）
+  const dualMap = {};
+  const hiCands = [0, 1].sort(() => Math.random() - 0.5);
+  const loCands = [2, 3, 4, 5].sort(() => Math.random() - 0.5);
+  const traitOrders = [
+    [missingTwo[0], missingTwo[1]],
+    [missingTwo[1], missingTwo[0]],
+  ].sort(() => Math.random() - 0.5);
+  outer: for (const hi of hiCands) {
+    for (const lo of loCands) {
+      for (const [tHi, tLo] of traitOrders) {
+        if (allPrimary[hi] !== tHi && allPrimary[lo] !== tLo) {
+          dualMap[hi] = tHi;
+          dualMap[lo] = tLo;
+          break outer;
+        }
+      }
+    }
+  }
 
   // 内通者も含め、全員に長所特性プールから重複なく付与（内通は isMole で独立管理）
   const traitPool = Object.keys(HIDDEN_TRAITS).sort(() => Math.random() - 0.5);
@@ -928,38 +943,25 @@ export function buildCampaignCast(moleCount = 1) {
     moleIndices.add(idxPool[i]);
   }
 
-  // Aランクに hidden_ace（格上時+2）が付くと S 専用になりすぎるため、A以外に回す
-  const aceTraitIdx = poolHidden.indexOf("hidden_ace");
-  if (aceTraitIdx !== -1 && rankList[aceTraitIdx] === "A") {
-    const swapIdx = rankList.findIndex((r, i) => i !== aceTraitIdx && r !== "A");
-    if (swapIdx !== -1) {
-      const tmp = poolHidden[swapIdx];
-      poolHidden[swapIdx] = poolHidden[aceTraitIdx];
-      poolHidden[aceTraitIdx] = tmp;
-    }
-  }
+  // 得意区域は全5区域を必ず1名ずつに割り当て＋残り1名だけ重複なし抽選で偏りを防止
+  const areaIds = AREAS.map((a) => a.id);
+  const homeList = [...areaIds, pick(areaIds)].sort(() => Math.random() - 0.5);
 
   const personaOrder = [
     pick(["m_bold", "m_cool"]),
     pick(["f_ane", "f_bright"]),
     pick(["m_earnest", "m_cool"]),
     pick(["f_polite", "f_ane"]),
-    null,
-    null,
+    pick(["m_bold", "m_earnest"]),
+    pick(["f_bright", "f_polite"]),
   ].sort(() => Math.random() - 0.5);
 
-  const areaIds = AREAS.map((a) => a.id);
   const members = allPrimary.map((pTrait, idx) => {
     const pref = personaOrder[idx] ? [personaOrder[idx]] : null;
     const { name, persona } = generateUniqueAdvIdentity(usedNames, pref);
     const rank = rankList[idx];
     const [fLo, fHi] = RANK_FEE_RANGE[rank];
-    const dualChance = idx >= 4 ? 0.65 : rank === "B" ? 0.45 : rank === "C" ? 0.28 : 0.1;
-    const traits = [pTrait];
-    if (Math.random() < dualChance) {
-      const second = pick(["毒耐", "暗視", "浄化", "対強"].filter((t) => t !== pTrait));
-      traits.push(second);
-    }
+    const traits = dualMap[idx] ? [pTrait, dualMap[idx]] : [pTrait];
     const voice = PERSONA_VOICES[persona] || PERSONA_VOICES.n_calm;
     return {
       id: `adv_${idx}_${Math.random().toString(36).slice(2, 6)}`,
@@ -970,7 +972,7 @@ export function buildCampaignCast(moleCount = 1) {
       rankExp: 0,
       fee: randInt(fLo, fHi) + (traits.length > 1 ? 3 : 0),
       traits,
-      home: pick(areaIds),
+      home: homeList[idx],
       pair: null,
       pairLabel: null,
       line: pick(voice.base),
@@ -988,10 +990,11 @@ export function buildCampaignCast(moleCount = 1) {
     };
   });
 
-  const corePairCands = [0, 1, 2, 3].filter((i) => members[i].hidden !== "lone_wolf");
-  const pIdxA = pick(corePairCands.length ? corePairCands : [0, 1, 2, 3]);
-  const partnerCands = [0, 1, 2, 3, 4, 5].filter((i) => i !== pIdxA && members[i].hidden !== "lone_wolf");
-  const pIdxB = pick(partnerCands.length ? partnerCands : [0, 1, 2, 3, 4, 5].filter((i) => i !== pIdxA));
+  // 初期6名全員から、一匹狼以外を優先して縁（ペア）を1組設定
+  const pairCands = [0, 1, 2, 3, 4, 5].filter((i) => members[i].hidden !== "lone_wolf");
+  const pIdxA = pick(pairCands.length >= 2 ? pairCands : [0, 1, 2, 3, 4, 5]);
+  const partnerCands = (pairCands.length >= 2 ? pairCands : [0, 1, 2, 3, 4, 5]).filter((i) => i !== pIdxA);
+  const pIdxB = pick(partnerCands);
   const rel = pick(PAIR_RELATIONS);
   members[pIdxA].pair = members[pIdxB].id;
   members[pIdxA].pairLabel = rel;
@@ -1000,8 +1003,8 @@ export function buildCampaignCast(moleCount = 1) {
 
   return {
     roster: members,
-    coreIds: members.slice(0, 4).map((m) => m.id),
-    reserveIds: members.slice(4, 6).map((m) => m.id),
+    coreIds: members.map((m) => m.id),
+    reserveIds: [],
   };
 }
 
@@ -1218,7 +1221,7 @@ export function evaluateParty(q, advs, relics, eye = 0) {
 
   const gear = q.supplies.includes("gear") ? 2 : 0;
   const tonic = q.supplies.includes("tonic_buff") ? 1 : 0;
-  const eyePressure = eye >= 4 && q.isShady ? 1 : 0;
+  const eyePressure = eye >= 4 && q.isShady && !relics.includes("audit_mirror") ? 1 : 0;
   const passiveBonus = Math.min(MAX_PASSIVE_BONUS, synergy + bonus);
   const V = mainR + partnerBonus + passiveBonus + gear + tonic;
   const T = questRankTarget(qRankEff) + effectiveUnhandledCount * 2 + pen + eyePressure;
@@ -1287,7 +1290,7 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
 
   const gear = (q.supplies || []).includes("gear") ? 2 : 0;
   const tonic = (q.supplies || []).includes("tonic_buff") ? 1 : 0;
-  const eyePressure = eye >= 4 && (q.shadyRevealed || q.baitRevealed) ? 1 : 0;
+  const eyePressure = eye >= 4 && (q.shadyRevealed || q.baitRevealed) && !relics.includes("audit_mirror") ? 1 : 0;
 
   const passiveBonus = Math.min(MAX_PASSIVE_BONUS, synergy + bonus);
   const V = mainR + partnerBonus + passiveBonus + gear + tonic;
