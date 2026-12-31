@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { SCENE_IMAGES } from "../data/story";
 import { isImageLoaded, preloadImage } from "../utils/imageLoader";
 
@@ -23,6 +23,7 @@ export default function SceneCard({
   const [ready, setReady] = useState(() => (src ? isImageLoaded(src) : true));
   const [failed, setFailed] = useState(false);
   const [isLandscape, setIsLandscape] = useState(false);
+  const pointerDownRef = useRef(null);
 
   useEffect(() => {
     setLineIdx(0);
@@ -62,6 +63,24 @@ export default function SceneCard({
     }
   };
 
+  const handlePointerDown = (e) => {
+    pointerDownRef.current = { x: e.clientX, y: e.clientY };
+  };
+
+  const handleTapAdvance = (e) => {
+    const start = pointerDownRef.current;
+    pointerDownRef.current = null;
+    if (start) {
+      const dx = Math.abs(e.clientX - start.x);
+      const dy = Math.abs(e.clientY - start.y);
+      if (dx > 10 || dy > 10) return;
+    }
+    if (typeof window !== "undefined" && window.getSelection && window.getSelection().toString()) {
+      return;
+    }
+    handleAdvance();
+  };
+
   const handleImageLoad = (e) => {
     const img = e.currentTarget;
     if (img.naturalWidth && img.naturalHeight) {
@@ -71,12 +90,12 @@ export default function SceneCard({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0d0907]/92 flex flex-col items-center justify-center p-3"
-      onClick={onClose}
+      className="fixed inset-0 z-50 bg-[#0d0907]/92 flex flex-col items-center justify-center p-3 cursor-pointer"
+      onPointerDown={handlePointerDown}
+      onClick={handleTapAdvance}
     >
       <div
-        className="scene-reveal relative w-full max-w-[min(420px,calc(92dvh*0.62))] h-[min(92dvh,700px)] flex flex-col justify-between rounded-2xl overflow-hidden border-2 border-[#c99b49] bg-[#140e0b] shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
+        className="scene-reveal relative w-full max-w-[min(420px,calc(92dvh*0.62))] h-[min(92dvh,700px)] flex flex-col justify-between rounded-2xl overflow-hidden border-2 border-[#c99b49] bg-[#140e0b] shadow-2xl cursor-pointer"
       >
         {/* Full-bleed illustration background layer (zero black sidebars) */}
         <div className="absolute inset-0 z-0 bg-[#100c0a] flex items-center justify-center overflow-hidden">
@@ -136,7 +155,10 @@ export default function SceneCard({
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+              }}
               className="px-2.5 py-0.5 rounded bg-[#2b2019]/90 border border-[#5c4838] text-[10px] font-bold text-[#cbb899] hover:text-[#f5ecd7]"
             >
               スキップ
@@ -148,13 +170,18 @@ export default function SceneCard({
         <div className="relative z-10 px-3 pb-3 pt-2 shrink-0 space-y-2">
           {currentLine && (
             <div className="text-left h-[106px] overflow-y-auto rounded-xl bg-[#16100d]/82 backdrop-blur-[3px] border border-[#c99b49]/40 px-3 py-2 shadow-lg">
-              <span
-                className={`inline-block px-1.5 py-0.5 rounded text-[#f5ecd7] text-[9px] font-black mb-1 ${
-                  speakerName === "セドリック" ? "bg-[#1e4a50]" : "bg-[#8e2a2b]"
-                }`}
-              >
-                {speakerName}
-              </span>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span
+                  className={`inline-block px-1.5 py-0.5 rounded text-[#f5ecd7] text-[9px] font-black ${
+                    speakerName === "セドリック" ? "bg-[#1e4a50]" : "bg-[#8e2a2b]"
+                  }`}
+                >
+                  {speakerName}
+                </span>
+                <span className="text-[9px] font-bold text-[#cbb899]/80">
+                  {hasNext ? "画面タップで次へ ▾" : "画面タップで進む ▾"}
+                </span>
+              </div>
               <p className="text-[12.5px] font-serif leading-[1.6] text-[#f5ecd7] drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)]">
                 {currentLine.text}
               </p>
@@ -162,7 +189,10 @@ export default function SceneCard({
           )}
           <button
             type="button"
-            onClick={handleAdvance}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleAdvance();
+            }}
             className="w-full min-h-[42px] rounded-xl bg-gradient-to-b from-[#a33234] to-[#7c2122] border border-[#d4a64a] text-[#fbf3e2] font-serif font-black text-sm tracking-wider shadow-lg active:scale-[0.98] transition"
           >
             {hasNext ? "次へ" : buttonLabel}
