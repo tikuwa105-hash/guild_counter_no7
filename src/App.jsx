@@ -800,15 +800,17 @@ function GameApp() {
     }
   }, [isPrequel, updateMsg]);
 
-  const sayFinalQuestReaction = useCallback((qSel, allQuestsList = quests) => {
+  const sayFinalQuestReaction = useCallback((qSel, allQuestsList = quests, overrides = {}) => {
     if (!qSel?.isFinal) return;
-    if (isPrequel) {
+    const prequelNow = overrides.isPrequel ?? isPrequel;
+    const dayNow = overrides.day ?? day;
+    if (prequelNow) {
       const cedricText = qSel.declined
         ? "……そうか、第3縦坑の回収は見送るんだな。無理に命を張らせないのも手だが……今夜封鎖されたら、消された名前は二度と陽の下へ出ないぞ。"
         : "……ついに来たな、第3縦坑の封鎖通達だ。書類に不備はない――奥に潜む暗闇と毒気も最初から分かっている。暗視と毒耐、備えを惜しまず送り込め。俺たちがここにいた証を、クロエの机に残すぞ！";
       updateMsg("セドリック", "warn", cedricText, false);
     } else {
-      updateMsg("クロエ", "warn", buildChloeNuance(qSel, { day, allQuests: allQuestsList }), false);
+      updateMsg("クロエ", "warn", buildChloeNuance(qSel, { day: dayNow, allQuests: allQuestsList }), false);
     }
   }, [isPrequel, day, quests, updateMsg]);
 
@@ -1062,10 +1064,14 @@ function GameApp() {
     } else {
       accusationPendingRef.current = false;
       setSceneModal(null);
-      if (shouldAccuse) setAccusationOpen(true);
+      if (shouldAccuse) {
+        setAccusationOpen(true);
+      } else if (qs[0]?.isFinal) {
+        sayFinalQuestReaction(qs[0], qs, { isPrequel: mId === "prequel", day: nextDay });
+      }
     }
     setScreen("DESK");
-  }, [updateMsg, clearCardEffects, persistRareCodex, isTut, accusationDone, coreIds, unlockedReserveIds, records.length, credit, maxCredit, gold, relics.length]);
+  }, [updateMsg, sayFinalQuestReaction, clearCardEffects, persistRareCodex, isTut, accusationDone, coreIds, unlockedReserveIds, records.length, credit, maxCredit, gold, relics.length]);
 
   const startCampaign = (mId, dRank) => {
     foley.waxPress();
@@ -1533,26 +1539,37 @@ function GameApp() {
       const isBondedMole = Boolean(formerPartner);
       const bonusGold = isBondedMole ? 60 : 30;
       const aceAdv = createAceAdventurer(new Set(roster.map((a) => a.name)));
+      const nextPairs = suspectPairs.filter(([aId, bId]) => aId !== target.id && bId !== target.id);
+      const stillSuspectIds = new Set(nextPairs.flat());
 
       setRoster((prev) => {
-        const next = prev
-          .filter((a) => a.id !== target.id)
-          .map((a) => {
-            if (isBondedMole && a.id === formerPartner.id) {
-              const nextTrust = clamp((a.trust || 0) + 1, 0, 5);
-              return {
-                ...a,
-                pair: null,
-                pairLabel: null,
-                trust: nextTrust,
-                traitRevealed: a.traitRevealed || nextTrust >= 3,
-              };
+        const remaining = prev.filter((a) => a.id !== target.id);
+        const hasRemainingMole = remaining.some((a) => a.isMole);
+        const next = remaining.map((a) => {
+          let updated = a;
+          // 告発された内通者と組んで「内通疑い」になっていた相手の疑いを解除する
+          if (updated.moleStatus === "suspect") {
+            if (!hasRemainingMole) {
+              updated = { ...updated, moleStatus: "clear", moleChecked: true };
+            } else if (!stillSuspectIds.has(updated.id)) {
+              updated = { ...updated, moleStatus: "unknown" };
             }
-            return a;
-          });
+          }
+          if (isBondedMole && updated.id === formerPartner.id) {
+            const nextTrust = clamp((updated.trust || 0) + 1, 0, 5);
+            updated = {
+              ...updated,
+              pair: null,
+              pairLabel: null,
+              trust: nextTrust,
+              traitRevealed: updated.traitRevealed || nextTrust >= 3,
+            };
+          }
+          return updated;
+        });
         return [...next, aceAdv];
       });
-      setSuspectPairs((prev) => prev.filter(([aId, bId]) => aId !== target.id && bId !== target.id));
+      setSuspectPairs(nextPairs);
       setCoreIds((prev) => [...prev.filter((id) => id !== target.id), aceAdv.id]);
       setUnlockedReserveIds((prev) => prev.filter((id) => id !== target.id));
       setSummonedIds((prev) => prev.filter((id) => id !== target.id));
@@ -1610,12 +1627,44 @@ function GameApp() {
       }
     } else {
       foley.crackGlass(); triggerChloeShock();
-      setRoster((prev) =>
-        prev
-          .filter((a) => a.id !== target.id)
-          .map((a) => (a.pair === target.id ? { ...a, pair: null, pairLabel: null } : a))
+      // 無実が判明した対象と「内通疑い」ペアを組んでいた相手は消去法で内通確定へ繰り上げ
+      const deducedMoleIds = [];
+      suspectPairs.forEach(([aId, bId]) => {
+        const otherId = aId === target.id ? bId : bId === target.id ? aId : null;
+        if (!otherId) return;
+        const other = rosterMap[otherId];
+        if (other && other.moleStatus !== "clear" && other.moleStatus !== "confirmed") {
+          if (!deducedMoleIds.includes(otherId)) deducedMoleIds.push(otherId);
+        }
+      });
+      const deducedNames = deducedMoleIds.map((id) => rosterMap[id]?.name).filter(Boolean);
+      const nextPairs = suspectPairs.filter(
+        ([aId, bId]) =>
+          aId !== target.id &&
+          bId !== target.id &&
+          !deducedMoleIds.includes(aId) &&
+          !deducedMoleIds.includes(bId)
       );
-      setSuspectPairs((prev) => prev.filter(([aId, bId]) => aId !== target.id && bId !== target.id));
+      const stillSuspectIds = new Set(nextPairs.flat());
+
+      setRoster((prev) => {
+        const remaining = prev.filter((a) => a.id !== target.id);
+        const allMolesAccounted = remaining.every(
+          (a) => !a.isMole || a.moleStatus === "confirmed" || deducedMoleIds.includes(a.id)
+        );
+        return remaining.map((a) => {
+          let updated = a.pair === target.id ? { ...a, pair: null, pairLabel: null } : a;
+          if (deducedMoleIds.includes(updated.id)) {
+            updated = { ...updated, moleStatus: "confirmed", moleChecked: true };
+          } else if (updated.moleStatus === "suspect" && !stillSuspectIds.has(updated.id)) {
+            updated = allMolesAccounted
+              ? { ...updated, moleStatus: "clear", moleChecked: true }
+              : { ...updated, moleStatus: "unknown" };
+          }
+          return updated;
+        });
+      });
+      setSuspectPairs(nextPairs);
       setCoreIds((prev) => prev.filter((id) => id !== target.id));
       setUnlockedReserveIds((prev) => prev.filter((id) => id !== target.id));
       setSummonedIds((prev) => prev.filter((id) => id !== target.id));
@@ -1623,7 +1672,8 @@ function GameApp() {
       const nextC = Math.max(0, credit - 1);
       setCredit(nextC); setEye((e) => Math.min(5, e + 1));
       if (nextC <= 0) setPendingEnding({ id: "X04", cleared: false });
-      setAccusationResult({ kind: "fail", title: `告発失敗…… ${target.name}は無実だった`, body: `根拠のない告発に${target.name}が激怒して離脱。信用印 -1・本部の目 +1。` });
+      const deducedNote = deducedNames.length > 0 ? ` 消去法により【${deducedNames.join("・")}】の内通が確定した。` : "";
+      setAccusationResult({ kind: "fail", title: `告発失敗…… ${target.name}は無実だった`, body: `根拠のない告発に${target.name}が激怒して離脱。信用印 -1・本部の目 +1。${deducedNote}` });
       updateMsg(hostSpeaker, isPrequel ? "warn" : "shock", isPrequel ? `まずいな……${target.name}は無実だった。取り返しのつかない溝ができたぞ。` : `馬鹿なことしないで……！ ${target.name}は無実だったのに。`, !isPrequel);
     }
   };
@@ -1777,29 +1827,44 @@ function GameApp() {
         });
       }
       const deducedNames = deducedIds.map((id) => rosterMap[id]?.name).filter(Boolean);
+      const newlyConfirmedIds = isMoleNow ? [adv.id] : deducedIds;
+      const nextPairs = newlyConfirmedIds.length > 0
+        ? suspectPairs.filter(([aId, bId]) => !newlyConfirmedIds.includes(aId) && !newlyConfirmedIds.includes(bId))
+        : suspectPairs;
+      const stillSuspectIds = new Set(nextPairs.flat());
 
-      setRoster((prev) => prev.map((a) => {
-        if (a.id === adv.id) {
-          return {
-            ...a,
-            traitRevealed: true,
-            moleChecked: true,
-            moleStatus: nextMoleStatus,
-            status: a.status === "tired" ? "fresh" : a.status,
-            trust: clamp((a.trust || 0) + 1, 0, 5),
-          };
-        }
-        if (deducedIds.includes(a.id)) {
-          return {
-            ...a,
-            moleChecked: true,
-            moleStatus: "confirmed",
-          };
-        }
-        return a;
-      }));
-      if (deducedIds.length > 0) {
-        setSuspectPairs((prev) => prev.filter(([aId, bId]) => !deducedIds.includes(aId) && !deducedIds.includes(bId)));
+      setRoster((prev) => {
+        const allMolesAccounted = prev.every(
+          (a) => !a.isMole || a.moleStatus === "confirmed" || newlyConfirmedIds.includes(a.id)
+        );
+        return prev.map((a) => {
+          if (a.id === adv.id) {
+            return {
+              ...a,
+              traitRevealed: true,
+              moleChecked: true,
+              moleStatus: nextMoleStatus,
+              status: a.status === "tired" ? "fresh" : a.status,
+              trust: clamp((a.trust || 0) + 1, 0, 5),
+            };
+          }
+          if (deducedIds.includes(a.id)) {
+            return {
+              ...a,
+              moleChecked: true,
+              moleStatus: "confirmed",
+            };
+          }
+          if (newlyConfirmedIds.length > 0 && a.moleStatus === "suspect" && !stillSuspectIds.has(a.id)) {
+            return allMolesAccounted
+              ? { ...a, moleStatus: "clear", moleChecked: true }
+              : { ...a, moleStatus: "unknown" };
+          }
+          return a;
+        });
+      });
+      if (newlyConfirmedIds.length > 0) {
+        setSuspectPairs(nextPairs);
       }
       setInspectMode(false);
 
@@ -1923,18 +1988,21 @@ function GameApp() {
     const rPatch = {};
     const patchAdv = (id, p) => { rPatch[id] = { ...(rPatch[id] || {}), ...p }; };
     const newSuspectPairs = [];
+    const confirmedMolesToday = [];
     let hiddenGoodsFoundToday = 0;
 
     // 複数・単独派遣での内通工作を自動記録（単独→内通確定、複数→内通疑い／片方が潔白済みなら相方を確定）
     const recordCollusionEvidence = (advs) => {
       if (advs.length === 1) {
         patchAdv(advs[0].id, { moleStatus: "confirmed", moleChecked: true });
+        if (!confirmedMolesToday.includes(advs[0].id)) confirmedMolesToday.push(advs[0].id);
         return `単独派遣での工作により、${advs[0].name}の【内通確定】が記録された。`;
       }
       const cleared = advs.filter((a) => a.moleStatus === "clear");
       const suspects = advs.filter((a) => a.moleStatus !== "clear");
       if (cleared.length === 1 && suspects.length === 1) {
         patchAdv(suspects[0].id, { moleStatus: "confirmed", moleChecked: true });
+        if (!confirmedMolesToday.includes(suspects[0].id)) confirmedMolesToday.push(suspects[0].id);
         return `潔白が判明している${cleared[0].name}を除く${suspects[0].name}の【内通確定】が記録された。`;
       }
       const alreadyConfirmed = advs.find((a) => a.moleStatus === "confirmed");
@@ -1969,7 +2037,7 @@ function GameApp() {
           const tLabel = HIDDEN_TRAITS[a.hidden]?.label;
           if (tLabel) newlyRevealedTraits.push({ name: a.name, label: tLabel });
         }
-        const expGain = calcRankExpGain(a, q);
+        const expGain = calcRankExpGain(a, q, isGreat, advs.length);
         const rankRes = applyAdvRankUp(a, expGain, q);
         if (rankRes.promoted) {
           promotionsToday += 1;
@@ -2314,9 +2382,31 @@ function GameApp() {
       setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock();
       scheduleTimer(() => foley.crackGlass(), 320);
     }
-    setRoster((prev) => prev.map((a) => (rPatch[a.id] ? { ...a, ...rPatch[a.id] } : !dispatchedSet.has(a.id) ? { ...a, status: a.status === "injured" ? "tired" : "fresh" } : a)));
-    if (newSuspectPairs.length > 0) {
-      setSuspectPairs((prev) => [...prev, ...newSuspectPairs]);
+    const mergedPairs = [...suspectPairs, ...newSuspectPairs].filter(
+      ([aId, bId]) => !confirmedMolesToday.includes(aId) && !confirmedMolesToday.includes(bId)
+    );
+    const remainingSuspectIds = new Set(mergedPairs.flat());
+    setRoster((prev) => {
+      const patchedList = prev.map((a) =>
+        rPatch[a.id]
+          ? { ...a, ...rPatch[a.id] }
+          : !dispatchedSet.has(a.id)
+          ? { ...a, status: a.status === "injured" ? "tired" : "fresh" }
+          : a
+      );
+      if (confirmedMolesToday.length === 0) return patchedList;
+      const allMolesAccounted = patchedList.every((a) => !a.isMole || a.moleStatus === "confirmed");
+      return patchedList.map((a) => {
+        if (a.moleStatus === "suspect" && !remainingSuspectIds.has(a.id)) {
+          return allMolesAccounted
+            ? { ...a, moleStatus: "clear", moleChecked: true }
+            : { ...a, moleStatus: "unknown" };
+        }
+        return a;
+      });
+    });
+    if (newSuspectPairs.length > 0 || confirmedMolesToday.length > 0) {
+      setSuspectPairs(mergedPairs);
     }
     setEyeBefore(prevEye); setEye(nextEye); setEyeLog(log);
     if (nextEye !== prevEye) foley.eyePulse(nextEye > prevEye);
@@ -3186,7 +3276,7 @@ function GameApp() {
 
                   {visibleEstimate && (
                     <div
-                      title="見えている条件（表示ランク・B/A/Sの高難度補正・開示済み危険タグ・疲労(地元無効)・信頼・縁持ち・備品・支給品・確認済み特性）のみで算出した表向きの見立てです。未開示タグ（地元回避含む）・未確認特性・内通工作・指定条件違反は反映されません。"
+                      title="見えている条件（表示ランク・必要戦力B6/A9/S12・開示済み危険タグ・疲労(地元無効)・信頼・縁持ち・備品・確認済み特性[パッシブ加算上限+3]・支給品）のみで算出した表向きの見立てです。未開示タグ（地元回避含む）・未確認特性・内通工作・指定条件違反は反映されません。"
                       className="mb-1.5 px-2 py-1 rounded-lg bg-[#e8dab9]/85 border border-[#cbb794] flex items-center justify-between gap-2 text-[9.5px]"
                     >
                       <div className="font-bold text-[#4a3525] truncate min-w-0">
@@ -3362,7 +3452,7 @@ function GameApp() {
                           </span>
                           {rankNeed > 0 && (
                             <span
-                              title={`昇格進捗：${rankExp}/${rankNeed}pt（成功+1・格上クリア+2／昇格で雇い代+4G）`}
+                              title={`昇格進捗：${rankExp}/${rankNeed}pt（成功+1・格上の大成功/単独突破+2／昇格で雇い代+4G）`}
                               className="inline-flex items-center gap-[2px] shrink-0"
                             >
                               {Array.from({ length: rankNeed }).map((_, di) => (
@@ -3571,6 +3661,10 @@ function GameApp() {
         {screen === "REPORT" && (() => {
           const runningCardNet = reportRows.slice(0, revealedCount).reduce((sum, r) => sum + (r.net || 0), 0);
           const headerNet = reportSummaryReady ? reportAnimNet : runningCardNet;
+          const prefersReducedMotion =
+            typeof window !== "undefined" &&
+            window.matchMedia &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
           return (
           <div className="flex-1 flex flex-col p-4 overflow-y-auto relative" onClick={!reportAnimDone ? skipReportAnim : undefined}>
             <style>{`
@@ -3697,9 +3791,9 @@ function GameApp() {
                       }`}
                       style={{ animation: "repPop 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards" }}
                     >
-                      {!isPenBonus && (
+                      {!isPenBonus && !prefersReducedMotion && (
                         <span
-                          className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/70 to-transparent"
+                          className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/70 to-transparent opacity-0"
                           style={{ animation: "repShimmer 0.9s ease-out forwards" }}
                         />
                       )}
@@ -3721,9 +3815,9 @@ function GameApp() {
                 }`}
                 style={{ animation: daySummary.shortfall > 0 ? "repFailShake 0.34s ease-out" : "repPop 0.28s ease-out" }}
               >
-                {reportAnimDone && daySummary.dayNet >= 60 && daySummary.shortfall === 0 && (
+                {reportAnimDone && !prefersReducedMotion && daySummary.dayNet >= 60 && daySummary.shortfall === 0 && (
                   <span
-                    className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-[#fde047]/25 to-transparent"
+                    className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-[#fde047]/25 to-transparent opacity-0"
                     style={{ animation: "repShimmer 1.0s ease-out forwards" }}
                   />
                 )}
@@ -3779,9 +3873,9 @@ function GameApp() {
                       : "repCardIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards",
                   }}
                 >
-                  {hasCelebrate && (
+                  {hasCelebrate && !prefersReducedMotion && (
                     <span
-                      className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-[#fff8dc]/75 to-transparent z-10"
+                      className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-[#fff8dc]/75 to-transparent z-10 opacity-0"
                       style={{ animation: "repShimmer 0.85s ease-out 0.1s forwards" }}
                     />
                   )}
@@ -3796,8 +3890,8 @@ function GameApp() {
                           ★ 信頼上振れ
                         </span>
                       )}
-                      {(isBigWin || isTacticalWin) && (
-                        <span className="pointer-events-none absolute right-4 top-2 overflow-visible">
+                      {(isBigWin || isTacticalWin) && !prefersReducedMotion && (
+                        <span className="pointer-events-none absolute right-5 top-2.5 z-0 overflow-visible">
                           {Array.from({ length: 8 }).map((_, si) => {
                             const ang = (Math.PI * 2 * si) / 8;
                             const dist = 20 + (si % 2) * 10;
@@ -3805,7 +3899,7 @@ function GameApp() {
                             return (
                               <span
                                 key={si}
-                                className="absolute w-1.5 h-1.5 rounded-full"
+                                className="absolute w-1.5 h-1.5 rounded-full opacity-0"
                                 style={{
                                   backgroundColor: col,
                                   "--sx": `${Math.cos(ang) * dist}px`,
@@ -3818,7 +3912,7 @@ function GameApp() {
                         </span>
                       )}
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-black shadow-sm ${
+                        className={`relative z-10 px-2 py-0.5 rounded text-[10px] font-black shadow-sm ${
                           isFail
                             ? "bg-[#8e2a2b] text-[#f5ecd7]"
                             : r.stamp === "査察通報"
@@ -3982,6 +4076,8 @@ function GameApp() {
               if (accusationPendingRef.current) {
                 accusationPendingRef.current = false;
                 setAccusationOpen(true);
+              } else if (quests[selIdx]?.isFinal) {
+                sayFinalQuestReaction(quests[selIdx], quests);
               }
             }}
           />
