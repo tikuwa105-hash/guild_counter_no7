@@ -106,19 +106,13 @@ export class ProceduralFoley {
   stampThud() { this.tone(125, 0.14, "sine", 0.16, 44); this.noise(0.05, 0.08, 420); safeVibrate(22); }
   waxPress() { this.tone(175, 0.16, "triangle", 0.12, 85); this.tone(520, 0.12, "sine", 0.05, 680, 0.06); safeVibrate(18); }
   apChime() { this.tone(740, 0.1, "sine", 0.07, 980); this.tone(1110, 0.12, "triangle", 0.045, 1320, 0.04); }
-  pencilCircle() {
-    this.noise(0.11, 0.044, 2100);
-    this.noise(0.085, 0.036, 2800, 0.09);
-    this.tone(480, 0.1, "triangle", 0.018, 760, 0.01);
-  }
   spotHit(chain = 1) {
     const step = Math.min(8, Math.max(0, (chain || 1) - 1));
     const mult = Math.pow(2, step / 12);
-    this.pencilCircle();
-    this.tone(660 * mult, 0.1, "sine", 0.082, null, 0.02);
-    this.tone(990 * mult, 0.15, "triangle", 0.082, null, 0.075);
+    this.tone(660 * mult, 0.1, "sine", 0.082);
+    this.tone(990 * mult, 0.15, "triangle", 0.082, null, 0.06);
     if (chain >= 5) {
-      this.tone(1320 * mult, 0.2, "sine", 0.07, null, 0.13);
+      this.tone(1320 * mult, 0.2, "sine", 0.07, null, 0.12);
     }
     safeVibrate(chain >= 5 ? [14, 20, 18] : 15);
   }
@@ -136,7 +130,6 @@ export class ProceduralFoley {
   baitReveal(chain = 1) {
     const step = Math.min(6, Math.max(0, (chain || 1) - 1));
     const mult = Math.pow(2, step / 12);
-    this.pencilCircle();
     this.tone(440 * mult, 0.08, "triangle", 0.09);
     this.tone(660 * mult, 0.1, "sine", 0.09, null, 0.06);
     this.tone(880 * mult, 0.18, "triangle", 0.08, 760 * mult, 0.12);
@@ -145,7 +138,6 @@ export class ProceduralFoley {
   contradictionDing(chain = 1) {
     const step = Math.min(6, Math.max(0, (chain || 1) - 1));
     const mult = Math.pow(2, step / 12);
-    this.pencilCircle();
     this.tone(587 * mult, 0.09, "triangle", 0.09);
     this.tone(880 * mult, 0.12, "sine", 0.09, null, 0.06);
     this.tone(1174 * mult, 0.18, "sine", 0.08, null, 0.12);
