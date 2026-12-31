@@ -2457,6 +2457,7 @@ function GameApp() {
     const patchAdv = (id, p) => { rPatch[id] = { ...(rPatch[id] || {}), ...p }; };
     const newSuspectPairs = [];
     const confirmedMolesToday = [];
+    const clearedToday = [];
     let hiddenGoodsFoundToday = 0;
 
     // 複数・単独派遣での内通工作を自動記録（単独→内通確定、複数→内通疑い／片方が潔白済みなら相方を確定）
@@ -2486,6 +2487,40 @@ function GameApp() {
         newSuspectPairs.push([advs[0].id, advs[1].id]);
       }
       return `内通者の工作を受けた。参加者（${advs.map((a) => a.name).join("・")}）に【内通疑い】を記録した。`;
+    };
+
+    // 不審案件を妨害なく成功させたメンバーの潔白を自動記録＋消去法で疑いペアの相方を内通確定へ繰り上げ
+    const recordShadyClearEvidence = (advs) => {
+      const newlyCleared = [];
+      const newlyDeduced = [];
+      advs.forEach((a) => {
+        const curStatus = rPatch[a.id]?.moleStatus ?? a.moleStatus;
+        if (curStatus !== "clear" && curStatus !== "confirmed") {
+          patchAdv(a.id, { moleStatus: "clear", moleChecked: true });
+          newlyCleared.push(a);
+          if (!clearedToday.includes(a.id)) clearedToday.push(a.id);
+        }
+      });
+      if (newlyCleared.length === 0) return null;
+
+      const allPairs = [...suspectPairs, ...newSuspectPairs];
+      newlyCleared.forEach((a) => {
+        allPairs.forEach(([aId, bId]) => {
+          const otherId = aId === a.id ? bId : bId === a.id ? aId : null;
+          if (!otherId) return;
+          const other = rosterMap[otherId];
+          const otherStatus = rPatch[otherId]?.moleStatus ?? other?.moleStatus;
+          if (other && otherStatus !== "clear" && otherStatus !== "confirmed") {
+            patchAdv(otherId, { moleStatus: "confirmed", moleChecked: true });
+            if (!confirmedMolesToday.includes(otherId)) confirmedMolesToday.push(otherId);
+            if (!newlyDeduced.includes(other.name)) newlyDeduced.push(other.name);
+          }
+        });
+      });
+
+      const clearTxt = `${newlyCleared.map((a) => a.name).join("・")}の潔白確認`;
+      const deducedTxt = newlyDeduced.length > 0 ? `・消去法で【${newlyDeduced.join("・")}】の内通確定` : "";
+      return clearTxt + deducedTxt;
     };
 
     // 成功・大成功時の信頼度更新（3到達で特性自然開示）＆ランクアップ処理
@@ -2632,7 +2667,9 @@ function GameApp() {
             }
             const boostTrustGain = 1 + (ev.hasHush ? 1 : 0) + teaTrustBonus;
             const { promotions, newlyRevealedTraits } = applySuccessGrowth(advs, q, ev, isGreat, boostTrustGain);
+            const shadyClearNote = q.isShady ? recordShadyClearEvidence(advs) : null;
             const boostTags = [];
+            if (shadyClearNote) boostTags.push(shadyClearNote);
             if (ev.localAvoidedTag && DANGER_TAGS[ev.localAvoidedTag]) boostTags.push(`土地勘で未確認の【${DANGER_TAGS[ev.localAvoidedTag].label}】回避`);
             if (isGreat && ev.proFinisher) boostTags.push("仕事人+20G");
             if (trust5Bonus > 0) boostTags.push(`信頼MAX+${trust5Bonus}G`);
@@ -2702,8 +2739,9 @@ function GameApp() {
       const trustGain = 1 + (q.dispatchReq ? 1 : 0) + (ev.hasHush ? 1 : 0) + teaTrustBonus;
       const trust5Bonus = isGreatWin && ev.hasTrust5 ? 15 : 0;
 
-      const makeBonusSuffix = (isGreat, auditFine = 0, auditCreditLoss = false) => {
+      const makeBonusSuffix = (isGreat, auditFine = 0, auditCreditLoss = false, shadyClearNote = null) => {
         const tags = [];
+        if (shadyClearNote) tags.push(shadyClearNote);
         if (ev.localAvoidedTag && DANGER_TAGS[ev.localAvoidedTag]) tags.push(`土地勘で未確認の【${DANGER_TAGS[ev.localAvoidedTag].label}】回避`);
         if (reqBonus > 0) tags.push(`手当+${reqBonus}G・信頼▲`);
         if (isGreat && ev.proFinisher) tags.push("仕事人+20G");
@@ -2732,6 +2770,7 @@ function GameApp() {
           nextRecords.push(`証拠：${q.title}`);
         }
         const { promotions, newlyRevealedTraits } = applySuccessGrowth(advs, q, ev, true, trustGain);
+        const shadyClearNote = q.isShady ? recordShadyClearEvidence(advs) : null;
         const isNewRare = Boolean(q.isRare && q.rareId && !prevClearedRareSet.has(q.rareId));
         if (q.isRare && q.rareId) clearedRareBatch.push({ id: q.rareId, great: true });
         const leadNote = isUpset
@@ -2756,7 +2795,7 @@ function GameApp() {
           promotions,
           newlyRevealedTraits,
           rareNewlyCleared: isNewRare,
-          note: leadNote + makeBonusSuffix(true, auditFine, auditCreditLoss),
+          note: leadNote + makeBonusSuffix(true, auditFine, auditCreditLoss, shadyClearNote),
         };
       }
       if (ev.margin >= 0) {
@@ -2776,6 +2815,7 @@ function GameApp() {
           nextRecords.push(`証拠：${q.title}`);
         }
         const { promotions, newlyRevealedTraits } = applySuccessGrowth(advs, q, ev, false, trustGain);
+        const shadyClearNote = q.isShady ? recordShadyClearEvidence(advs) : null;
         const isNewRare = Boolean(q.isRare && q.rareId && !prevClearedRareSet.has(q.rareId));
         if (q.isRare && q.rareId) clearedRareBatch.push({ id: q.rareId, great: false });
         return {
@@ -2794,7 +2834,7 @@ function GameApp() {
           rareNewlyCleared: isNewRare,
           note: (reqBonus > 0
             ? `${advs.map((a) => a.name).join("・")}が指定条件どおり完遂した！`
-            : `${advs.map((a) => a.name).join("・")}が無事に役目を果たした。`) + makeBonusSuffix(false, auditFine, auditCreditLoss),
+            : `${advs.map((a) => a.name).join("・")}が無事に役目を果たした。`) + makeBonusSuffix(false, auditFine, auditCreditLoss, shadyClearNote),
         };
       }
 
@@ -2861,7 +2901,11 @@ function GameApp() {
       scheduleTimer(() => foley.crackGlass(), 320);
     }
     const mergedPairs = [...suspectPairs, ...newSuspectPairs].filter(
-      ([aId, bId]) => !confirmedMolesToday.includes(aId) && !confirmedMolesToday.includes(bId)
+      ([aId, bId]) =>
+        !confirmedMolesToday.includes(aId) &&
+        !confirmedMolesToday.includes(bId) &&
+        !clearedToday.includes(aId) &&
+        !clearedToday.includes(bId)
     );
     const remainingSuspectIds = new Set(mergedPairs.flat());
     setRoster((prev) => {
@@ -2883,7 +2927,7 @@ function GameApp() {
         return a;
       });
     });
-    if (newSuspectPairs.length > 0 || confirmedMolesToday.length > 0) {
+    if (newSuspectPairs.length > 0 || confirmedMolesToday.length > 0 || clearedToday.length > 0) {
       setSuspectPairs(mergedPairs);
     }
     setEyeBefore(prevEye); setEye(nextEye); setEyeLog(log);
