@@ -13,7 +13,6 @@ import {
   AREAS,
   ASSESSMENT_RANKS,
   DANGER_TAGS,
-  DESK_RELICS,
   RANK_REWARD_RANGES,
   RARE_DOCS,
   RARE_TIER_META,
@@ -509,6 +508,69 @@ const TUT_STEPS = {
 };
 
 const TAVERN_COST = 10;
+
+const ACTIVE_RELICS = [
+  {
+    id: "magnifier",
+    name: "真鍮の拡大鏡",
+    cat: "検分",
+    desc: "直接検分の的中ごとに +10G（1日3回まで）",
+  },
+  {
+    id: "inkwell",
+    name: "上質なインク壺",
+    cat: "検分",
+    desc: "見抜いた不審・陽動の却下／通報で +20G。見抜いた不審案件を突破しても整理手当 +15G",
+  },
+  {
+    id: "sealbox",
+    name: "重厚な封蝋箱",
+    cat: "査察",
+    desc: "不審案件突破の危険手当を上乗せ（目0〜1でも +10G、目2以上ならさらに +15G）",
+  },
+  {
+    id: "audit_mirror",
+    name: "査察控えの写し",
+    cat: "査察",
+    desc: "平穏営業で目-2・目3以上の罰金/賠償-10G・通報謝礼 +15G・目4〜5厳戒時の不審難度+1を無効化",
+  },
+  {
+    id: "ledger_abacus",
+    name: "商会の算盤",
+    cat: "支給",
+    desc: "支給品の購入枠が1日3回になり、特注装備と口止め茶菓子が10G引き",
+  },
+  {
+    id: "medbox",
+    name: "常備の救急箱",
+    cat: "支給",
+    desc: "気付け薬湯が半額＆1日2回まで。薬湯補強を付けた依頼が大成功すると報奨 +15G",
+  },
+  {
+    id: "compass",
+    name: "古びた羅針盤",
+    cat: "編成",
+    desc: "単独派遣で戦力 +1。単独派遣で大成功すると報奨 +10G",
+  },
+  {
+    id: "rulebook",
+    name: "連携の規約書",
+    cat: "編成",
+    desc: "二人組派遣で連携 +1。二人組で大成功すると報奨 +10G",
+  },
+  {
+    id: "contract_clip",
+    name: "真鍮の契約クリップ",
+    cat: "業務",
+    desc: "指定条件を未検分から表示＆指定手当 +30G。指定条件を達成して成功すると参加者の昇格進捗 +1",
+  },
+  {
+    id: "tea_set",
+    name: "常連用の茶器セット",
+    cat: "育成",
+    desc: "依頼成功時の信頼度 +1、信頼3以上で雇い代 -3G、酒場の費用が半額（5G）",
+  },
+];
 const RARE_CODEX_KEY = "seventh_window_rare_codex_v1";
 const EMPTY_RARE_CODEX = { seen: [], cleared: [], great: [], counts: {} };
 
@@ -571,7 +633,7 @@ function safeWriteRecordsSave(data) {
 const ASSESSMENT_GRADES = [
   {
     code: "SSS+++",
-    min: 58000,
+    min: 145000,
     title: "王都神話",
     mood: "smug",
     commentChloe: "……嘘でしょ。査定簿の桁も前例もぜんぶ吹き飛ばしたわね。あんたが第七窓口にいたこの七日間、たぶん百年先まで王都の伝説になるわよ。",
@@ -579,7 +641,7 @@ const ASSESSMENT_GRADES = [
   },
   {
     code: "SSS++",
-    min: 48000,
+    min: 120000,
     title: "筆頭超越",
     mood: "smug",
     commentChloe: "参ったわね……『筆頭伝説』すら軽々と通り越すなんて、規格外にもほどがあるわ。本部の重役連中も今ごろ青ざめてるはずよ。",
@@ -587,7 +649,7 @@ const ASSESSMENT_GRADES = [
   },
   {
     code: "SSS+",
-    min: 40000,
+    min: 98000,
     title: "筆頭伝説",
     mood: "smug",
     commentChloe: "……言葉が出ないわね。第七窓口の歴史ごと塗り替える規格外の査定よ。あんた、もう本部の誰にも頭を下げる必要なんてないわ。",
@@ -595,7 +657,7 @@ const ASSESSMENT_GRADES = [
   },
   {
     code: "SSS",
-    min: 28000,
+    min: 80000,
     title: "窓口の奇蹟",
     mood: "smug",
     commentChloe: "満点どころか、査定簿の枠をはみ出す大勝利よ！ 資金も証拠も現場の信頼もぜんぶ掴み取るなんて……さすが私の相棒ね。",
@@ -603,7 +665,7 @@ const ASSESSMENT_GRADES = [
   },
   {
     code: "SS",
-    min: 22000,
+    min: 62000,
     title: "伝説の差配",
     mood: "smug",
     commentChloe: "文句なしの特級査定よ。査察局の連中も、この数字を突きつけられたらぐうの音も出ないわね。",
@@ -611,7 +673,7 @@ const ASSESSMENT_GRADES = [
   },
   {
     code: "S",
-    min: 16500,
+    min: 40000,
     title: "模範窓口",
     mood: "soft",
     commentChloe: "立派な成績ね。これだけ綺麗に回せるなら、第一窓口の連中にも負ける気がしないわ。",
@@ -619,7 +681,7 @@ const ASSESSMENT_GRADES = [
   },
   {
     code: "A",
-    min: 12000,
+    min: 28000,
     title: "筆頭格",
     mood: "normal",
     commentChloe: "上出来よ。要所はしっかり押さえていたし、次ならもっと上の査定も狙えるはずだわ。",
@@ -627,7 +689,7 @@ const ASSESSMENT_GRADES = [
   },
   {
     code: "B",
-    min: 8000,
+    min: 16000,
     title: "優良窓口",
     mood: "normal",
     commentChloe: "まずは合格点ね。もう少し強気に証拠や大成功を狙えたら、数字もぐっと跳ねるわよ。",
@@ -645,10 +707,11 @@ const ASSESSMENT_GRADES = [
 
 const CAMPAIGN_TITLES = [
   { id: "v_conqueror", name: "筆頭査定の覇者", tier: "legend", desc: "通常業務・査定Vを完走した", cond: (c) => c.modeId === "main" && c.diffRank === 5 && c.cleared },
+  { id: "mythic_ledger", name: "王都神話の帳簿", tier: "legend", desc: "総合評価SSS+以上を達成した", cond: (c) => ["SSS+", "SSS++", "SSS+++"].includes(c.gradeCode) },
   { id: "flawless", name: "完全無欠の差配", tier: "legend", desc: "失敗0・負傷者0で7日間を完走した", cond: (c) => c.fails === 0 && c.injuredTotal === 0 && c.cleared },
   { id: "truth_shaker", name: "王都を揺るがす真実", tier: "legend", desc: "最終案件を突破し証拠を5件以上揃えた", cond: (c) => c.finalCleared && c.recordsCount >= 5 },
   { id: "s_rank_maker", name: "規格外の生みの親", tier: "legend", desc: "A級常連でSランク依頼を制し、S級冒険者を誕生させた", cond: (c) => c.sRankCount >= 1 },
-  { id: "golden_ledger", name: "黄金の帳簿番", tier: "legend", desc: "最終所持金400G以上、または純利益420G以上を達成", cond: (c) => c.gold >= 400 || c.netRevenue >= 420 },
+  { id: "golden_ledger", name: "黄金の帳簿番", tier: "legend", desc: "最終所持金650G以上、または純利益650G以上を達成", cond: (c) => c.gold >= 650 || c.netRevenue >= 650 },
   { id: "undefeated", name: "無敗の窓口", tier: "gold", desc: "7日間一度も依頼に失敗しなかった", cond: (c) => c.fails === 0 && c.cleared },
   { id: "great_master", name: "大成功の請負人", tier: "gold", desc: "大成功を8回以上叩き出した", cond: (c) => c.greatWins >= 8 },
   { id: "hawk_eye", name: "鷹の目の検分官", tier: "gold", desc: "直接検分を10回以上的中させた", cond: (c) => c.keenTotal >= 10 },
@@ -703,9 +766,6 @@ function GameApp() {
 
   const [roster, setRoster] = useState([]);
   const [coreIds, setCoreIds] = useState([]);
-  const [reserveIds, setReserveIds] = useState([]);
-  const [, setSummonedIds] = useState([]);
-  const [unlockedReserveIds, setUnlockedReserveIds] = useState([]);
   const [suspectPairs, setSuspectPairs] = useState([]);
   const [accusationDone, setAccusationDone] = useState(false);
   const [accusationOpen, setAccusationOpen] = useState(false);
@@ -721,7 +781,6 @@ function GameApp() {
   const [freshMark, setFreshMark] = useState(null);
   const [paperPulse, setPaperPulse] = useState(false);
   const magnifierHitsRef = useRef(0);
-  const blotterUsedRef = useRef(false);
   const usedRareIdsRef = useRef(new Set());
   const accusationPendingRef = useRef(false);
   const [quests, setQuests] = useState([]);
@@ -838,18 +897,19 @@ function GameApp() {
   const todayUpkeep = useMemo(() => (isTut ? 0 : getDailyUpkeep(day, modeId, rankCfg)), [isTut, day, modeId, rankCfg]);
   const rosterMap = useMemo(() => { const m = {}; roster.forEach((a) => { m[a.id] = a; }); return m; }, [roster]);
   const activeQuest = quests[selIdx] || null;
-  const visibleAdvs = useMemo(() => [...coreIds, ...unlockedReserveIds].map((id) => rosterMap[id]).filter(Boolean), [coreIds, unlockedReserveIds, rosterMap]);
-  const remainingReserves = useMemo(() => reserveIds.filter((id) => !unlockedReserveIds.includes(id)).map((id) => rosterMap[id]).filter(Boolean), [reserveIds, unlockedReserveIds, rosterMap]);
-  const callableReserves = useMemo(() => remainingReserves.filter((a) => a.status !== "injured"), [remainingReserves]);
+  const visibleAdvs = useMemo(() => coreIds.map((id) => rosterMap[id]).filter(Boolean), [coreIds, rosterMap]);
   const hasMedbox = relics.includes("medbox");
   const hasAbacus = relics.includes("ledger_abacus");
   const hasContractClip = relics.includes("contract_clip");
   const hasAuditMirror = relics.includes("audit_mirror");
+  const hasTeaSet = relics.includes("tea_set");
+  const hasInkwell = relics.includes("inkwell");
+  const hasSealbox = relics.includes("sealbox");
+  const hasCompass = relics.includes("compass");
+  const hasRulebook = relics.includes("rulebook");
+  const tavernCost = hasTeaSet ? 5 : TAVERN_COST;
+  const reportRewardAmt = 10 + (hasAuditMirror ? 15 : 0) + (hasInkwell ? 20 : 0);
   const maxSuppliesPerDay = hasAbacus ? 3 : 2;
-  const backupUnlockCost = useMemo(() => {
-    const baseCost = 50;
-    return relics.includes("rosterbook") ? Math.max(10, baseCost - 20) : baseCost;
-  }, [relics]);
   const getSupplyCost = useCallback((supplyOrId) => {
     const id = typeof supplyOrId === "string" ? supplyOrId : supplyOrId?.id;
     const def = SUPPLIES.find((x) => x.id === id);
@@ -1123,7 +1183,7 @@ function GameApp() {
     const maxTrust = curRoster ? Math.max(0, ...curRoster.map((a) => a.trust)) : 0;
     const isTutNow = opts.isTutRun ?? isTut;
     const accDoneNow = opts.accDoneNow ?? accusationDone;
-    const activeIds = opts.activeIds ?? [...coreIds, ...unlockedReserveIds];
+    const activeIds = opts.activeIds ?? coreIds;
     const partyCount = opts.coreCount ?? activeIds.length;
     const activeSet = new Set(activeIds);
     const availableAdvs = (curRoster || []).filter((a) => activeSet.has(a.id) && a.status !== "injured");
@@ -1170,7 +1230,6 @@ function GameApp() {
     setMaxAp(startAp);
     setAp(startAp);
     setSuppliesToday([]);
-    setSummonedIds([]);
     setInspectMode(false);
     setSupplyOpen(false);
     setTonicOpen(false);
@@ -1183,7 +1242,7 @@ function GameApp() {
     setKeenChain(0);
     setMissCountToday(0);
     setFreshMark(null);
-    magnifierHitsRef.current = 0; blotterUsedRef.current = false;
+    magnifierHitsRef.current = 0;
     setQuests(qs);
     setSelIdx(0);
 
@@ -1209,13 +1268,13 @@ function GameApp() {
       }
     }
     setScreen("DESK");
-  }, [updateMsg, sayFinalQuestReaction, clearCardEffects, persistRareCodex, isTut, accusationDone, coreIds, unlockedReserveIds, records.length, credit, maxCredit, gold, relics.length]);
+  }, [updateMsg, sayFinalQuestReaction, clearCardEffects, persistRareCodex, isTut, accusationDone, coreIds, records.length, credit, maxCredit, gold, relics.length]);
 
   const startCampaign = (mId, dRank) => {
     foley.waxPress();
     const cfg = ASSESSMENT_RANKS.find((r) => r.rank === dRank) || ASSESSMENT_RANKS[0];
     const op = SPECIAL_OPS.find((s) => s.id === mId);
-    const { roster: initRoster, coreIds: cIds, reserveIds: rIds } = buildCampaignCast(op ? op.moleCount : 1);
+    const { roster: initRoster, coreIds: cIds } = buildCampaignCast(op ? op.moleCount : 1);
     const initCredit = op ? op.stamps : cfg.stamps;
     const initEye = op ? op.startEye : 0;
 
@@ -1228,10 +1287,10 @@ function GameApp() {
     setRepairsUsed(0);
     setEye(initEye); setEyeBefore(initEye); setEyeLog([]);
     setRecords([]); setRelics([]);
-    setRoster(initRoster); setCoreIds(cIds); setReserveIds(rIds); setSummonedIds([]); setUnlockedReserveIds([]); setSuspectPairs([]);
+    setRoster(initRoster); setCoreIds(cIds); setSuspectPairs([]);
     setAccusationDone(false); setAccusationOpen(false); setAccusationResult(null); setPendingEnding(null);
     setMaxAp(3); setTavernUsedToday(false);
-    magnifierHitsRef.current = 0; blotterUsedRef.current = false;
+    magnifierHitsRef.current = 0;
     usedRareIdsRef.current = new Set();
     accusationPendingRef.current = false;
     setFinalResult(null);
@@ -1259,11 +1318,11 @@ function GameApp() {
     ];
     setIsTut(true); setTutStep(1); setModeId("main"); setDiffRank(1);
     setDay(1); setMaxDays(7); setGold(140); setCredit(4); setMaxCredit(4); setEye(0); setMaxAp(3); setAp(3);
-    setSuppliesToday([]); setRelics([]); setRecords([]); setKeenHitsToday(0); setKeenChain(0); setMissCountToday(0); setFreshMark(null); magnifierHitsRef.current = 0; blotterUsedRef.current = false; usedRareIdsRef.current = new Set(); accusationPendingRef.current = false;
+    setSuppliesToday([]); setRelics([]); setRecords([]); setKeenHitsToday(0); setKeenChain(0); setMissCountToday(0); setFreshMark(null); magnifierHitsRef.current = 0; usedRareIdsRef.current = new Set(); accusationPendingRef.current = false;
     setSceneModal(null); setEveningStory(null);
     setInspectMode(false); setTavernUsedToday(false); setSupplyOpen(false); setTonicOpen(false); setRulesOpen(false); setModal(null);
     clearCardEffects();
-    setRoster(tRoster); setCoreIds(["t_lina", "t_gareth", "t_cecil", "t_iris"]); setReserveIds([]); setSummonedIds([]); setUnlockedReserveIds([]); setSuspectPairs([]);
+    setRoster(tRoster); setCoreIds(["t_lina", "t_gareth", "t_cecil", "t_iris"]); setSuspectPairs([]);
     setAccusationDone(true); setAccusationOpen(false); setAccusationResult(null); setPendingEnding(null);
     setQuests([
       {
@@ -1552,19 +1611,6 @@ function GameApp() {
       if (isTut && tutStep === 5 && selIdx === 1 && zoneKey === "seal") advanceTutStep(6, "soft");
       if (isTut && tutStep === 8 && selIdx === 2 && zoneKey === "body") advanceTutStep(9, "smug");
     } else {
-      if (relics.includes("blotter") && !blotterUsedRef.current) {
-        blotterUsedRef.current = true;
-        foley.paperFlip();
-        showFloat("吸取紙で見誤り無効！（本日分消費）", "#5eead4");
-        sayLine(
-          "think",
-          "そこは問題なかったな。吸取紙でインクを拭っておいたから、続けて別の箇所を見直せるぞ。",
-          "そこは白みたいね。吸取紙で拭ってやり直せるようにしておいたわ、まだ別の箇所を検分できるわよ。",
-          "normal",
-          false
-        );
-        return;
-      }
       setKeenChain(0);
       foley.spotMiss(); triggerCardShake(); showFloat("見誤り・直接検分終了", "#f87171");
       setMissCountToday((m) => m + 1);
@@ -1680,20 +1726,6 @@ function GameApp() {
     }
 
     // 見落としがあった場合
-    if (relics.includes("blotter") && !blotterUsedRef.current) {
-      blotterUsedRef.current = true;
-      foley.paperFlip();
-      showFloat("吸取紙で見誤り無効！（本日分消費）", "#5eead4");
-      sayLine(
-        "think",
-        "待て、その票はまだ見落としがあるぞ！ 吸取紙で判子を拭っておいたから、もう一度隅まで見直せ。",
-        "ちょっと待って、まだ見落としがあるわよ！ 吸取紙で判子を拭っておいたから、もう一度よく見直しなさい。",
-        "warn",
-        false
-      );
-      return;
-    }
-
     setKeenChain(0);
     foley.spotMiss();
     triggerCardShake();
@@ -1834,33 +1866,6 @@ function GameApp() {
     sayLine("normal", `先遣を回して、${DANGER_TAGS[tag].label}の芽は先に潰しておいた。`, `先遣を出して、${DANGER_TAGS[tag].label}の懸念を潰しておいたわ。`, "smug", false);
   };
 
-  const actBackup = () => {
-    if (!callableReserves.length) return;
-    const chosen = callableReserves[0];
-    if (gold < backupUnlockCost) {
-      foley.spotMiss();
-      updateMsg(hostSpeaker, "warn", isPrequel ? `控えを呼ぶには${backupUnlockCost}G要る。手元が足りないな。` : `控えを解放するには${backupUnlockCost}G要るわ。資金が足りないのよ。`, false);
-      return;
-    }
-    const orderLabel = unlockedReserveIds.length === 0 ? "1人目" : "2人目";
-    foley.coinClink(); foley.paperFlip();
-    setGold((g) => Math.max(0, g - backupUnlockCost));
-    setNetRevenue((r) => r - backupUnlockCost);
-    if (relics.includes("rosterbook")) {
-      setRoster((prev) => prev.map((a) => (a.id === chosen.id ? {
-        ...a,
-        traitRevealed: true,
-        moleChecked: true,
-        moleStatus: a.isMole ? "confirmed" : "clear",
-        trust: clamp((a.trust || 0) + 1, 0, 5),
-      } : a)));
-    }
-    setUnlockedReserveIds((prev) => (prev.includes(chosen.id) ? prev : [...prev, chosen.id]));
-    setSummonedIds((prev) => (prev.includes(chosen.id) ? prev : [...prev, chosen.id]));
-    showFloat(`-${backupUnlockCost}G 解放`, "#d4a64a");
-    updateMsg(hostSpeaker, isPrequel ? "normal" : "smug", isPrequel ? `控え（${orderLabel}）の${chosen.name}（${chosen.rank}・雇い代${chosen.fee}G）を${backupUnlockCost}Gで呼び出した。` : `控え（${orderLabel}）の${chosen.name}（${chosen.rank}・雇い代${chosen.fee}G）を${backupUnlockCost}Gで解放したわ。`, false);
-  };
-
   const resolveAccusation = (targetIdOrSkip) => {
     setAccusationDone(true);
     setAccusationOpen(false);
@@ -1913,8 +1918,6 @@ function GameApp() {
       });
       setSuspectPairs(nextPairs);
       setCoreIds((prev) => [...prev.filter((id) => id !== target.id), aceAdv.id]);
-      setUnlockedReserveIds((prev) => prev.filter((id) => id !== target.id));
-      setSummonedIds((prev) => prev.filter((id) => id !== target.id));
       setQuests((prev) => prev.map((q) => ({ ...q, assignedIds: q.assignedIds.filter((id) => id !== target.id) })));
       setGold((g) => g + bonusGold);
       setNetRevenue((r) => r + bonusGold);
@@ -2008,8 +2011,6 @@ function GameApp() {
       });
       setSuspectPairs(nextPairs);
       setCoreIds((prev) => prev.filter((id) => id !== target.id));
-      setUnlockedReserveIds((prev) => prev.filter((id) => id !== target.id));
-      setSummonedIds((prev) => prev.filter((id) => id !== target.id));
       setQuests((prev) => prev.map((q) => ({ ...q, assignedIds: q.assignedIds.filter((id) => id !== target.id) })));
       const nextC = Math.max(0, credit - 1);
       setCredit(nextC); setEye((e) => Math.min(5, e + 1));
@@ -2175,7 +2176,7 @@ function GameApp() {
       refunded = refundQuestSupplies(activeQuest.supplies);
       foley.coinClink();
     }
-    const baseReportFloat = eye > 0 ? "査察へ通報（目-1・+10G）" : "査察へ通報（+10G）";
+    const baseReportFloat = eye > 0 ? `査察へ通報（目-1・+${reportRewardAmt}G）` : `査察へ通報（+${reportRewardAmt}G）`;
     showFloat(refunded > 0 ? `${baseReportFloat}・返金+${refunded}G` : baseReportFloat, "#5eead4");
     const updatedQuest = { ...activeQuest, declined: true, reported: true, assignedIds: [], supplies: [] };
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? updatedQuest : q)));
@@ -2219,17 +2220,17 @@ function GameApp() {
         setInspectMode(false);
         return;
       }
-      if (gold < TAVERN_COST) {
+      if (gold < tavernCost) {
         foley.spotMiss();
-        updateMsg(hostSpeaker, "warn", isPrequel ? `酒場へ誘うには酒代が${TAVERN_COST}G要る。手元が足りないな。` : `酒場に誘うには酒代が${TAVERN_COST}G要るわ。資金が足りないのよ。`, false);
+        updateMsg(hostSpeaker, "warn", isPrequel ? `酒場へ誘うには酒代が${tavernCost}G要る。手元が足りないな。` : `酒場に誘うには酒代が${tavernCost}G要るわ。資金が足りないのよ。`, false);
         setInspectMode(false);
         return;
       }
       if (!spendAp()) return;
       foley.coinClink();
       foley.quillScratch();
-      setGold((g) => Math.max(0, g - TAVERN_COST));
-      setNetRevenue((r) => r - TAVERN_COST);
+      setGold((g) => Math.max(0, g - tavernCost));
+      setNetRevenue((r) => r - tavernCost);
       setTavernUsedToday(true);
 
       const wasTraitRevealed = Boolean(adv.traitRevealed);
@@ -2299,13 +2300,13 @@ function GameApp() {
         setStats((s) => ({ ...s, hiddenGoods: s.hiddenGoods + 1 }));
       }
       const traitText = info ? `特性【${info.label}】（${info.desc}）を確認。` : "";
-      const perkTag = recoveredFatigue ? `（-${TAVERN_COST}G・信頼+1・疲労回復）` : `（-${TAVERN_COST}G・信頼+1）`;
+      const perkTag = recoveredFatigue ? `（-${tavernCost}G・信頼+1・疲労回復）` : `（-${tavernCost}G・信頼+1）`;
       const deducedSuffix = deducedNames.length > 0
         ? ` 消去法により【${deducedNames.join("・")}】の内通が確定した！`
         : "";
 
       if (isMoleNow) {
-        const molePerkTag = recoveredFatigue ? `（-${TAVERN_COST}G・泳がせて信頼+1・疲労回復）` : `（-${TAVERN_COST}G・泳がせて信頼+1）`;
+        const molePerkTag = recoveredFatigue ? `（-${tavernCost}G・泳がせて信頼+1・疲労回復）` : `（-${tavernCost}G・泳がせて信頼+1）`;
         if (wasAlreadyConfirmedMole) {
           showFloat(recoveredFatigue ? "泳がせて一息（疲労回復）" : "泳がせて様子見（信頼+1）", "#f59e0b");
           const repeatMoleLead = isPrequel
@@ -2442,9 +2443,8 @@ function GameApp() {
     const nextRecords = [...records];
     let shadyHandled = 0, reportedCountToday = 0, failsToday = 0, greatToday = 0, solvedToday = 0, injuredToday = 0, promotionsToday = 0, baitsBlockedToday = 0;
     let garethMiyuWon = false, finalCleared = false, finalDeclined = false, collusionHit = false;
-    const hasTeaSet = relics.includes("tea_set");
     const teaTrustBonus = hasTeaSet ? 1 : 0;
-    const allow = (prevEye >= 4 ? 30 : prevEye >= 2 ? 15 : 0) + (prevEye >= 2 && relics.includes("sealbox") ? 15 : 0);
+    const allow = (prevEye >= 4 ? 30 : prevEye >= 2 ? 15 : 0) + (hasSealbox ? (prevEye >= 2 ? 15 : 10) : 0);
     const rawEyePenExtra = prevEye >= 4 ? 15 : prevEye === 3 ? 10 : prevEye === 2 ? 5 : 0;
     const eyePenExtra = prevEye >= 3 && hasAuditMirror ? Math.max(0, rawEyePenExtra - 10) : rawEyePenExtra;
     const rawUninspFine = prevEye >= 4 ? 30 : prevEye === 3 ? 25 : prevEye === 2 ? 15 : 0;
@@ -2540,7 +2540,8 @@ function GameApp() {
           const tLabel = HIDDEN_TRAITS[a.hidden]?.label;
           if (tLabel) newlyRevealedTraits.push({ name: a.name, label: tLabel });
         }
-        const expGain = calcRankExpGain(a, q, isGreat, advs.length);
+        const clipExpBonus = hasContractClip && Boolean(q.dispatchReq) ? 1 : 0;
+        const expGain = calcRankExpGain(a, q, isGreat, advs.length) + clipExpBonus;
         const rankRes = applyAdvRankUp(a, expGain, q);
         if (rankRes.promoted) {
           promotionsToday += 1;
@@ -2569,18 +2570,23 @@ function GameApp() {
       const skipped = q.declined || q.assignedIds.length === 0;
       if (skipped) {
         if (q.isFinal) finalDeclined = true;
+        const inkBonus = hasInkwell ? 20 : 0;
         if (q.reported && (q.shadyRevealed || q.baitRevealed)) {
           reportedCountToday += 1;
-          const bonus = 10;
+          const mirrorBonus = hasAuditMirror ? 15 : 0;
+          const bonus = 10 + mirrorBonus + inkBonus;
           dGold += bonus; dNet += bonus;
+          const extraNoteParts = [];
+          if (mirrorBonus > 0) extraNoteParts.push("写し+15G");
+          if (inkBonus > 0) extraNoteParts.push("インク壺+20G");
+          const extraNoteStr = extraNoteParts.length > 0 ? `／${extraNoteParts.join("・")}` : "";
           return {
             q, advs: [], stamp: "査察通報",
             payLine: `通報謝礼 +${bonus}G`,
             feeLine: null, net: bonus,
-            note: "不審票を査察局へ引き渡した（証拠は査察回収・監視の目を逸らす）。",
+            note: `不審票を査察局へ引き渡した（証拠は査察回収・監視の目を逸らす${extraNoteStr}）。`,
           };
         }
-        const inkBonus = relics.includes("inkwell") ? 20 : 0;
         if (q.isBait && q.baitRevealed && q.baitType !== "boost") {
           baitsBlockedToday += 1;
           const bonus = 10 + inkBonus;
@@ -2617,8 +2623,7 @@ function GameApp() {
         if (a.home && a.home === q.area) f = Math.max(3, f - 2);
         const trustDisc = getAdvTrustFeeDiscount(a.trust || 0);
         if (trustDisc > 0) f = Math.max(3, f - trustDisc);
-        if (relics.includes("rosterbook") && reserveIds.includes(a.id)) f = Math.max(3, f - 3);
-        if (hasTeaSet && (a.trust || 0) >= 2) f = Math.max(3, f - 4);
+        if (hasTeaSet && (a.trust || 0) >= 3) f = Math.max(3, f - 3);
         return f;
       };
       const totalFee = advs.reduce((sum, a) => sum + calcAdvFee(a), 0);
@@ -2655,7 +2660,11 @@ function GameApp() {
             const uninspectedShady = !q.baitRevealed && !q.shadyRevealed && q.isShady;
             const auditFine = uninspectedShady ? uninspectedShadyFine : 0;
             const trust5Bonus = isGreat && ev.hasTrust5 ? 15 : 0;
-            const gross = q.trueBaitReward + (isGreat ? 15 : 0) + (isGreat && ev.proFinisher ? 20 : 0) + trust5Bonus + (q.shadyRevealed ? allow : 0);
+            const inkBreakBonus = hasInkwell && (q.baitRevealed || q.shadyRevealed) ? 15 : 0;
+            const medboxBonus = hasMedbox && isGreat && (q.supplies || []).includes("tonic_buff") ? 15 : 0;
+            const compassBonus = hasCompass && isGreat && advs.length === 1 ? 10 : 0;
+            const rulebookBonus = hasRulebook && isGreat && advs.length >= 2 ? 10 : 0;
+            const gross = q.trueBaitReward + (isGreat ? 15 : 0) + (isGreat && ev.proFinisher ? 20 : 0) + trust5Bonus + ((q.baitRevealed || q.shadyRevealed) ? allow : 0) + inkBreakBonus + medboxBonus + compassBonus + rulebookBonus;
             const net = gross - auditFine - totalFee;
             dGold += net; dNet += net;
             if (q.baitRevealed) { shadyHandled++; nextRecords.push(`証拠：隠れ報奨（${q.title}）`); pushEye("隠れ報奨案件の突破", 1); }
@@ -2671,6 +2680,10 @@ function GameApp() {
             const boostTags = [];
             if (shadyClearNote) boostTags.push(shadyClearNote);
             if (ev.localAvoidedTag && DANGER_TAGS[ev.localAvoidedTag]) boostTags.push(`土地勘で未確認の【${DANGER_TAGS[ev.localAvoidedTag].label}】回避`);
+            if (inkBreakBonus > 0) boostTags.push("インク壺+15G");
+            if (medboxBonus > 0) boostTags.push("薬湯補強大成功+15G");
+            if (compassBonus > 0) boostTags.push("単独大成功+10G");
+            if (rulebookBonus > 0) boostTags.push("二人組大成功+10G");
             if (isGreat && ev.proFinisher) boostTags.push("仕事人+20G");
             if (trust5Bonus > 0) boostTags.push(`信頼MAX+${trust5Bonus}G`);
             if (ev.hasHush) boostTags.push("茶菓子で信頼▲");
@@ -2739,11 +2752,20 @@ function GameApp() {
       const trustGain = 1 + (q.dispatchReq ? 1 : 0) + (ev.hasHush ? 1 : 0) + teaTrustBonus;
       const trust5Bonus = isGreatWin && ev.hasTrust5 ? 15 : 0;
 
+      const inkBreakBonus = hasInkwell && q.shadyRevealed ? 15 : 0;
+      const medboxBonus = hasMedbox && isGreatWin && (q.supplies || []).includes("tonic_buff") ? 15 : 0;
+      const compassBonus = hasCompass && isGreatWin && advs.length === 1 ? 10 : 0;
+      const rulebookBonus = hasRulebook && isGreatWin && advs.length >= 2 ? 10 : 0;
+
       const makeBonusSuffix = (isGreat, auditFine = 0, auditCreditLoss = false, shadyClearNote = null) => {
         const tags = [];
         if (shadyClearNote) tags.push(shadyClearNote);
         if (ev.localAvoidedTag && DANGER_TAGS[ev.localAvoidedTag]) tags.push(`土地勘で未確認の【${DANGER_TAGS[ev.localAvoidedTag].label}】回避`);
-        if (reqBonus > 0) tags.push(`手当+${reqBonus}G・信頼▲`);
+        if (reqBonus > 0) tags.push(hasContractClip ? `手当+${reqBonus}G・信頼▲・昇格+1` : `手当+${reqBonus}G・信頼▲`);
+        if (inkBreakBonus > 0) tags.push("インク壺+15G");
+        if (isGreat && medboxBonus > 0) tags.push("薬湯補強大成功+15G");
+        if (isGreat && compassBonus > 0) tags.push("単独大成功+10G");
+        if (isGreat && rulebookBonus > 0) tags.push("二人組大成功+10G");
         if (isGreat && ev.proFinisher) tags.push("仕事人+20G");
         if (isGreat && trust5Bonus > 0) tags.push(`信頼MAX+${trust5Bonus}G`);
         if (ev.hasHush) tags.push("茶菓子で信頼▲");
@@ -2756,7 +2778,7 @@ function GameApp() {
         const uninspectedShady = !q.shadyRevealed && q.isShady;
         const auditFine = uninspectedShady ? uninspectedShadyFine : 0;
         const auditCreditLoss = uninspectedShady && uninspectedShadyCreditLoss;
-        const gross = q.reward + 15 + reqBonus + (ev.proFinisher ? 20 : 0) + trust5Bonus + (q.shadyRevealed ? allow : 0);
+        const gross = q.reward + 15 + reqBonus + (ev.proFinisher ? 20 : 0) + trust5Bonus + (q.shadyRevealed ? allow : 0) + inkBreakBonus + medboxBonus + compassBonus + rulebookBonus;
         const net = gross - auditFine - totalFee; dGold += net; dNet += net;
         if (q.shadyRevealed) {
           shadyHandled++; nextRecords.push(`証拠：${q.title}`); pushEye("不審あり案件の突破", 1);
@@ -2803,7 +2825,7 @@ function GameApp() {
         const uninspectedShady = !q.shadyRevealed && q.isShady;
         const auditFine = uninspectedShady ? uninspectedShadyFine : 0;
         const auditCreditLoss = uninspectedShady && uninspectedShadyCreditLoss;
-        const gross = q.reward + reqBonus + (q.shadyRevealed ? allow : 0);
+        const gross = q.reward + reqBonus + (q.shadyRevealed ? allow : 0) + inkBreakBonus;
         const net = gross - auditFine - totalFee; dGold += net; dNet += net;
         if (q.shadyRevealed) { shadyHandled++; nextRecords.push(`証拠：${q.title}`); pushEye("不審あり案件の突破", 1); }
         else if (q.isShady) {
@@ -3101,6 +3123,7 @@ function GameApp() {
       maxCredit,
       repairsUsed,
       eye,
+      gradeCode: grade.code,
       totalTrust,
       trustMaxCount,
       sRankCount,
@@ -3205,10 +3228,10 @@ function GameApp() {
     if (credit <= 0) return triggerEnding(stats.earlyCause || "X01", false);
     if (day >= maxDays) return resolveFinal();
     if ((modeId === "main" && (day === 2 || day === 4)) || (modeId !== "main" && day === 2)) {
-      const pool = DESK_RELICS
-        .filter((r) => !relics.includes(r.id) && (r.id !== "rosterbook" || remainingReserves.length > 0))
+      const pool = ACTIVE_RELICS
+        .filter((r) => !relics.includes(r.id))
         .sort(() => Math.random() - 0.5)
-        .slice(0, 3);
+        .slice(0, 5);
       if (pool.length) { setRelicOptions(pool); setScreen("RELIC_PICK"); return; }
     }
     beginDay(day + 1, modeId, diffRank, eye, roster, save.totalClears, { recordsCount: records.length, credit, maxCredit, gold, relicsCount: relics.length });
@@ -3829,12 +3852,14 @@ function GameApp() {
                         ))}
                         <div className="text-[8px] font-black text-[#4a372a] mt-0.5">
                           {(() => {
-                            const curAllow = (eye >= 4 ? 30 : eye >= 2 ? 15 : 0) + (eye >= 2 && relics.includes("sealbox") ? 15 : 0);
-                            if (isBoost) return "相応の戦力で通せば：実報酬が上乗せ ／ 断れば：安全に却下 ／ 通報：目-1＆+10G（証拠なし）";
-                            if (isTrap) return "断れば：阻止+10G（＋証拠） ／ E・Dで流す：回避 ／ 通報：目-1＆+10G（証拠なし）";
+                            const curAllow = (eye >= 4 ? 30 : eye >= 2 ? 15 : 0) + (hasSealbox ? (eye >= 2 ? 15 : 10) : 0);
+                            const inkBreakTxt = hasInkwell ? "＋整理+15G" : "";
+                            const inkSkipTxt = hasInkwell ? "（＋インク壺20G）" : "";
+                            if (isBoost) return `相応の戦力で通せば：実報酬が上乗せ${curAllow > 0 ? `＋手当+${curAllow}G` : ""}${inkBreakTxt} ／ 断れば：安全に却下${inkSkipTxt} ／ 通報：目-1＆+${reportRewardAmt}G`;
+                            if (isTrap) return `断れば：阻止+${10 + (hasInkwell ? 20 : 0)}G（＋証拠） ／ E・Dで流す：回避 ／ 通報：目-1＆+${reportRewardAmt}G`;
                             const allowTxt = curAllow > 0 ? `＋危険手当+${curAllow}G` : "";
-                            const pressTxt = eye >= 4 ? "・厳戒で難度+1" : "";
-                            return `通せば：証拠${allowTxt}（▲本部の目${pressTxt}） ／ 断れば：安全に却下 ／ 通報：目-1＆+10G`;
+                            const pressTxt = eye >= 4 && !hasAuditMirror ? "・厳戒で難度+1" : "";
+                            return `通せば：証拠${allowTxt}${inkBreakTxt}（▲本部の目${pressTxt}） ／ 断れば：安全に却下${inkSkipTxt} ／ 通報：目-1＆+${reportRewardAmt}G`;
                           })()}
                         </div>
                         {!isTut && (() => {
@@ -3856,7 +3881,7 @@ function GameApp() {
                                   ? "✓ 査察へ通報中（タップで取消）"
                                   : otherReported
                                   ? `本日の通報枠は【依頼${reportedQuestIdx + 1}】で使用中（1日1件）`
-                                  : `査察へ通報する（${eye > 0 ? "本部の目-1・" : "現在目0・"}謝礼+10G・証拠なし）`}
+                                  : `査察へ通報する（${eye > 0 ? "本部の目-1・" : "現在目0・"}謝礼+${reportRewardAmt}G・証拠なし）`}
                               </span>
                             </button>
                           );
@@ -3936,20 +3961,17 @@ function GameApp() {
                       foley.paperFlip();
                       setInspectMode((v) => !v);
                     }}
-                    disabled={ap <= 0 || tavernUsedToday || gold < TAVERN_COST || (isTut && activeTut && activeTut.target !== "tavern_btn")}
-                    title={`1日1回・AP1＋${TAVERN_COST}Gで常連1名を酒場に誘う：特性開示＆身元確認（潔白／内通）＋信頼+1＋疲労回復`}
+                    disabled={ap <= 0 || tavernUsedToday || gold < tavernCost || (isTut && activeTut && activeTut.target !== "tavern_btn")}
+                    title={`1日1回・AP1＋${tavernCost}Gで常連1名を酒場に誘う：特性開示＆身元確認（潔白／内通）＋信頼+1＋疲労回復`}
                     className={`px-2 py-1 rounded-lg border text-[10px] font-black disabled:opacity-40 flex items-center gap-0.5 transition ${activeTut?.target === "tavern_btn" ? `opacity-100 ${tutBtnGuideRing}` : ""} ${inspectMode ? "bg-[#14b8a6] text-[#111918] border-[#ccfbf1]" : "bg-[#181310] text-[#f5ecd7] border-[#5a4637]"}`}
                   >
                     <span>{tavernUsedToday ? "酒場済" : "酒場に誘う"}</span>
                     {!tavernUsedToday && (
                       <>
-                        <span className={`text-[8.5px] ${inspectMode ? "text-[#111918]" : "text-[#d4a64a]"}`}>{TAVERN_COST}G</span>
+                        <span className={`text-[8.5px] ${inspectMode ? "text-[#111918]" : "text-[#d4a64a]"}`}>{tavernCost}G</span>
                         <Icon name={ap > 0 ? "apDiamond" : "apDiamondHollow"} className={`w-2.5 h-2.5 ${inspectMode ? "text-[#111918]" : "text-[#2dd4bf]"}`} />
                       </>
                     )}
-                  </button>
-                  <button onClick={actBackup} disabled={callableReserves.length === 0 || gold < backupUnlockCost || (isTut && !!activeTut)} className="px-2 py-1 rounded-lg bg-[#181310] border border-[#5a4637] text-[10px] font-black disabled:opacity-40 flex items-center gap-0.5 transition">
-                    <span>控え</span><Icon name="coin" className="w-3 h-3 text-[#d4a64a]" /><span className="text-[9px] text-[#d4a64a]">{backupUnlockCost}G</span><span className="text-[9px] opacity-80">({callableReserves.length})</span>
                   </button>
                 </div>
                 <button onClick={closeDesk} disabled={!allDecided || (isTut && activeTut && activeTut.target !== "close")} className={`relative overflow-hidden px-2.5 py-1.5 rounded-lg text-[9.5px] font-serif font-black border transition ${activeTut?.target === "close" ? `opacity-100 ${tutBtnGuideRing}` : ""} ${allDecided && (!isTut || activeTut?.target === "close") ? "bg-[#8e2a2b] border-[#b88a3b] text-[#f5ecd7] shadow-[0_0_12px_rgba(184,138,59,0.4)] active:scale-95" : "bg-[#1e1712] border-[#3d2f24] text-[#7a6855] opacity-75 cursor-not-allowed"}`}>
@@ -4699,18 +4721,21 @@ function GameApp() {
         })()}
 
         {screen === "RELIC_PICK" && (
-          <div className="flex-1 flex flex-col justify-center p-4">
-            <div className="paper-grain text-[#2e231c] border-2 border-[#b88a3b] rounded-2xl p-4 shadow-2xl">
-              <div className="text-[10px] font-black text-[#8e2a2b] mb-0.5">常設備品の支給</div>
-              <h2 className="font-serif font-black text-lg mb-3">机に置く備品を1つ選ぶ</h2>
-              <div className="space-y-2">
+          <div className="flex-1 flex flex-col justify-center p-3 overflow-y-auto">
+            <div className="paper-grain text-[#2e231c] border-2 border-[#b88a3b] rounded-2xl p-3.5 shadow-2xl my-auto">
+              <div className="flex items-center justify-between mb-0.5">
+                <span className="text-[10px] font-black text-[#8e2a2b]">常設備品の支給（{relics.length + 1}/2回目）</span>
+                <span className="text-[9.5px] font-bold text-[#6e5844]">{relicOptions.length}択から1つ</span>
+              </div>
+              <h2 className="font-serif font-black text-base mb-2.5">机に置く備品を1つ選ぶ</h2>
+              <div className="space-y-1.5">
                 {relicOptions.map((r) => (
-                  <button key={r.id} onClick={() => { foley.coinClink(); const nextRelicsCount = relics.length + 1; setRelics((p) => [...p, r.id]); beginDay(day + 1, modeId, diffRank, eye, roster, save.totalClears, { recordsCount: records.length, credit, maxCredit, gold, relicsCount: nextRelicsCount }); }} className="w-full p-3 rounded-xl bg-[#efe3c6] border border-[#c8b89b] text-left active:scale-95 transition">
+                  <button key={r.id} onClick={() => { foley.coinClink(); const nextRelicsCount = relics.length + 1; setRelics((p) => [...p, r.id]); beginDay(day + 1, modeId, diffRank, eye, roster, save.totalClears, { recordsCount: records.length, credit, maxCredit, gold, relicsCount: nextRelicsCount }); }} className="w-full px-3 py-2 rounded-xl bg-[#efe3c6] hover:bg-[#e5d5b3] border border-[#c8b89b] text-left active:scale-95 transition">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-serif font-black text-sm text-[#8e2a2b]">{r.name}</span>
-                      {r.cat && <span className="px-1.5 py-0.5 rounded bg-[#2e231c] text-[#f5ecd7] text-[9px] font-black shrink-0">{r.cat}</span>}
+                      <span className="font-serif font-black text-[13px] text-[#8e2a2b]">{r.name}</span>
+                      {r.cat && <span className="px-1.5 py-0.5 rounded bg-[#2e231c] text-[#f5ecd7] text-[8.5px] font-black shrink-0">{r.cat}</span>}
                     </div>
-                    <p className="text-[11px] mt-0.5 leading-snug">{r.desc}</p>
+                    <p className="text-[10.5px] mt-0.5 leading-snug text-[#3d2d22]">{r.desc}</p>
                   </button>
                 ))}
               </div>
@@ -4814,10 +4839,13 @@ function GameApp() {
                   </div>
                   <div className="pt-1 border-t border-[#3f3126] space-y-0.5 text-[10.5px]">
                     <p className="text-[#f87171]">▲ 上がる：不審案件の通過、陽動に主力を送る、内通工作</p>
-                    <p className="text-[#2dd4bf]">▼ 下がる：見抜いた不審・陽動票を査察へ通報（1日1件・目-1＆+10G・証拠なし）</p>
+                    <p className="text-[#2dd4bf]">▼ 下がる：見抜いた不審・陽動票を査察へ通報（1日1件・目-1＆+{reportRewardAmt}G・証拠なし）</p>
                     <p className="text-[#2dd4bf]">▼ 下がる：不審案件を1件も通さず失敗ゼロで営業する（平穏営業{hasAuditMirror ? "：写し効果で-2" : ""}）</p>
+                    {hasSealbox && (
+                      <p className="text-[#f2d086] font-bold">※ 封蝋箱適用中：不審突破の危険手当を上乗せ（目0〜1で+10G／目2以上で+15G）</p>
+                    )}
                     {hasAuditMirror && (
-                      <p className="text-[#f2d086] font-bold">※ 査察控えの写し適用中：目3以上の罰金・賠償を10G軽減</p>
+                      <p className="text-[#f2d086] font-bold">※ 査察控えの写し適用中：目3以上の罰金/賠償-10G・通報+15G・厳戒難度+1を無効化</p>
                     )}
                   </div>
                 </div>
@@ -4830,7 +4858,7 @@ function GameApp() {
               {modal === "relics" && (
                 <div className="space-y-2 text-xs">
                   {relics.map((rid) => {
-                    const r = DESK_RELICS.find((x) => x.id === rid);
+                    const r = ACTIVE_RELICS.find((x) => x.id === rid);
                     return r ? (
                       <div key={rid} className="p-2.5 rounded-xl bg-[#181310] border border-[#b88a3b]/50">
                         <div className="flex items-center justify-between gap-2">
