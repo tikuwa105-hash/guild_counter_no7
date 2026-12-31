@@ -390,41 +390,7 @@ function ParticleBurst({ x, y, color = "#8e2a2b", count = 10 }) {
   );
 }
 
-function PencilMarkRing({ kind = "shady", shape = "box", animate = true }) {
-  const color = kind === "hazard" ? "#1e4a50" : kind === "bait" || kind === "contradiction" ? "#b45309" : "#9f1d20";
-  const pathCls = animate ? "red-pencil-path" : "red-pencil-static";
-  if (shape === "circle") {
-    return (
-      <svg viewBox="0 0 72 72" className="pointer-events-none absolute -inset-1 w-[calc(100%+8px)] h-[calc(100%+8px)] z-10 overflow-visible" aria-hidden="true">
-        <path
-          d="M36 5 C55 4 68 18 67 37 C66 56 51 68 33 67 C14 66 4 51 6 33 C8 14 22 4 41 6"
-          fill="none"
-          stroke={color}
-          strokeWidth="2.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className={pathCls}
-        />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 120 44" preserveAspectRatio="none" className="pointer-events-none absolute -inset-[2px] w-[calc(100%+4px)] h-[calc(100%+4px)] z-10 overflow-visible" aria-hidden="true">
-      <path
-        d="M14 5 C45 1 92 2 110 7 C119 11 119 33 108 38 C86 43 32 43 12 37 C2 33 2 11 15 6 C26 2 48 3 64 3"
-        fill="none"
-        stroke={color}
-        strokeWidth="2.3"
-        vectorEffect="non-scaling-stroke"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={pathCls}
-      />
-    </svg>
-  );
-}
-
-function getPaperAreaClass(area, isSpecial = false) {
+function getPaperAreaClass(area, dispRank = "E", isFinal = false) {
   const areaCls =
     area === "北坑道"
       ? "paper-area-north"
@@ -437,55 +403,16 @@ function getPaperAreaClass(area, isSpecial = false) {
       : area === "王都郊外"
       ? "paper-area-suburb"
       : "";
-  return `${areaCls}${isSpecial ? " paper-tier-special" : ""}`.trim();
+  const tierCls =
+    isFinal || dispRank === "S"
+      ? "paper-tier-s"
+      : dispRank === "A"
+      ? "paper-tier-a"
+      : dispRank === "B"
+      ? "paper-tier-b"
+      : "";
+  return `${areaCls} ${tierCls}`.trim();
 }
-
-const PaperAreaDecor = React.memo(function PaperAreaDecor({ area, isSpecial = false }) {
-  return (
-    <svg className="pointer-events-none absolute inset-0 w-full h-full z-0" preserveAspectRatio="none" viewBox="0 0 400 260" aria-hidden="true">
-      {area === "港湾" && (
-        <g opacity="0.16" stroke="#2b546c" fill="none">
-          <circle cx="48" cy="222" r="24" strokeWidth="2.2" />
-          <circle cx="48" cy="222" r="21" strokeWidth="0.8" strokeDasharray="5 4" />
-        </g>
-      )}
-      {area === "北坑道" && (
-        <g opacity="0.1" fill="#3a3028">
-          <ellipse cx="32" cy="236" rx="22" ry="12" transform="rotate(-14 32 236)" />
-          <ellipse cx="56" cy="244" rx="11" ry="6" transform="rotate(8 56 244)" />
-          <circle cx="372" cy="36" r="7" />
-        </g>
-      )}
-      {area === "旧市街" && (
-        <g opacity="0.14" stroke="#7a5630" fill="none">
-          <line x1="0" y1="68" x2="72" y2="0" strokeWidth="1.2" />
-          <line x1="0" y1="70" x2="74" y2="0" stroke="#fff8e8" strokeWidth="1" />
-        </g>
-      )}
-      {area === "教会区" && (
-        <g opacity="0.22" stroke="#b88a3b" fill="none" strokeWidth="1">
-          <rect x="6" y="6" width="388" height="248" rx="8" />
-          <path d="M12 18 L18 12 M382 12 L388 18 M12 242 L18 248 M382 248 L388 242" strokeWidth="1.2" />
-        </g>
-      )}
-      {area === "王都郊外" && (
-        <g opacity="0.16" stroke="#2d6044" fill="none" strokeWidth="1.3" strokeLinecap="round">
-          <path d="M358 246 Q374 226 388 206" />
-          <path d="M370 232 Q362 222 369 216 Q378 220 370 232 Z" />
-          <path d="M379 220 Q388 218 389 226 Q381 228 379 220 Z" />
-        </g>
-      )}
-      {isSpecial && (
-        <g opacity="0.45" stroke="#8e2a2b" fill="none" strokeWidth="2.2" strokeLinecap="round">
-          <path d="M8 22 L8 8 L22 8" />
-          <path d="M378 8 L392 8 L392 22" />
-          <path d="M8 238 L8 252 L22 252" />
-          <path d="M378 252 L392 252 L392 238" />
-        </g>
-      )}
-    </svg>
-  );
-});
 
 const TUT_TOTAL_STEPS = 18;
 const TUT_STEPS = {
@@ -1525,7 +1452,6 @@ function GameApp() {
 
       if (isBaitZoneHit && !activeQuest.baitRevealed) {
         if (isBoost) {
-          foley.pencilCircle();
           foley.matchChime();
           fireBurst("#1e4a50", "50%", "40%");
           showFloat(`隠れ報奨を見抜いた！${magSuffix}${chainTag}`, "#5eead4");
@@ -3563,15 +3489,14 @@ function GameApp() {
               </div>
 
               {activeQuest && (() => {
-                const isSpecialPaper = Boolean(activeQuest.isFinal || (activeQuest.baitRevealed ? activeQuest.trueBaitRank : activeQuest.rank) === "S");
-                const areaPaperCls = getPaperAreaClass(activeQuest.area, isSpecialPaper);
+                const cardDispRank = activeQuest.baitRevealed ? activeQuest.trueBaitRank : activeQuest.rank;
+                const areaPaperCls = getPaperAreaClass(activeQuest.area, cardDispRank, Boolean(activeQuest.isFinal));
                 return (
                 <article
                   key={activeQuest.id}
                   className={`paper-grain ${areaPaperCls} ${paperPulse ? "paper-pulse-hit" : ""} text-[#2e231c] rounded-xl border border-[#c8b89b] p-2 relative overflow-hidden shrink-0 shadow-md`}
                   style={{ ...(shakeCard ? { animation: "microShake 0.26s ease-out" } : {}), ...(scanPalette ? { boxShadow: scanPalette.glow } : {}) }}
                 >
-                  <PaperAreaDecor area={activeQuest.area} isSpecial={isSpecialPaper} />
                   {scanFx && scanPalette && (
                     <div key={scanFx.id} className="scan-fx-layer pointer-events-none absolute inset-0 overflow-hidden z-20">
                       <div className="scan-veil absolute inset-0" style={{ backgroundColor: scanPalette.veil, animation: "scanVeil 0.72s ease-out forwards" }} />
@@ -3631,9 +3556,6 @@ function GameApp() {
 
                   <div className="relative z-10 grid grid-cols-2 gap-1 mb-1 pb-1 border-b border-[#d4c4a6]/75">
                     <button type="button" onClick={(e) => tapDocumentZone("client", e)} disabled={!canInspectDirectly} className={`relative text-left px-1 py-0.5 rounded outline-none flex items-center gap-1.5 min-w-0 ${activeQuest.foundZones.includes("client") ? "doc-zone-found" : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
-                      {activeQuest.foundZones.includes("client") && (
-                        <PencilMarkRing kind={activeQuest.anomalies?.client?.kind || "shady"} animate={freshMark?.questId === activeQuest.id && freshMark?.zone === "client"} />
-                      )}
                       <div className="min-w-0">
                         <div className="text-[7.5px] text-[#7a644e] font-bold">依頼人・承認印</div>
                         <div className="flex items-center gap-1 min-w-0">
@@ -3644,9 +3566,6 @@ function GameApp() {
                     </button>
 
                     <button type="button" onClick={(e) => tapDocumentZone("header_stamp", e)} disabled={!canInspectDirectly} className={`relative text-right px-1 py-0.5 rounded outline-none ${activeTut?.target === "header_stamp" ? tutGuideRing : activeQuest.foundZones.includes("header_stamp") ? "doc-zone-found" : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
-                      {activeQuest.foundZones.includes("header_stamp") && (
-                        <PencilMarkRing kind={activeQuest.anomalies?.header_stamp?.kind || "shady"} animate={freshMark?.questId === activeQuest.id && freshMark?.zone === "header_stamp"} />
-                      )}
                       <div className="text-[7.5px] text-[#7a644e] font-bold">受付印・控番号</div>
                       <div className="text-[9.5px] font-mono font-black truncate text-[#2e231c]">{renderSerialWithTamper(activeQuest)}</div>
                     </button>
@@ -3655,9 +3574,6 @@ function GameApp() {
                   <div className="relative z-10 flex items-center justify-between gap-1 mb-1">
                     <h2 className="font-serif font-black text-[12px] leading-tight truncate">{activeQuest.title}</h2>
                     <button type="button" onClick={(e) => tapDocumentZone("date_area", e)} disabled={!canInspectDirectly} className={`relative shrink-0 px-1 py-0.5 rounded text-[8.5px] font-bold outline-none ${activeQuest.foundZones.includes("date_area") ? "doc-zone-found text-[#8e2a2b]" : canInspectDirectly ? "doc-zone-clean text-[#5c4832]" : "doc-zone-idle text-[#5c4832]"}`}>
-                      {activeQuest.foundZones.includes("date_area") && (
-                        <PencilMarkRing kind={activeQuest.anomalies?.date_area?.kind || "shady"} animate={freshMark?.questId === activeQuest.id && freshMark?.zone === "date_area"} />
-                      )}
                       {activeQuest.dateDisplay}・{activeQuest.areaDisplay}
                     </button>
                   </div>
@@ -3687,9 +3603,6 @@ function GameApp() {
                     <button type="button" onClick={(e) => tapDocumentZone("body", e)} disabled={!canInspectDirectly} className={`block w-full text-left text-[10.5px] leading-[1.45] max-h-[96px] overflow-y-auto px-2.5 py-2 rounded-lg appearance-none select-none outline-none ${activeQuest.foundZones.includes("body") ? (activeQuest.anomalies?.body?.kind === "hazard" ? "doc-zone-hazard" : "doc-zone-found") : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"} ${activeTut?.target === "body" ? `relative z-10 border-2 border-[#2dd4bf] ${tutGuideRing}` : "bg-[#efe3c6]"}`}>
                       <p className="m-0 p-0 text-left break-words whitespace-normal">{activeQuest.text}</p>
                     </button>
-                    {activeQuest.foundZones.includes("body") && (
-                      <PencilMarkRing kind={activeQuest.anomalies?.body?.kind || "shady"} animate={freshMark?.questId === activeQuest.id && freshMark?.zone === "body"} />
-                    )}
                   </div>
 
                   <div className="relative z-10 flex items-center justify-between gap-2 mb-1.5 min-h-[58px]">
@@ -3788,16 +3701,10 @@ function GameApp() {
                     </div>
 
                     <button type="button" onClick={(e) => tapDocumentZone("reward", e)} disabled={!canInspectDirectly} className={`relative shrink-0 px-1.5 py-1 rounded outline-none ${activeQuest.foundZones.includes("reward") ? "doc-zone-found" : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
-                      {activeQuest.foundZones.includes("reward") && (
-                        <PencilMarkRing kind={activeQuest.anomalies?.reward?.kind || "shady"} animate={freshMark?.questId === activeQuest.id && freshMark?.zone === "reward"} />
-                      )}
                       {renderRewardDisplay(activeQuest)}
                     </button>
 
                     <button type="button" onClick={(e) => tapDocumentZone("seal", e)} disabled={!canInspectDirectly} title="封蝋を検分" className={`relative seal-well-btn border-0 bg-transparent p-0 shrink-0 outline-none rounded-full active:scale-95 transition ${activeTut?.target === "seal" ? tutGuideRing : ""}`}>
-                      {activeQuest.foundZones.includes("seal") && (
-                        <PencilMarkRing shape="circle" kind={activeQuest.anomalies?.seal?.kind || "shady"} animate={freshMark?.questId === activeQuest.id && freshMark?.zone === "seal"} />
-                      )}
                       <DocumentWaxSeal variant={activeQuest.sealVariant} highlighted={activeQuest.foundZones.includes("seal")} />
                     </button>
                   </div>
