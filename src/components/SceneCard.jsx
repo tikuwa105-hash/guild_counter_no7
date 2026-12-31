@@ -65,7 +65,7 @@ export default function SceneCard({
       onClick={onClose}
     >
       <div
-        className="scene-reveal w-full max-w-[440px] max-h-[92dvh] flex flex-col rounded-2xl overflow-hidden border-2 border-[#c99b49] bg-[#1a130f] shadow-2xl"
+        className="scene-reveal w-full max-w-[440px] h-[min(90dvh,640px)] max-h-[92dvh] flex flex-col rounded-2xl overflow-hidden border-2 border-[#c99b49] bg-[#1a130f] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-3 py-2 bg-[#140e0b] border-b border-[#4a372a] flex items-center justify-between gap-2 shrink-0">
@@ -88,7 +88,7 @@ export default function SceneCard({
           </div>
         </div>
 
-        <div className="relative flex-1 min-h-[260px] bg-[#100c0a] flex items-center justify-center overflow-hidden">
+        <div className="relative flex-1 min-h-0 bg-[#100c0a] flex items-center justify-center overflow-hidden">
           {!ready ? (
             <div className="flex flex-col items-center gap-2 text-[#cbb899]">
               <div className="w-7 h-7 rounded-full border-2 border-[#c99b49]/30 border-t-[#e6c27a] animate-spin" />
@@ -96,7 +96,7 @@ export default function SceneCard({
             </div>
           ) : failed ? (
             <img
-              src="/images/chloe_normal.jpg"
+              src="/images/chloe_normal.webp"
               alt={chapter || "クロエ"}
               className="w-full h-full object-cover object-top pixel-art select-none"
               draggable={false}
@@ -114,7 +114,7 @@ export default function SceneCard({
 
         <div className="p-3.5 bg-[#1a130f] border-t border-[#4a372a] shrink-0 space-y-2.5">
           {currentLine && (
-            <div className="text-left min-h-[68px]">
+            <div className="text-left h-[128px] overflow-y-auto pr-0.5">
               <span className="inline-block px-1.5 py-0.5 rounded bg-[#8e2a2b] text-[#f5ecd7] text-[9px] font-black mb-1">
                 {currentLine.speaker || "クロエ"}
               </span>
