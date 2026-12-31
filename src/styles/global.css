@@ -77,6 +77,21 @@ button::before, button::after { content: none !important; }
   0% { opacity: 0; transform: scale(1.02) translate3d(0, 8px, 0); }
   100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
 }
+@keyframes redPencilDraw {
+  0% { stroke-dashoffset: 360; opacity: 0.35; }
+  18% { opacity: 0.96; }
+  100% { stroke-dashoffset: 0; opacity: 0.92; }
+}
+@keyframes miniStampPop {
+  0% { transform: scale(2.15) rotate(-17deg); opacity: 0; }
+  64% { transform: scale(0.92) rotate(-6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-8deg); opacity: 1; }
+}
+@keyframes paperPulseHit {
+  0% { transform: scale(1); }
+  40% { transform: scale(0.992); }
+  100% { transform: scale(1); }
+}
 
 .chloe-calm-idle {
   will-change: transform;
@@ -107,6 +122,53 @@ button::before, button::after { content: none !important; }
 .paper-grain {
   background-color: #f5ecd7;
   background-image: linear-gradient(180deg, #f8f1e2 0%, #efe3c6 100%);
+}
+.paper-area-north {
+  background-image:
+    radial-gradient(circle at 8% 92%, rgba(56, 48, 42, 0.14) 0%, transparent 32%),
+    radial-gradient(circle at 92% 14%, rgba(64, 56, 48, 0.08) 0%, transparent 26%),
+    linear-gradient(180deg, #f5eee0 0%, #e9dec4 100%);
+}
+.paper-area-port {
+  background-image:
+    radial-gradient(circle at 12% 86%, rgba(43, 84, 108, 0.11) 0%, rgba(43, 84, 108, 0.04) 20%, transparent 32%),
+    linear-gradient(180deg, #f6f2e6 0%, #ebe2ca 100%);
+}
+.paper-area-old {
+  background-image:
+    linear-gradient(132deg, transparent 47%, rgba(122, 86, 48, 0.07) 49.5%, rgba(255, 250, 236, 0.4) 50.5%, transparent 53%),
+    linear-gradient(180deg, #f5e9ce 0%, #e9d7b1 100%);
+}
+.paper-area-church {
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(212, 166, 74, 0.13) 0%, transparent 45%),
+    linear-gradient(180deg, #fbf6ea 0%, #f1e6cc 100%);
+  box-shadow: inset 0 0 0 2px rgba(184, 138, 59, 0.28);
+}
+.paper-area-suburb {
+  background-image:
+    radial-gradient(circle at 90% 90%, rgba(52, 102, 74, 0.1) 0%, transparent 34%),
+    linear-gradient(180deg, #f8f2e2 0%, #ede4c9 100%);
+}
+.paper-tier-special {
+  border-color: #b88a3b !important;
+  box-shadow: inset 0 0 0 2px rgba(142, 42, 43, 0.3), 0 0 14px rgba(184, 138, 59, 0.25);
+}
+.red-pencil-path {
+  stroke-dasharray: 360;
+  stroke-dashoffset: 0;
+  animation: redPencilDraw 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.red-pencil-static {
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+  opacity: 0.9;
+}
+.mini-stamp-pop {
+  animation: miniStampPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.paper-pulse-hit {
+  animation: paperPulseHit 0.16s ease-out;
 }
 .doc-zone-idle {
   border: 1px solid transparent;
@@ -161,7 +223,7 @@ button::before, button::after { content: none !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, .chloe-calm-idle, .chloe-shock-bump, .scene-reveal {
+  *, .chloe-calm-idle, .chloe-shock-bump, .scene-reveal, .red-pencil-path, .mini-stamp-pop, .paper-pulse-hit {
     animation: none !important;
     transition-duration: 0.01ms !important;
   }
