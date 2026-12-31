@@ -1799,6 +1799,38 @@ function GameApp() {
     }
   };
 
+  const refundQuestSupplies = useCallback((supplyKeys = []) => {
+    if (!Array.isArray(supplyKeys) || supplyKeys.length === 0) return 0;
+    const baseIds = supplyKeys.map((sid) => (sid === "tonic_buff" ? "tonic" : sid));
+    const totalRefund = baseIds.reduce((sum, id) => sum + getSupplyCost(id), 0);
+    if (totalRefund > 0) {
+      setGold((g) => g + totalRefund);
+      setNetRevenue((r) => r + totalRefund);
+    }
+    setSuppliesToday((prev) => {
+      const next = [...prev];
+      baseIds.forEach((id) => {
+        const idx = next.indexOf(id);
+        if (idx !== -1) next.splice(idx, 1);
+      });
+      return next;
+    });
+    return totalRefund;
+  }, [getSupplyCost]);
+
+  const removeSupplyFromQuest = (sid) => {
+    if (isTut && activeTut) {
+      blockTutOffTarget("研修中は支給品を外さず、そのまま次の手順へ進みなさい。");
+      return;
+    }
+    if (!activeQuest || activeQuest.declined || !activeQuest.supplies.includes(sid)) return;
+    const label = sid === "gear" ? "特注装備" : sid === "hush" ? "口止め茶菓子" : "薬湯補強";
+    const refund = refundQuestSupplies([sid]);
+    foley.coinClink();
+    setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, supplies: q.supplies.filter((x) => x !== sid) } : q)));
+    showFloat(`${label} 取消 +${refund}G`, "#5eead4");
+  };
+
   const applyTonicBuff = () => {
     const cost = getSupplyCost("tonic");
     if (!activeQuest || activeQuest.declined || activeQuest.supplies.includes("tonic_buff") || gold < cost || !canBuySupply("tonic")) return;
@@ -1855,9 +1887,24 @@ function GameApp() {
       if (activeTut.target !== "decline" || selIdx !== 1 || activeQuest.declined) return blockTutOffTarget();
     }
     const next = !activeQuest.declined;
-    if (next) { foley.stampThud(); triggerCardShake(); fireBurst("#8e2a2b", "75%", "25%"); }
-    else foley.paperFlip();
-    const updatedQuest = { ...activeQuest, declined: next, reported: false, assignedIds: next ? [] : activeQuest.assignedIds };
+    let refunded = 0;
+    if (next) {
+      foley.stampThud(); triggerCardShake(); fireBurst("#8e2a2b", "75%", "25%");
+      if (activeQuest.supplies?.length) {
+        refunded = refundQuestSupplies(activeQuest.supplies);
+        foley.coinClink();
+        showFloat(`支給品返金 +${refunded}G`, "#5eead4");
+      }
+    } else {
+      foley.paperFlip();
+    }
+    const updatedQuest = {
+      ...activeQuest,
+      declined: next,
+      reported: false,
+      assignedIds: next ? [] : activeQuest.assignedIds,
+      supplies: next ? [] : activeQuest.supplies,
+    };
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? updatedQuest : q)));
     if (isTut && tutStep === 6 && selIdx === 1 && next) {
       advanceTutStep(7, "soft");
@@ -1902,8 +1949,14 @@ function GameApp() {
     foley.stampThud();
     triggerCardShake();
     fireBurst("#1e4a50", "75%", "25%");
-    showFloat(eye > 0 ? "査察へ通報（目-1・+10G）" : "査察へ通報（+10G）", "#5eead4");
-    const updatedQuest = { ...activeQuest, declined: true, reported: true, assignedIds: [] };
+    let refunded = 0;
+    if (activeQuest.supplies?.length) {
+      refunded = refundQuestSupplies(activeQuest.supplies);
+      foley.coinClink();
+    }
+    const baseReportFloat = eye > 0 ? "査察へ通報（目-1・+10G）" : "査察へ通報（+10G）";
+    showFloat(refunded > 0 ? `${baseReportFloat}・返金+${refunded}G` : baseReportFloat, "#5eead4");
+    const updatedQuest = { ...activeQuest, declined: true, reported: true, assignedIds: [], supplies: [] };
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? updatedQuest : q)));
     if (activeQuest.isFinal) {
       sayFinalQuestReaction(updatedQuest);
@@ -2285,7 +2338,17 @@ function GameApp() {
             : "不審な書類を安全に却下した。";
           return { q, advs: [], stamp: "見送り", payLine: inkBonus > 0 ? `整理手当 +${inkBonus}G` : "報酬 0G", feeLine: null, net: inkBonus, note: skipNote };
         }
-        return { q, advs: [], stamp: "見送り", payLine: "報酬 0G", feeLine: null, net: 0, note: "受付枠の上限につき見送った。" };
+        const unusedRefund = (q.supplies || []).reduce((sum, sid) => sum + getSupplyCost(sid === "tonic_buff" ? "tonic" : sid), 0);
+        if (unusedRefund > 0) { dGold += unusedRefund; dNet += unusedRefund; }
+        return {
+          q,
+          advs: [],
+          stamp: "見送り",
+          payLine: unusedRefund > 0 ? `報酬 0G（未使用支給品返金 +${unusedRefund}G）` : "報酬 0G",
+          feeLine: null,
+          net: unusedRefund,
+          note: unusedRefund > 0 ? "受付枠の上限につき見送った（未使用の支給品代を返金）。" : "受付枠の上限につき見送った。",
+        };
       }
 
       const advs = q.assignedIds.map((id) => rosterMap[id]).filter(Boolean);
@@ -3405,9 +3468,22 @@ function GameApp() {
                           </span>
                         );
                       })()}
-                      {activeQuest.supplies.map((sid) => (
-                        <span key={sid} className="px-2 py-1 rounded-md bg-[#2e231c] text-[#f5ecd7] text-[10.5px] leading-tight font-black shadow-sm">{sid === "gear" ? "特注装備" : sid === "hush" ? "口止め茶菓子" : "薬湯補強"}</span>
-                      ))}
+                      {activeQuest.supplies.map((sid) => {
+                        const label = sid === "gear" ? "特注装備" : sid === "hush" ? "口止め茶菓子" : "薬湯補強";
+                        const refundAmt = getSupplyCost(sid === "tonic_buff" ? "tonic" : sid);
+                        return (
+                          <button
+                            key={sid}
+                            type="button"
+                            onClick={() => removeSupplyFromQuest(sid)}
+                            title={`タップで外して返金（+${refundAmt}G・購入枠も返却）`}
+                            className="px-2 py-1 rounded-md bg-[#2e231c] hover:bg-[#4a3525] text-[#f5ecd7] text-[10.5px] leading-tight font-black shadow-sm inline-flex items-center gap-1 transition active:scale-95"
+                          >
+                            <span>{label}</span>
+                            {!isTut && <span className="text-[#f2d086] text-[9.5px] leading-none">×</span>}
+                          </button>
+                        );
+                      })}
                     </div>
 
                     <button type="button" onClick={(e) => tapDocumentZone("reward", e)} disabled={!canInspectDirectly} className={`shrink-0 px-1.5 py-1 rounded outline-none ${activeQuest.foundZones.includes("reward") ? "doc-zone-found" : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
@@ -3743,12 +3819,44 @@ function GameApp() {
             {supplyOpen && (() => {
               const hasRecoverableAdv = visibleAdvs.some((a) => a.status !== "fresh");
               const activeHasTonicBuff = Boolean(activeQuest?.supplies?.includes("tonic_buff"));
+              const previewWithSupply = (supplyKey) => {
+                if (!activeQuest || assignedAdvs.length === 0 || !visibleEstimate) return null;
+                if ((activeQuest.supplies || []).includes(supplyKey)) return null;
+                const nextEst = estimatePartyVisible(
+                  { ...activeQuest, supplies: [...(activeQuest.supplies || []), supplyKey] },
+                  assignedAdvs,
+                  relics,
+                  eye
+                );
+                if (!nextEst) return null;
+                return {
+                  cur: visibleEstimate,
+                  next: nextEst,
+                  changed: nextEst.label !== visibleEstimate.label,
+                };
+              };
+              const previewAfterHeal = (advId) => {
+                if (!activeQuest || assignedAdvs.length === 0 || !visibleEstimate) return null;
+                if (!assignedAdvs.some((a) => a.id === advId)) return null;
+                const healedAdvs = assignedAdvs.map((a) => (a.id === advId ? { ...a, status: "fresh" } : a));
+                const nextEst = estimatePartyVisible(activeQuest, healedAdvs, relics, eye);
+                if (!nextEst || nextEst.label === visibleEstimate.label) return null;
+                return nextEst;
+              };
+              const tonicBuffPreview = previewWithSupply("tonic_buff");
               return (
                 <div className="absolute inset-0 z-40 bg-black/60 flex items-end" onClick={() => setSupplyOpen(false)}>
                   <div className="w-full paper-grain text-[#2e231c] rounded-t-2xl border-t-2 border-[#b88a3b] p-3.5 space-y-2" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center justify-between">
-                      <span className="font-serif font-black text-sm">支給品（本日 {suppliesToday.length}/{maxSuppliesPerDay}）</span>
-                      <button onClick={() => setSupplyOpen(false)} className="w-6 h-6 rounded bg-[#2e231c] text-[#f5ecd7] flex items-center justify-center"><Icon name="x" className="w-3.5 h-3.5" /></button>
+                      <div>
+                        <span className="font-serif font-black text-sm">支給品（本日 {suppliesToday.length}/{maxSuppliesPerDay}）</span>
+                        <div className="text-[9px] font-bold text-[#6e5844]">
+                          {assignedAdvs.length > 0 && visibleEstimate
+                            ? `現在の見立て：${visibleEstimate.label} ／ 締切前ならタグの×や「断る」で返金可`
+                            : "冒険者を編成してから開くと購入後の見立て変化を確認できます"}
+                        </div>
+                      </div>
+                      <button onClick={() => setSupplyOpen(false)} className="w-6 h-6 rounded bg-[#2e231c] text-[#f5ecd7] flex items-center justify-center shrink-0"><Icon name="x" className="w-3.5 h-3.5" /></button>
                     </div>
                     {SUPPLIES.map((s) => {
                       const cost = getSupplyCost(s);
@@ -3762,22 +3870,50 @@ function GameApp() {
                         : isTonic && hasMedbox
                         ? `（残り${tonicRemaining}回）`
                         : "";
+                      const preview =
+                        !usedUp && !blockedBySameQuestBuff
+                          ? s.id === "gear"
+                            ? previewWithSupply("gear")
+                            : isTonic && !hasRecoverableAdv
+                            ? tonicBuffPreview
+                            : null
+                          : null;
                       return (
-                        <button key={s.id} disabled={!canBuySupply(s.id) || blockedBySameQuestBuff || gold < cost} onClick={() => buySupply(s)} className={`w-full p-2.5 rounded-xl bg-[#efe3c6] border border-[#c8b89b] disabled:opacity-40 flex items-center justify-between text-left ${activeTut?.target === "supply_gear" && s.id === "gear" ? tutGuideRing : ""}`}>
-                          <div><div className="text-xs font-black">{s.name}{badgeText}</div><div className="text-[10px] text-[#5a4232]">{s.desc}</div></div>
+                        <button key={s.id} disabled={!canBuySupply(s.id) || blockedBySameQuestBuff || gold < cost} onClick={() => buySupply(s)} className={`w-full p-2.5 rounded-xl bg-[#efe3c6] border border-[#c8b89b] disabled:opacity-40 flex items-center justify-between gap-2 text-left ${activeTut?.target === "supply_gear" && s.id === "gear" ? tutGuideRing : ""}`}>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-black">{s.name}{badgeText}</div>
+                            <div className="text-[10px] text-[#5a4232]">{s.desc}</div>
+                            {preview && (
+                              <div className="mt-1 flex items-center gap-1 text-[9px] font-black">
+                                <span className="text-[#6e5844]">購入後の見立て:</span>
+                                {preview.changed ? (
+                                  <>
+                                    <span className={`px-1.5 py-0.5 rounded leading-none ${preview.cur.cls}`}>{preview.cur.label}</span>
+                                    <span className="text-[#6e5844]">→</span>
+                                    <span className={`px-1.5 py-0.5 rounded leading-none ${preview.next.cls}`}>{preview.next.label}</span>
+                                  </>
+                                ) : (
+                                  <span className={`px-1.5 py-0.5 rounded leading-none ${preview.next.cls}`}>
+                                    {preview.next.label}のまま{preview.next.tier === "reckless" ? "（戦力不足）" : ""}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
                           <span className="text-xs font-black text-[#8e2a2b] shrink-0 flex items-center gap-0.5"><Icon name="coin" className="w-3.5 h-3.5" />{cost}G</span>
                         </button>
                       );
                     })}
                     {tonicOpen && (
                       <div className="p-2 rounded-xl bg-[#2e231c] text-[#f5ecd7]">
-                        <div className="text-[9.5px] font-bold text-[#cbb899] mb-1.5">回復対象を選択（選んだ者を全快）</div>
+                        <div className="text-[9.5px] font-bold text-[#cbb899] mb-1.5">回復対象を選択（選んだ者を全快 ※回復は取消不可）</div>
                         <div className="flex flex-wrap gap-1.5">
                           {visibleAdvs
                             .filter((a) => a.status !== "fresh")
                             .sort((a, b) => (a.status === "injured" ? 0 : 1) - (b.status === "injured" ? 0 : 1))
                             .map((a) => {
                               const isInjured = a.status === "injured";
+                              const healedEst = !isInjured ? previewAfterHeal(a.id) : null;
                               return (
                                 <button
                                   key={a.id}
@@ -3786,7 +3922,7 @@ function GameApp() {
                                     isInjured ? "bg-[#8e2a2b] text-[#f5ecd7]" : "bg-[#1e4a50] text-[#f5ecd7]"
                                   }`}
                                 >
-                                  {a.name}（{a.rank}・{isInjured ? "負傷" : "疲労"}）
+                                  {a.name}（{a.rank}・{isInjured ? "負傷" : "疲労"}{healedEst ? `→${healedEst.label}` : ""}）
                                 </button>
                               );
                             })}
@@ -3795,7 +3931,11 @@ function GameApp() {
                             onClick={applyTonicBuff}
                             className="px-2.5 py-1 rounded bg-[#b88a3b] text-[#1d1815] text-[10px] font-black disabled:opacity-40"
                           >
-                            {activeHasTonicBuff ? "この依頼は補強済" : "この依頼に補強を付ける"}
+                            {activeHasTonicBuff
+                              ? "この依頼は補強済"
+                              : tonicBuffPreview
+                              ? `この依頼に補強（${tonicBuffPreview.changed ? `${tonicBuffPreview.cur.label}→${tonicBuffPreview.next.label}` : `${tonicBuffPreview.next.label}のまま`}）`
+                              : "この依頼に補強を付ける"}
                           </button>
                         </div>
                       </div>
