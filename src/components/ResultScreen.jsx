@@ -4,11 +4,26 @@ import React, { useState, useEffect, useRef } from "react";
 // RESULT SCREEN ― 七日間総合業務査定書（スクショ対応・称号・結末選択）
 // ============================================================================
 const GRADE_THEMES = {
+  "SSS+++": {
+    ring: "border-[#fffbeb] bg-gradient-to-br from-[#581c87] via-[#991b1b] to-[#facc15] text-[#fffbeb] ring-2 ring-[#fde047]/85 shadow-[0_0_34px_rgba(250,204,21,0.9),0_0_16px_rgba(244,114,182,0.55)]",
+    badge: "bg-gradient-to-r from-[#6b21a8] via-[#b91c1c] to-[#f59e0b] text-[#fffbeb]",
+    glow: "rgba(250, 204, 21, 0.72)",
+    particles: ["#fef08a", "#facc15", "#f472b6", "#5eead4", "#ffffff"],
+    particleCount: 22,
+  },
+  "SSS++": {
+    ring: "border-[#fef9c3] bg-gradient-to-br from-[#7c1d20] via-[#d97706] to-[#fef08a] text-[#1d1815] ring-2 ring-[#facc15]/70 shadow-[0_0_30px_rgba(250,204,21,0.82)]",
+    badge: "bg-gradient-to-r from-[#7c1d20] via-[#d97706] to-[#facc15] text-[#fffbeb]",
+    glow: "rgba(250, 204, 21, 0.62)",
+    particles: ["#fef08a", "#facc15", "#fb923c", "#5eead4"],
+    particleCount: 18,
+  },
   "SSS+": {
     ring: "border-[#fde047] bg-gradient-to-br from-[#8e2a2b] via-[#b88a3b] to-[#fde047] text-[#1d1815] shadow-[0_0_28px_rgba(250,204,21,0.75)]",
     badge: "bg-gradient-to-r from-[#8e2a2b] via-[#b88a3b] to-[#d97706] text-[#fff8e7]",
     glow: "rgba(250, 204, 21, 0.55)",
     particles: ["#fde047", "#f59e0b", "#f87171", "#5eead4"],
+    particleCount: 16,
   },
   SSS: {
     ring: "border-[#facc15] bg-gradient-to-br from-[#7c1d20] via-[#b88a3b] to-[#facc15] text-[#fffbeb] shadow-[0_0_24px_rgba(250,204,21,0.65)]",
@@ -145,7 +160,7 @@ export default function ResultScreen({
       if (skippedRef.current) return;
       setStampShown(true);
       setCardShake(true);
-      if (["SSS+", "SSS", "SS", "S"].includes(result.grade?.code)) {
+      if (["SSS+++", "SSS++", "SSS+", "SSS", "SS", "S"].includes(result.grade?.code)) {
         foley?.fanfare?.();
       } else {
         foley?.waxPress?.();
@@ -201,6 +216,10 @@ export default function ResultScreen({
   (ENDING_CATS || []).forEach((c) => { catMap[c.id] = c.label; });
   const m = result.metrics || {};
   const eligible = result.eligibleEndings || [];
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   return (
     <div
@@ -299,32 +318,47 @@ export default function ResultScreen({
           <div className="relative shrink-0 w-[86px] h-[74px] flex items-center justify-center">
             {stampShown ? (
               <>
-                <div className="pointer-events-none absolute inset-0 overflow-visible">
-                  {Array.from({ length: 14 }).map((_, pi) => {
-                    const ang = (Math.PI * 2 * pi) / 14;
-                    const dist = 34 + (pi % 3) * 14;
-                    return (
-                      <span
-                        key={pi}
-                        className="absolute left-1/2 top-1/2 w-2 h-2 rounded-full"
-                        style={{
-                          backgroundColor: theme.particles[pi % theme.particles.length],
-                          "--rx": `${Math.cos(ang) * dist}px`,
-                          "--ry": `${Math.sin(ang) * dist}px`,
-                          animation: "resBurstDot 0.65s ease-out forwards",
-                        }}
-                      />
-                    );
-                  })}
-                </div>
+                {!prefersReducedMotion && (
+                  <div className="pointer-events-none absolute inset-0 z-0 overflow-visible">
+                    {Array.from({ length: theme.particleCount || 14 }).map((_, pi, arr) => {
+                      const ang = (Math.PI * 2 * pi) / arr.length;
+                      const dist = 34 + (pi % 3) * 14;
+                      return (
+                        <span
+                          key={pi}
+                          className="absolute left-1/2 top-1/2 w-2 h-2 rounded-full opacity-0"
+                          style={{
+                            backgroundColor: theme.particles[pi % theme.particles.length],
+                            "--rx": `${Math.cos(ang) * dist}px`,
+                            "--ry": `${Math.sin(ang) * dist}px`,
+                            animation: "resBurstDot 0.65s ease-out forwards",
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
                 <div
-                  className={`w-[78px] h-[78px] rounded-full border-[3px] flex flex-col items-center justify-center select-none ${theme.ring}`}
+                  className={`relative z-10 w-[78px] h-[78px] rounded-full border-[3px] flex flex-col items-center justify-center select-none ${theme.ring}`}
                   style={{ animation: "resStampImpact 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards" }}
                 >
                   <span className="text-[7.5px] font-black tracking-widest opacity-85 leading-none">総合評価</span>
-                  <span className="font-serif font-black text-[24px] leading-none tracking-tight mt-0.5">
-                    {gradeCode}
-                  </span>
+                  {gradeCode.includes("+") ? (() => {
+                    const base = gradeCode.replace(/\+/g, "");
+                    const pluses = gradeCode.slice(base.length);
+                    const baseCls = pluses.length >= 3 ? "text-[17px]" : pluses.length === 2 ? "text-[19px]" : "text-[21px]";
+                    const plusCls = pluses.length >= 3 ? "text-[10.5px] tracking-[-0.06em]" : pluses.length === 2 ? "text-[12px] tracking-[-0.04em]" : "text-[14px]";
+                    return (
+                      <span className="font-serif font-black leading-none tracking-tight mt-0.5 inline-flex items-baseline justify-center">
+                        <span className={baseCls}>{base}</span>
+                        <span className={`${plusCls} font-sans font-black ml-[0.5px]`}>{pluses}</span>
+                      </span>
+                    );
+                  })() : (
+                    <span className={`font-serif font-black leading-none tracking-tight mt-0.5 ${gradeCode.length >= 3 ? "text-[22px]" : "text-[24px]"}`}>
+                      {gradeCode}
+                    </span>
+                  )}
                   <span className="text-[7.5px] font-black leading-none mt-0.5 opacity-95">
                     {result.grade?.title}
                   </span>
@@ -340,7 +374,7 @@ export default function ResultScreen({
 
         {/* SCORE HERO BANNER */}
         <div className="relative z-10 rounded-xl bg-[#1d1815] text-[#f5ecd7] border-2 border-[#b88a3b] px-3 py-2.5 mb-2.5 overflow-hidden">
-          {result.isNewRecord && stampShown && (
+          {result.isNewRecord && stampShown && !prefersReducedMotion && (
             <div
               className="pointer-events-none absolute inset-0 opacity-20"
               style={{
