@@ -395,11 +395,12 @@ const TUT_STEPS = {
   3: { target: "tab2", text: "続いて【依頼3】を開き、本文に隠れた「危険の匂わせ」を読んでみましょう。" },
   4: { target: "body", text: "「鏡を背にして作業せよ」＝呪いの匂わせ！本文をタップして危険を察知しましょう。" },
   5: { target: "adv_iris", text: "呪い対策ができる「イリス」を【依頼3】に編成しましょう。" },
-  6: { target: "inspect", text: "【酒場に誘う】を押し、常連を1人タップして特性・白黒確認と信頼アップ（疲労中なら回復）を行いましょう。" },
+  6: { target: "inspect", text: "【酒場に誘う】を押し、常連を1人タップして特性・身元確認と信頼アップ（疲労中なら回復）を行いましょう。" },
   7: { target: "decline", text: "不審な【依頼2】は「断る」で却下し、斜めの却下印を確かめましょう。" },
   8: { target: "assign_q4", text: "【依頼4】を開いて誰かを編成し（受注3件・却下1件）、【受付を締める】を押しましょう！" },
 };
 
+const TAVERN_COST = 10;
 const RARE_CODEX_KEY = "seventh_window_rare_codex_v1";
 const EMPTY_RARE_CODEX = { seen: [], cleared: [], great: [], counts: {} };
 
@@ -483,6 +484,7 @@ function GameApp() {
   const [quests, setQuests] = useState([]);
   const [selIdx, setSelIdx] = useState(0);
   const [inspectMode, setInspectMode] = useState(false);
+  const [tavernUsedToday, setTavernUsedToday] = useState(false);
   const [supplyOpen, setSupplyOpen] = useState(false);
   const [tonicOpen, setTonicOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -807,7 +809,7 @@ function GameApp() {
     }
 
     const startAp = !isTutNow && curEye >= 5 ? 2 : 3;
-    setRoster((prev) => prev.map((a) => (a.tavernInvitedToday ? { ...a, tavernInvitedToday: false } : a)));
+    setTavernUsedToday(false);
     setDay(nextDay);
     setMaxAp(startAp);
     setAp(startAp);
@@ -866,7 +868,7 @@ function GameApp() {
     setRecords([]); setRelics([]);
     setRoster(initRoster); setCoreIds(cIds); setReserveIds(rIds); setSummonedIds([]); setUnlockedReserveIds([]); setSuspectPairs([]);
     setAccusationDone(false); setAccusationOpen(false); setAccusationResult(null); setPendingEnding(null);
-    setMaxAp(3);
+    setMaxAp(3); setTavernUsedToday(false);
     magnifierHitsRef.current = 0; blotterUsedRef.current = false;
     usedRareIdsRef.current = new Set();
     accusationPendingRef.current = false;
@@ -887,16 +889,16 @@ function GameApp() {
   const startTutorial = () => {
     foley.paperFlip();
     const tRoster = [
-      { id: "t_lina", name: "リナ", persona: "f_ane", role: "薬", rank: "D", rankExp: 0, fee: 9, traits: ["毒耐"], home: "王都郊外", hidden: "connected", isMole: false, traitRevealed: false, moleChecked: false, moleStatus: "unknown", tavernInvitedToday: false, status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「毒の匂いはすぐ分かるわ。任せて」" },
-      { id: "t_gareth", name: "ガレス", persona: "m_bold", role: "盾", rank: "B", rankExp: 0, fee: 22, traits: ["対強"], home: "北坑道", hidden: "guardian", isMole: false, traitRevealed: false, moleChecked: false, moleStatus: "unknown", tavernInvitedToday: false, status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「盾なら任せろ。若い連中に無理はさせん」" },
-      { id: "t_cecil", name: "セシル", persona: "m_cool", role: "斥", rank: "D", rankExp: 0, fee: 11, traits: ["暗視"], home: "港湾", hidden: "thrifty", isMole: false, traitRevealed: false, moleChecked: false, moleStatus: "unknown", tavernInvitedToday: false, status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「夜道と裏口なら、俺の庭みたいなもんだ」" },
-      { id: "t_iris", name: "イリス", persona: "f_polite", role: "祈", rank: "C", rankExp: 0, fee: 13, traits: ["浄化"], home: "教会区", hidden: "caring", isMole: false, traitRevealed: false, moleChecked: false, moleStatus: "unknown", tavernInvitedToday: false, status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「穢れを祓うのが私の務めですから」" },
+      { id: "t_lina", name: "リナ", persona: "f_ane", role: "薬", rank: "D", rankExp: 0, fee: 9, traits: ["毒耐"], home: "王都郊外", hidden: "connected", isMole: false, traitRevealed: false, moleChecked: false, moleStatus: "unknown", status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「毒の匂いはすぐ分かるわ。任せて」" },
+      { id: "t_gareth", name: "ガレス", persona: "m_bold", role: "盾", rank: "B", rankExp: 0, fee: 22, traits: ["対強"], home: "北坑道", hidden: "guardian", isMole: false, traitRevealed: false, moleChecked: false, moleStatus: "unknown", status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「盾なら任せろ。若い連中に無理はさせん」" },
+      { id: "t_cecil", name: "セシル", persona: "m_cool", role: "斥", rank: "D", rankExp: 0, fee: 11, traits: ["暗視"], home: "港湾", hidden: "thrifty", isMole: false, traitRevealed: false, moleChecked: false, moleStatus: "unknown", status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「夜道と裏口なら、俺の庭みたいなもんだ」" },
+      { id: "t_iris", name: "イリス", persona: "f_polite", role: "祈", rank: "C", rankExp: 0, fee: 13, traits: ["浄化"], home: "教会区", hidden: "caring", isMole: false, traitRevealed: false, moleChecked: false, moleStatus: "unknown", status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「穢れを祓うのが私の務めですから」" },
     ];
     setIsTut(true); setTutStep(1); setModeId("main"); setDiffRank(1);
     setDay(1); setMaxDays(7); setGold(140); setCredit(4); setMaxCredit(4); setEye(0); setMaxAp(3); setAp(3);
     setSuppliesToday([]); setRelics([]); setRecords([]); setKeenHitsToday(0); setMissCountToday(0); magnifierHitsRef.current = 0; blotterUsedRef.current = false; usedRareIdsRef.current = new Set(); accusationPendingRef.current = false;
     setSceneModal(null); setEveningStory(null);
-    setInspectMode(false); setSupplyOpen(false); setTonicOpen(false); setRulesOpen(false); setModal(null);
+    setInspectMode(false); setTavernUsedToday(false); setSupplyOpen(false); setTonicOpen(false); setRulesOpen(false); setModal(null);
     clearCardEffects();
     setRoster(tRoster); setCoreIds(["t_lina", "t_gareth", "t_cecil", "t_iris"]); setReserveIds([]); setSummonedIds([]); setUnlockedReserveIds([]); setSuspectPairs([]);
     setAccusationDone(true); setAccusationOpen(false); setAccusationResult(null); setPendingEnding(null);
@@ -1403,7 +1405,7 @@ function GameApp() {
       setCredit(nextC); setEye((e) => Math.min(5, e + 1));
       if (nextC <= 0) setPendingEnding({ id: "X04", cleared: false });
       setAccusationResult({ kind: "fail", title: `告発失敗…… ${target.name}は無実だった`, body: `根拠のない告発に${target.name}が激怒して離脱。信用印 -1・本部の目 +1。` });
-      updateMsg(hostSpeaker, isPrequel ? "warn" : "shock", isPrequel ? `まずいな……${target.name}は無実だった。取り返しのつかない溝ができたぞ。` : `馬鹿なことしないで……！ ${target.name}はシロだったのに。`, !isPrequel);
+      updateMsg(hostSpeaker, isPrequel ? "warn" : "shock", isPrequel ? `まずいな……${target.name}は無実だった。取り返しのつかない溝ができたぞ。` : `馬鹿なことしないで……！ ${target.name}は無実だったのに。`, !isPrequel);
     }
   };
 
@@ -1517,20 +1519,33 @@ function GameApp() {
       if (!inspectMode && activeTut.target === "adv_iris" && (selIdx !== 2 || adv.id !== "t_iris")) return blockTutOffTarget("研修では呪い対策ができる「イリス」を【依頼3】に編成しなさい。");
     }
     if (inspectMode) {
-      if (adv.tavernInvitedToday) {
+      if (tavernUsedToday) {
         foley.paperFlip();
-        updateMsg(hostSpeaker, "normal", isPrequel ? `${adv.name}とは今日すでに酒場で一杯やったぞ。` : `${adv.name}は今日もう酒場に誘ったわよ。`, false);
+        updateMsg(hostSpeaker, "normal", isPrequel ? "酒場へ誘うのは1日1回までだ。明日また声をかけろ。" : "酒場に誘えるのは1日1回までよ。また明日にしなさい。", false);
+        setInspectMode(false);
+        return;
+      }
+      if (gold < TAVERN_COST) {
+        foley.spotMiss();
+        updateMsg(hostSpeaker, "warn", isPrequel ? `酒場へ誘うには酒代が${TAVERN_COST}G要る。手元が足りないな。` : `酒場に誘うには酒代が${TAVERN_COST}G要るわ。資金が足りないのよ。`, false);
+        setInspectMode(false);
         return;
       }
       if (!spendAp()) return;
+      foley.coinClink();
       foley.quillScratch();
+      setGold((g) => Math.max(0, g - TAVERN_COST));
+      setNetRevenue((r) => r - TAVERN_COST);
+      setTavernUsedToday(true);
+
       const wasTraitRevealed = Boolean(adv.traitRevealed);
+      const wasAlreadyClear = adv.moleStatus === "clear";
       const wasAlreadyConfirmedMole = adv.moleStatus === "confirmed";
       const isMoleNow = Boolean(adv.isMole);
       const recoveredFatigue = adv.status === "tired";
       const nextMoleStatus = isMoleNow ? "confirmed" : "clear";
 
-      // 消去法：白確した相手と過去に「内通疑い」ペアを組んでいた未確定メンバーを自動で内通確定に繰り上げる
+      // 消去法：潔白が判明した相手と過去に「内通疑い」ペアを組んでいた未確定メンバーを自動で内通確定に繰り上げる
       const deducedIds = [];
       if (!isMoleNow) {
         suspectPairs.forEach(([aId, bId]) => {
@@ -1553,7 +1568,6 @@ function GameApp() {
             moleStatus: nextMoleStatus,
             status: a.status === "tired" ? "fresh" : a.status,
             trust: clamp((a.trust || 0) + 1, 0, 5),
-            tavernInvitedToday: true,
           };
         }
         if (deducedIds.includes(a.id)) {
@@ -1576,13 +1590,13 @@ function GameApp() {
         setStats((s) => ({ ...s, hiddenGoods: s.hiddenGoods + 1 }));
       }
       const traitText = info ? `特性【${info.label}】（${info.desc}）を確認。` : "";
-      const perkTag = recoveredFatigue ? "（信頼+1・疲労回復）" : "（信頼+1）";
+      const perkTag = recoveredFatigue ? `（-${TAVERN_COST}G・信頼+1・疲労回復）` : `（-${TAVERN_COST}G・信頼+1）`;
       const deducedSuffix = deducedNames.length > 0
         ? ` 消去法により【${deducedNames.join("・")}】の内通が確定した！`
         : "";
 
       if (isMoleNow) {
-        const molePerkTag = recoveredFatigue ? "（泳がせて信頼+1・疲労回復）" : "（泳がせて信頼+1）";
+        const molePerkTag = recoveredFatigue ? `（-${TAVERN_COST}G・泳がせて信頼+1・疲労回復）` : `（-${TAVERN_COST}G・泳がせて信頼+1）`;
         if (wasAlreadyConfirmedMole) {
           showFloat(recoveredFatigue ? "泳がせて一息（疲労回復）" : "泳がせて様子見（信頼+1）", "#f59e0b");
           const repeatMoleLead = isPrequel
@@ -1600,13 +1614,27 @@ function GameApp() {
             : `……酒場で話を聞いていたら尻尾が出たわ、${adv.name}が商会の内通よ！ 気づかないフリで一杯付き合って泳がせたから向こうは気を許したみたいね。査問まで不審な票にだけは絶対に回さないでちょうだい！`;
           updateMsg(hostSpeaker, isPrequel ? "warn" : "shock", `${moleLead} ${traitText}${molePerkTag}`, !isPrequel);
         }
+      } else if (wasAlreadyClear && wasTraitRevealed) {
+        showFloat(recoveredFatigue ? "馴染みと一息！疲労回復・信頼+1" : "馴染みと一杯！信頼+1", "#5eead4");
+        const regularLead = recoveredFatigue
+          ? isPrequel
+            ? `気心の知れた${adv.name}と馴染みの酒場でゆっくり一息ついた。肩の力も抜けて疲れが取れたらしい${perkTag}。`
+            : `気心の知れた${adv.name}と馴染みの店で一息ついてきたわ。いい息抜きになって疲れもすっかり抜けたみたいよ${perkTag}。`
+          : (adv.trust || 0) >= 3
+          ? isPrequel
+            ? `${adv.name}と仕事抜きで腰を据えて語り合った。ここまで信頼し合える常連がいると窓口も心強いな${perkTag}。`
+            : `${adv.name}と仕事抜きの雑談で盛り上がったわ。もうすっかり気心も知れて、頼もしい常連になったわね${perkTag}。`
+          : isPrequel
+          ? `${adv.name}と酒場で杯を交わして親交を深めた。現場のちょっとした愚痴まで話してくれる仲になったな${perkTag}。`
+          : `${adv.name}と酒場でゆっくり話を聞いてきたわ。肩の力が抜けて、前よりずっと話しやすくなったみたいよ${perkTag}。`;
+        updateMsg(hostSpeaker, isPrequel ? "soft" : "smug", `${regularLead}${deducedSuffix}`, false);
       } else {
         showFloat(
           deducedNames.length > 0
-            ? "白確＆消去法で内通確定！"
+            ? "潔白判明＆消去法で内通確定！"
             : recoveredFatigue
             ? "酒場で一息！信頼+1・疲労回復"
-            : "酒場で親交！信頼+1",
+            : "酒場で親交！潔白＆信頼+1",
           deducedNames.length > 0 ? "#f59e0b" : "#5eead4"
         );
         const fatigueNote = recoveredFatigue
@@ -1616,9 +1644,10 @@ function GameApp() {
           : isPrequel
           ? "腹を割って話せて距離も縮まったな"
           : "腹を割って話せて距離も縮まったわね";
+        const newTraitPart = wasTraitRevealed ? "" : traitText;
         const cleanLead = isPrequel
-          ? `${adv.name}を酒場へ誘った。白（裏表なし）だ。${traitText}${fatigueNote}${perkTag}。${deducedSuffix}`
-          : `${adv.name}を酒場に誘ったわ。シロで間違いないわね。${traitText}${fatigueNote}${perkTag}。${deducedSuffix}`;
+          ? `${adv.name}を酒場へ誘った。商会の影はない、潔白だ。${newTraitPart}${fatigueNote}${perkTag}。${deducedSuffix}`
+          : `${adv.name}を酒場に誘ったわ。商会の影はないし、潔白で間違いないわね。${newTraitPart}${fatigueNote}${perkTag}。${deducedSuffix}`;
         updateMsg(hostSpeaker, deducedNames.length > 0 ? "warn" : isPrequel ? "soft" : "smug", cleanLead, false);
       }
       if (isTut && tutStep === 6) setTutStep(7);
@@ -1677,7 +1706,7 @@ function GameApp() {
     const newSuspectPairs = [];
     let hiddenGoodsFoundToday = 0;
 
-    // 複数・単独派遣での内通工作を自動記録（単独→内通確定、複数→内通疑い／片方白確なら相方を確定）
+    // 複数・単独派遣での内通工作を自動記録（単独→内通確定、複数→内通疑い／片方が潔白済みなら相方を確定）
     const recordCollusionEvidence = (advs) => {
       if (advs.length === 1) {
         patchAdv(advs[0].id, { moleStatus: "confirmed", moleChecked: true });
@@ -1687,7 +1716,7 @@ function GameApp() {
       const suspects = advs.filter((a) => a.moleStatus !== "clear");
       if (cleared.length === 1 && suspects.length === 1) {
         patchAdv(suspects[0].id, { moleStatus: "confirmed", moleChecked: true });
-        return `白確済みの${cleared[0].name}を除く${suspects[0].name}の【内通確定】が判明した。`;
+        return `潔白が判明している${cleared[0].name}を除く${suspects[0].name}の【内通確定】が記録された。`;
       }
       const alreadyConfirmed = advs.find((a) => a.moleStatus === "confirmed");
       if (alreadyConfirmed) {
@@ -1721,7 +1750,7 @@ function GameApp() {
           const tLabel = HIDDEN_TRAITS[a.hidden]?.label;
           if (tLabel) newlyRevealedTraits.push({ name: a.name, label: tLabel });
         }
-        const expGain = calcRankExpGain(a, q, isGreat);
+        const expGain = calcRankExpGain(a, q);
         const rankRes = applyAdvRankUp(a, expGain);
         if (rankRes.promoted) {
           promotions.push({ name: a.name, fromRank: rankRes.fromRank, toRank: rankRes.toRank });
@@ -1732,9 +1761,9 @@ function GameApp() {
           traitRevealed: a.traitRevealed || nextTrust >= 3,
           rank: rankRes.rank,
           rankExp: rankRes.rankExp,
+          fee: rankRes.fee,
           lastOutcome: isGreat ? "great" : "ok",
           treatedByPotion: false,
-          tavernInvitedToday: false,
         });
       });
       return { promotions, newlyRevealedTraits };
@@ -1778,7 +1807,7 @@ function GameApp() {
         let f = a.fee;
         if (a.hidden === "thrifty") f = Math.max(3, f - 6);
         if (ev.connected && advs.length >= 2) f = Math.max(3, f - 4);
-        if (a.home && a.home === q.area) f = Math.max(3, f - 3);
+        if (a.home && a.home === q.area) f = Math.max(3, f - 2);
         const trustDisc = getAdvTrustFeeDiscount(a.trust || 0);
         if (trustDisc > 0) f = Math.max(3, f - trustDisc);
         if (relics.includes("rosterbook") && reserveIds.includes(a.id)) f = Math.max(3, f - 3);
@@ -1796,7 +1825,7 @@ function GameApp() {
         dGold += net; dNet += net;
         nextCredit = Math.max(0, nextCredit - 1);
         setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock();
-        advs.forEach((a) => patchAdv(a.id, { status: "tired", trust: clamp((a.trust || 0) - 1, 0, 5), lastOutcome: "close", treatedByPotion: false, tavernInvitedToday: false }));
+        advs.forEach((a) => patchAdv(a.id, { status: "tired", trust: clamp((a.trust || 0) - 1, 0, 5), lastOutcome: "close", treatedByPotion: false }));
         return {
           q,
           advs,
@@ -1818,7 +1847,7 @@ function GameApp() {
             solvedToday++;
             const uninspectedShady = !q.baitRevealed && !q.shadyRevealed && q.isShady;
             const auditFine = uninspectedShady ? uninspectedShadyFine : 0;
-            const trust5Bonus = isGreat ? ev.trust5Count * 15 : 0;
+            const trust5Bonus = isGreat && ev.hasTrust5 ? 15 : 0;
             const gross = q.trueBaitReward + (isGreat ? 15 : 0) + (isGreat && ev.proFinisher ? 20 : 0) + trust5Bonus + (q.shadyRevealed ? allow : 0);
             const net = gross - auditFine - totalFee;
             dGold += net; dNet += net;
@@ -1829,9 +1858,10 @@ function GameApp() {
                 nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock();
               }
             }
-            const boostTrustGain = (isGreat ? 2 : 1) + (ev.hasHush ? 1 : 0) + teaTrustBonus;
+            const boostTrustGain = 1 + (ev.hasHush ? 1 : 0) + teaTrustBonus;
             const { promotions, newlyRevealedTraits } = applySuccessGrowth(advs, q, ev, isGreat, boostTrustGain);
             const boostTags = [];
+            if (ev.localAvoidedTag && DANGER_TAGS[ev.localAvoidedTag]) boostTags.push(`土地勘で未確認の【${DANGER_TAGS[ev.localAvoidedTag].label}】回避`);
             if (isGreat && ev.proFinisher) boostTags.push("仕事人+20G");
             if (trust5Bonus > 0) boostTags.push(`信頼MAX+${trust5Bonus}G`);
             if (ev.hasHush) boostTags.push("茶菓子で信頼▲");
@@ -1862,11 +1892,11 @@ function GameApp() {
           const blocked = (ev.hasHush || ev.hasGuardian) && !ev.collusion;
           if (!blocked) {
             nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock(); injuredToday++;
-            patchAdv(advs[0].id, { status: "injured", trust: Math.max(0, (advs[0].trust || 0) - 1), lastOutcome: "injured", treatedByPotion: false, tavernInvitedToday: false });
-            advs.slice(1).forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close", tavernInvitedToday: false }));
+            patchAdv(advs[0].id, { status: "injured", trust: Math.max(0, (advs[0].trust || 0) - 1), lastOutcome: "injured", treatedByPotion: false });
+            advs.slice(1).forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close" }));
           } else {
             if (ev.hasGuardian && !ev.hasHush) { const g = advs.find((a) => a.hidden === "guardian" && !a.guardianUsed); if (g) patchAdv(g.id, { guardianUsed: true }); }
-            advs.forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close", tavernInvitedToday: false }));
+            advs.forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close" }));
           }
           return {
             q, advs, stamp: isCrit ? "大失敗" : "失敗",
@@ -1880,7 +1910,7 @@ function GameApp() {
         dGold += net; dNet += net;
         if (hasAce) {
           pushEye("陽動工作に巻き込まれる", 1);
-          advs.forEach((a) => patchAdv(a.id, { status: "tired", trust: clamp((a.trust || 0) - 1, 0, 5), lastOutcome: "baited", treatedByPotion: false, tavernInvitedToday: false }));
+          advs.forEach((a) => patchAdv(a.id, { status: "tired", trust: clamp((a.trust || 0) - 1, 0, 5), lastOutcome: "baited", treatedByPotion: false }));
           return { q, advs, stamp: "空振り", payLine: `表示 ${q.reward}G → 実額 +${q.trueBaitReward}G`, feeLine, net, note: "派手な釣りに主力（B/A）を釘付けにされ疲労・信頼-1＋本部の目▲。" };
         }
         solvedToday++;
@@ -1895,11 +1925,12 @@ function GameApp() {
       const reqBonus = q.dispatchReq ? (hasContractClip ? 30 : 10) : 0;
       const isUpset = (ev.margin === 0 || ev.margin === 1) && ev.upsetChance > 0 && Math.random() < ev.upsetChance;
       const isGreatWin = ev.margin >= 2 || isUpset;
-      const trustGain = (isGreatWin ? 2 : 1) + (q.dispatchReq ? 1 : 0) + (ev.hasHush ? 1 : 0) + teaTrustBonus;
-      const trust5Bonus = isGreatWin ? ev.trust5Count * 15 : 0;
+      const trustGain = 1 + (q.dispatchReq ? 1 : 0) + (ev.hasHush ? 1 : 0) + teaTrustBonus;
+      const trust5Bonus = isGreatWin && ev.hasTrust5 ? 15 : 0;
 
       const makeBonusSuffix = (isGreat, auditFine = 0, auditCreditLoss = false) => {
         const tags = [];
+        if (ev.localAvoidedTag && DANGER_TAGS[ev.localAvoidedTag]) tags.push(`土地勘で未確認の【${DANGER_TAGS[ev.localAvoidedTag].label}】回避`);
         if (reqBonus > 0) tags.push(`手当+${reqBonus}G・信頼▲`);
         if (isGreat && ev.proFinisher) tags.push("仕事人+20G");
         if (isGreat && trust5Bonus > 0) tags.push(`信頼MAX+${trust5Bonus}G`);
@@ -2001,17 +2032,19 @@ function GameApp() {
       const blocked = (ev.hasHush || ev.hasGuardian) && !ev.collusion;
       if (!blocked) {
         nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock(); injuredToday++;
-        patchAdv(advs[0].id, { status: "injured", trust: Math.max(0, (advs[0].trust || 0) - 1), lastOutcome: "injured", treatedByPotion: false, tavernInvitedToday: false });
-        advs.slice(1).forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close", tavernInvitedToday: false }));
+        patchAdv(advs[0].id, { status: "injured", trust: Math.max(0, (advs[0].trust || 0) - 1), lastOutcome: "injured", treatedByPotion: false });
+        advs.slice(1).forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close" }));
       } else {
         if (ev.hasGuardian && !ev.hasHush) { const g = advs.find((a) => a.hidden === "guardian" && !a.guardianUsed); if (g) patchAdv(g.id, { guardianUsed: true }); }
-        advs.forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close", tavernInvitedToday: false }));
+        advs.forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close" }));
       }
       return {
         q, advs, stamp: isCrit ? "大失敗" : "失敗",
         payLine: eyePenExtra > 0 ? `報酬 0G（賠償 -${pen}G・監視圧込）` : `報酬 0G（賠償 -${pen}G）`,
         feeLine, net,
-        note: ev.collusion ? collusionNote : blocked ? "備えで負傷と信用割れを防いだ。" : ev.eyePressure ? "査察の目が厳しく、押し切れず撤退した。" : "撤退を余儀なくされた。",
+        note: ev.collusion
+          ? collusionNote
+          : `${ev.localAvoidedTag && DANGER_TAGS[ev.localAvoidedTag] ? `土地勘で未確認の【${DANGER_TAGS[ev.localAvoidedTag].label}】は躱したが、` : ""}${blocked ? "備えで負傷と信用割れを防いだ。" : ev.eyePressure ? "査察の目が厳しく、押し切れず撤退した。" : "力及ばず撤退を余儀なくされた。"}`,
       };
     });
 
@@ -2048,7 +2081,7 @@ function GameApp() {
       setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock();
       scheduleTimer(() => foley.crackGlass(), 320);
     }
-    setRoster((prev) => prev.map((a) => (rPatch[a.id] ? { ...a, ...rPatch[a.id], tavernInvitedToday: false } : !dispatchedSet.has(a.id) ? { ...a, status: a.status === "injured" ? "tired" : "fresh", tavernInvitedToday: false } : { ...a, tavernInvitedToday: false })));
+    setRoster((prev) => prev.map((a) => (rPatch[a.id] ? { ...a, ...rPatch[a.id] } : !dispatchedSet.has(a.id) ? { ...a, status: a.status === "injured" ? "tired" : "fresh" } : a)));
     if (newSuspectPairs.length > 0) {
       setSuspectPairs((prev) => [...prev, ...newSuspectPairs]);
     }
@@ -2741,7 +2774,7 @@ function GameApp() {
 
                   {visibleEstimate && (
                     <div
-                      title="見えている条件（表示ランク・開示済み危険タグ・疲労・信頼・縁持ち・備品・支給品・確認済み特性）のみで算出した表向きの見立てです。未開示タグ・未確認特性・内通工作・指定条件違反は反映されません。"
+                      title="見えている条件（表示ランク・B/A/Sの高難度補正・開示済み危険タグ・疲労(地元無効)・信頼・縁持ち・備品・支給品・確認済み特性）のみで算出した表向きの見立てです。未開示タグ（地元回避含む）・未確認特性・内通工作・指定条件違反は反映されません。"
                       className="mb-1.5 px-2 py-1 rounded-lg bg-[#e8dab9]/85 border border-[#cbb794] flex items-center justify-between gap-2 text-[9.5px]"
                     >
                       <div className="font-bold text-[#4a3525] truncate min-w-0">
@@ -2757,7 +2790,7 @@ function GameApp() {
                         </span>
                         {visibleEstimate.upsetChance > 0 && (
                           <span
-                            title={`信頼の積み重ねにより、大成功へ上振れる見込み（約${Math.round(visibleEstimate.upsetChance * 100)}%）`}
+                            title={`信頼や得意区域の補正により、大成功へ上振れる見込み（約${Math.round(visibleEstimate.upsetChance * 100)}%）`}
                             className="px-1 py-0.5 rounded bg-[#b88a3b]/20 border border-[#b88a3b]/50 text-[#6e4c13] text-[8px] font-black leading-none"
                           >
                             上振れ+{Math.round(visibleEstimate.upsetChance * 100)}%
@@ -2799,11 +2832,17 @@ function GameApp() {
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => { if (isTut && activeTut && activeTut.target !== "inspect") return blockTutOffTarget(); foley.paperFlip(); setInspectMode((v) => !v); }}
-                    disabled={ap <= 0}
-                    title="AP1で常連1名を酒場に誘う：特性＆白黒確定＋信頼+1＋疲労回復（1日1人1回）"
+                    disabled={ap <= 0 || tavernUsedToday || gold < TAVERN_COST}
+                    title={`1日1回・AP1＋${TAVERN_COST}Gで常連1名を酒場に誘う：特性開示＆身元確認（潔白／内通）＋信頼+1＋疲労回復`}
                     className={`px-2 py-1 rounded-lg border text-[10px] font-black disabled:opacity-40 flex items-center gap-0.5 transition ${activeTut?.target === "inspect" ? tutGuideRing : ""} ${inspectMode ? "bg-[#14b8a6] text-[#111918] border-[#ccfbf1]" : "bg-[#181310] border-[#5a4637]"}`}
                   >
-                    <span>酒場に誘う</span><Icon name={ap > 0 ? "apDiamond" : "apDiamondHollow"} className={`w-2.5 h-2.5 ${inspectMode ? "text-[#111918]" : "text-[#2dd4bf]"}`} />
+                    <span>{tavernUsedToday ? "酒場済" : "酒場に誘う"}</span>
+                    {!tavernUsedToday && (
+                      <>
+                        <span className={`text-[8.5px] ${inspectMode ? "text-[#111918]" : "text-[#d4a64a]"}`}>{TAVERN_COST}G</span>
+                        <Icon name={ap > 0 ? "apDiamond" : "apDiamondHollow"} className={`w-2.5 h-2.5 ${inspectMode ? "text-[#111918]" : "text-[#2dd4bf]"}`} />
+                      </>
+                    )}
                   </button>
                   <button onClick={actBackup} disabled={callableReserves.length === 0 || gold < backupUnlockCost || (isTut && !!activeTut)} className="px-2 py-1 rounded-lg bg-[#181310] border border-[#5a4637] text-[10px] font-black disabled:opacity-40 flex items-center gap-0.5 transition">
                     <span>控え</span><Icon name="coin" className="w-3 h-3 text-[#d4a64a]" /><span className="text-[9px] text-[#d4a64a]">{backupUnlockCost}G</span><span className="text-[9px] opacity-80">({callableReserves.length})</span>
@@ -2844,7 +2883,7 @@ function GameApp() {
                       key={adv.id}
                       onClick={() => tapAdv(adv)}
                       className={`p-1.5 rounded-xl border-2 relative transition min-h-[70px] flex flex-col justify-between ${
-                        inspectMode && !adv.tavernInvitedToday
+                        inspectMode && !tavernUsedToday
                           ? "bg-[#33261d] border-[#2dd4bf] cursor-pointer"
                           : injured
                           ? "bg-[#2a1516] border-[#6e242a] opacity-70 cursor-pointer"
@@ -2881,17 +2920,24 @@ function GameApp() {
                           {adv.traits.map((t) => <span key={t} className={`px-1 rounded text-[8px] font-bold ${matchedTag && TRAIT_TO_TAG[t] === matchedTag ? DANGER_TAGS[matchedTag].cls : "bg-[#181310] text-[#f5ecd7]/85"}`}>{t}</span>)}
                           {adv.home && (
                             <span
-                              title={`得意区域：${adv.home}（一致で雇い代-3G＆昇格+1pt）`}
+                              title={`得意区域：${adv.home}（一致で疲労-1無効・未確認の危険1つ現地回避・雇い代-2G・上振れ+5%）`}
                               className={`px-1 rounded text-[7.5px] font-bold ${homeMatch ? "bg-[#256d49] text-[#f5ecd7]" : "bg-[#181310] text-[#a69278]"}`}
                             >
                               {adv.home}
                             </span>
                           )}
                           {injured && <span className="px-1 rounded bg-[#8e2a2b] text-[#f5ecd7] text-[7.5px] font-black">負傷</span>}
-                          {tired && <span className="px-1 rounded bg-[#6e4c1e] text-[#fde68a] text-[7.5px] font-black">疲労-1</span>}
+                          {tired && (
+                            <span
+                              title={homeMatch ? "得意区域の土地勘により疲労-1が無効化されています" : "疲労中：戦力-1（得意区域の依頼なら無効）"}
+                              className={`px-1 rounded text-[7.5px] font-black ${homeMatch ? "bg-[#1e4a50] border border-[#2dd4bf]/60 text-[#5eead4]" : "bg-[#6e4c1e] text-[#fde68a]"}`}
+                            >
+                              {homeMatch ? "疲労無効" : "疲労-1"}
+                            </span>
+                          )}
                           {adv.moleStatus === "confirmed" && <span className="px-1 rounded bg-[#8e2a2b] border border-[#f87171] text-[#fde68a] text-[7.5px] font-black">内通確定</span>}
                           {adv.moleStatus === "suspect" && <span className="px-1 rounded bg-[#92400e] border border-[#fbbf24] text-[#fef3c7] text-[7.5px] font-black">内通疑い</span>}
-                          {adv.moleStatus === "clear" && <span className="px-1 rounded bg-[#1e4a50]/60 text-[#5eead4] text-[7.5px] font-bold">白確</span>}
+                          {adv.moleStatus === "clear" && <span title="酒場で確認済：内通の恐れなし" className="px-1 rounded bg-[#1e4a50]/60 text-[#5eead4] text-[7.5px] font-bold">潔白</span>}
                         </div>
                       </div>
 
@@ -2902,7 +2948,7 @@ function GameApp() {
                           </span>
                           {rankNeed > 0 && (
                             <span
-                              title={`昇格進捗：${rankExp}/${rankNeed}pt（格上・大成功・得意区域・信頼4以上で加速）`}
+                              title={`昇格進捗：${rankExp}/${rankNeed}pt（成功+1・格上クリア+2／昇格で雇い代+4G）`}
                               className="inline-flex items-center gap-[2px] shrink-0"
                             >
                               {Array.from({ length: rankNeed }).map((_, di) => (
@@ -2918,7 +2964,7 @@ function GameApp() {
                         </div>
                         <span
                           title={adv.traitRevealed && hInfo ? `${hInfo.label}：${hInfo.desc}` : "信頼3 または「酒場に誘う◆」で特性が開示"}
-                          className={`shrink-0 ${adv.traitRevealed && hInfo ? "text-[#73d49b]" : "text-[#6a5543]"}`}
+                          className={`shrink-0 ${adv.traitRevealed && hInfo ? (hInfo.kind === "quirk" ? "text-[#f2d086]" : "text-[#73d49b]") : "text-[#6a5543]"}`}
                         >
                           {traitLabel}
                         </span>
@@ -2940,8 +2986,10 @@ function GameApp() {
                     <div><span className="font-black text-[#8e2a2b]">・正規窓口：</span>第7窓口（第2・3・9などは偽造・混入）</div>
                     <div><span className="font-black text-[#8e2a2b]">・番号帯：</span>本日 {day}日目 → <strong>{day}00番台</strong></div>
                     <div><span className="font-black text-[#8e2a2b]">・指定条件：</span>依頼文に1名のみ／2名必須／個人指名／役割指定がある場合、違反すると契約破棄。守って成功すると指定手当+10G＆信頼▲</div>
-                    <div><span className="font-black text-[#8e2a2b]">・酒場に誘う◆：</span>1APで常連1名を酒場へ誘う。<strong>特性開示＆白黒確定＋信頼+1＋疲労回復</strong>（1日1人1回・負傷は薬湯のみ）。疑いペアの片方が白確すると、相方が自動で<strong>内通確定</strong>になる。</div>
-                    <div><span className="font-black text-[#8e2a2b]">・信頼（0〜5）と昇格：</span>成功で信頼と昇格ptが伸び、<strong>信頼3で特性自動開示</strong>（内通は伏せたまま）、<strong>信頼5で個人戦力+1＆大成功+15G</strong>。格上クリア・大成功・得意区域一致でAランクまで昇格しやすい。</div>
+                    <div><span className="font-black text-[#8e2a2b]">・酒場に誘う◆：</span>1日1回・1AP＋10Gで常連1名を酒場へ誘う。<strong>特性開示＆身元確認（潔白／内通）＋信頼+1＋疲労回復</strong>（負傷は薬湯のみ）。疑いペアの片方が潔白と判明すると、相方が自動で<strong>内通確定</strong>になる。</div>
+                    <div><span className="font-black text-[#8e2a2b]">・依頼難度（硬派）：</span>E〜Cは同ランク単独で際どい水準。<strong>B・A・Sは必要戦力が1段高く</strong>、二人組・昇格・特注装備などの工夫が要る。</div>
+                    <div><span className="font-black text-[#8e2a2b]">・得意区域（土地勘）：</span>一致する依頼なら<strong>疲労-1無効</strong>＆<strong>未確認の危険1つを現地回避</strong>（＋雇い代-2G・上振れ+5%）。</div>
+                    <div><span className="font-black text-[#8e2a2b]">・信頼（0〜5）と昇格：</span>成功で信頼と昇格pt（通常+1・格上+2）が伸び、<strong>信頼3で特性自動開示</strong>（内通は伏せたまま）、<strong>信頼5で戦力+1＆大成功+15G</strong>（編成内最大1人分）。昇格すると上限Aまで育ち、雇い代が+4G上がる。</div>
                     <div><span className="font-black text-[#8e2a2b]">・内通者：</span>不審案件へ送ると工作で<strong>強制大失敗</strong>（単独派遣なら自動で<strong>内通確定</strong>、複数派遣なら<strong>内通疑い</strong>を記録）。通常案件では発動せず、5日目の査問で摘発できる。</div>
                     <div><span className="font-black text-[#8e2a2b]">・信用印の修復：</span>信用が欠けている時に、検分済みの不審案件を<strong>大成功</strong>させると信用印が+1修復される（1日1回・計2回まで）。</div>
                     {!isTut && todayUpkeep > 0 && (
@@ -3065,8 +3113,8 @@ function GameApp() {
                           : adv.moleStatus === "suspect"
                           ? "【内通疑い】不審案件で工作あり"
                           : adv.moleStatus === "clear"
-                          ? "白確（酒場で確認済）"
-                          : "白黒未確認";
+                          ? "潔白（酒場で確認済）"
+                          : "身元未確認";
                       const traitText = adv.traitRevealed && adv.hidden ? ` ／ 特性：${HIDDEN_TRAITS[adv.hidden]?.label}` : "";
                       return (
                         <button key={adv.id} onClick={() => resolveAccusation(adv.id)} className="w-full p-2 rounded-xl bg-[#efe3c6] hover:bg-[#e5d5b3] border border-[#c8b89b] text-left flex items-center justify-between gap-2 transition">
@@ -3220,6 +3268,7 @@ function GameApp() {
                           <span className={`px-1 rounded text-[8.5px] ${(RANK_STYLES[p.fromRank] || RANK_STYLES.E).paper}`}>{p.fromRank}</span>
                           <span>→</span>
                           <span className={`px-1 rounded text-[8.5px] ${(RANK_STYLES[p.toRank] || RANK_STYLES.E).paper}`}>{p.toRank}</span>
+                          <span className="text-[8px] text-[#e6c786] opacity-90">(+4G)</span>
                         </span>
                       ))}
                       {(r.newlyRevealedTraits || []).map((nt, ti) => (
