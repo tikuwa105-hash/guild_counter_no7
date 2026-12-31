@@ -1221,7 +1221,11 @@ function applyDispatchRequirement(day, dayQuests, ctxMeta = {}) {
   });
 
   const typePool = [];
-  const soloEligible = eligible.filter(({ q }) => rankVal(q.rank) <= 3 && (q.tags?.length || 0) <= 1);
+  // B・A・Sランク（実ランク含む）には「1名のみ」指定を付けない（E〜Cかつタグ1以下のみ）
+  const soloEligible = eligible.filter(({ q }) => {
+    const effRank = q.trueBaitRank && rankVal(q.trueBaitRank) > rankVal(q.rank) ? q.trueBaitRank : q.rank;
+    return rankVal(effRank) <= 3 && (q.tags?.length || 0) <= 1;
+  });
   if (soloEligible.length > 0) typePool.push("solo");
   if (availableAdvs.length >= 2) typePool.push("duo");
   if (!preAccusationDay5 && availableAdvs.length >= 1) typePool.push("adv");
@@ -1314,7 +1318,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
   const slot2IsFinal = isFinalDay;
   const spawnBait = !slot2IsFinal && day >= 2 && (slot1WillBeShady ? 1 : 0) < maxShadyCap && Math.random() < baitProb;
   const slot2NonBaitShady = !slot2IsFinal && !spawnBait && (slot1WillBeShady ? 1 : 0) < maxShadyCap && Math.random() < shadyChance * 0.72;
-  const shadyBeforeSlot3 = (slot1WillBeShady ? 1 : 0) + (slot2IsFinal || spawnBait || slot2NonBaitShady ? 1 : 0);
+  const shadyBeforeSlot3 = (slot1WillBeShady ? 1 : 0) + (spawnBait || slot2NonBaitShady ? 1 : 0);
 
   const clearedRareSet = ctxMeta.clearedRareIds instanceof Set
     ? ctxMeta.clearedRareIds
@@ -1341,6 +1345,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
   const rareCandidates = modeId === "main"
     ? RARE_DOCS.filter((r) => {
         if (usedRareSet.has(r.id)) return false;
+        if (day < 6 && r.rank === "S") return false;
         if (contradictionType === "area" && r.area === sharedArea.id && r.subLoc === areaClosure.sub) return false;
         return r.cond(condCtx);
       })
@@ -1426,13 +1431,13 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       : pick(areaObj.subs);
 
     const highAssessment = (rankCfg.rank || 1) >= 4;
-    const allowRandomS = (highAssessment && day >= 5) || day >= 6;
+    const allowRandomS = day >= 6;
     const slot2NormalRank = day <= 2
       ? "C"
       : day <= 4
       ? "B"
       : day === 5
-      ? (highAssessment && Math.random() < 0.32 ? "S" : highAssessment ? "A" : "B")
+      ? (highAssessment ? "A" : "B")
       : (Math.random() < (highAssessment ? 0.52 : 0.35) ? "S" : "A");
     const rank = isPrequelFinal ? "A"
       : isMainFinal ? ((rankCfg.rank || 1) >= 3 ? "S" : "A")
@@ -1504,9 +1509,9 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       ? `${areaObj.id}：${chosenRare.title}`
       : `${areaObj.id}：${chosenAction.title}`;
     const FINAL_CLIMAX_TEXT =
-      "二年前の落盤事故以来、厳重に閉ざされてきた第3縦坑の封鎖線を、今夜ついに公式査察で開ける。だが直前になって査察の段取りが何者かに細工された形跡があり、真相ごと闇へ葬ろうとする気配が濃い。最奥は松明の火がすぐ落ちる漆黒の闇で、誰もいないはずの坑夫歌と骨まで凍える冷気が満ちている。覚悟ある精鋭を送り、封鎖線の向こう側を見届けろ。";
+      "二年前の落盤事故以来、厳重に閉ざされてきた第3縦坑の封鎖線を、今夜ついに公式査察で開ける。書類に不備はない正真正銘の最終案件だが、奥には二年前の真実と危険がそのまま眠っている。最奥は松明の火がすぐ落ちる漆黒の闇で、誰もいないはずの坑夫歌と骨まで凍える冷気が満ちている。覚悟ある精鋭を送り、封鎖線の向こう側を見届けろ。";
     const PREQUEL_FINAL_TEXT =
-      "先月の落盤事故の現場となった第3縦坑が、上層部の通達で今夜ついに完全封鎖される。だが封鎖直前になって、公式の犠牲者名簿から削られた坑夫たちの認識札と出役控えが、奥の詰所に残されたままだという密報が届いた。坑内は松明の火がすぐ落ちる漆黒の闇で、割れ目から銀貨が黒ずむ毒ガスが滲んでいる。蓋をされる前に名簿の原本を持ち帰れ。";
+      "先月の落盤事故の現場となった第3縦坑が、上層部の通達で今夜ついに完全封鎖される。通達に不備はないが、公式の犠牲者名簿から削られた坑夫たちの認識札と出役控えが、奥の詰所に残されたままだという密報が届いた。坑内は松明の火がすぐ落ちる漆黒の闇で、割れ目から銀貨が黒ずむ毒ガスが滲んでいる。蓋をされる前に名簿の原本を持ち帰れ。";
     const clueList = useRare || isFinal ? [] : tags.map((t) => buildHazardClueText(t, tier, Math.random, { compact: tags.length >= 2 })).filter(Boolean);
     const flavorText = Math.random() < 0.42 ? pickFrom(FLAVOR_LINES) : null;
     const extraAtmo = Math.random() < 0.12 ? pickFrom(ATMOSPHERE_LINES) : null;
@@ -1527,7 +1532,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
 
     let revealedTags = [];
     if (isFinal) {
-      revealedTags = [];
+      revealedTags = [...tags];
     } else if (useRare && chosenRare.tier === "high_risk" && tags.length >= 3) {
       revealedTags = [tags[0], tags[1]];
     } else if (useRare && chosenRare.tier === "high_risk" && tags.length >= 2) {
@@ -1649,9 +1654,8 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
         anomalies.body = { kind: "hazard", tags: [...tags], memo: `本文の記述から【${tags.map((t) => DANGER_TAGS[t].label).join("・")}】を察知した` };
       }
       if (isFinal) {
-        isShady = true;
-        sealVariant = isPrequelFinal ? "double_press" : "chipped";
-        anomalies.seal = { kind: "shady", sealVariant, memo: SEAL_ANOMALIES[sealVariant].memo };
+        isShady = false;
+        sealVariant = "normal";
       } else if (slot2NonBaitShady) {
         isShady = true;
         const pickZone = pick(["seal", "seal", "date_area", "client"]);
@@ -1749,7 +1753,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       rareWarning: useRare ? (chosenRare.warning || null) : null,
       isBait: isBaitSlot, baitType, baitRevealed: false, trueBaitRank, trueBaitReward,
       tags, revealedTags, isShady, shadyMemo: isShady ? (shadyEntry?.memo || "紙の裏にマルコ商会の封蝋跡が残っている") : null,
-      shadyRevealed: false, inspected: false, inspectedStamp: null, anomalies, foundZones: [],
+      shadyRevealed: false, inspected: isFinal, inspectedStamp: isFinal ? "hazard" : null, anomalies, foundZones: [],
       dispatchReq: null, reqRevealed: false,
       missCount: 0, missedZones: [], assignedIds: [], supplies: [], preppedTag: null, declined: false, reported: false,
     };
@@ -1796,19 +1800,13 @@ const NUANCE_POOLS = {
 export function buildChloeNuance(quest, context = {}) {
   if (!quest) return "書類を見比べなさい。";
   if (quest.isFinal) {
-    if (quest.reported) {
-      return "……正気なの？ 第3縦坑の査察票を査察局へ突き出したら、相手の懐へそのまま返すようなものよ。本当にそれでいいのか、締める前にもう一度考えなさい。";
-    }
     if (quest.declined) {
       return "……そう、第3縦坑の査察は見送るのね。無理に命を散らすよりは賢明かもしれない……でも、これで二年前の真実には手が届かなくなるわよ。";
     }
-    if (quest.inspected) {
-      return "封蝋の破損も、奥に潜む暗闇と呪いも全部見抜いたわね。……あとはあんたが誰を送り出すかだけよ。暗視と浄化、特注装備まで総動員して、封鎖線の向こう側を暴いてきなさい！";
-    }
     if (quest.rank === "S") {
-      return "……ついに来たわね。二年前のあの日から閉ざされたままだった第3縦坑――しかも規格外の『S』よ。封蝋も文面も隅まで見極めなさい。ここで退いたら、真実は永遠に闇の中よ。";
+      return "……ついに来たわね。二年前のあの日から閉ざされたままだった第3縦坑――書類に偽造はない、正真正銘の公式査察で、しかも規格外の『S』よ。奥の暗闇と呪いも確認済みだわ。暗視と浄化、特注装備まで総動員して、封鎖線の向こう側を暴いてきなさい！";
     }
-    return "……来たわね。二年前のあの日から、ずっと閉ざされたままだった第3縦坑の査察票よ。封蝋も文面も隅まで見極めなさい。これが第七窓口の――私とあんたの、正念場よ。";
+    return "……来たわね。二年前のあの日から、ずっと閉ざされたままだった第3縦坑の査察票よ。書類に不備はない、奥の暗闇と呪いも確認済みだわ。暗視と浄化、備えを惜しまず送り出して――封鎖線の向こう側を暴いてきなさい！";
   }
   if (quest.reported) return "査察局へ回す控えよ。証拠は手元に残らないけど、監視の目は少し緩むわ。";
   if (quest.declined) return "却下済みの控えよ。余計なAPは使わなくていいわ。";
