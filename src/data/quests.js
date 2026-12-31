@@ -1437,14 +1437,21 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       : day <= 4
       ? "B"
       : day === 5
-      ? (highAssessment ? "A" : "B")
+      ? (highAssessment ? "A" : Math.random() < 0.5 ? "A" : "B")
       : (Math.random() < (highAssessment ? 0.52 : 0.35) ? "S" : "A");
+    const normalSlotRank = day <= 2
+      ? pick(["E", "D"])
+      : day <= 4
+      ? pick(["D", "C"])
+      : day === 5
+      ? pick(["C", "B"])
+      : (Math.random() < (highAssessment ? 0.35 : 0.22) ? "A" : "B");
     const rank = isPrequelFinal ? "A"
       : isMainFinal ? ((rankCfg.rank || 1) >= 3 ? "S" : "A")
       : isBaitSlot ? (allowRandomS ? pick(["B", "A", "S"]) : pick(["B", "C", "A"]))
       : useRare ? chosenRare.rank
       : slot === 2 ? slot2NormalRank
-      : day <= 2 ? pick(["E", "D"]) : day <= 4 ? pick(["D", "C"]) : pick(["C", "B"]);
+      : normalSlotRank;
 
     const allTagKeys = Object.keys(DANGER_TAGS);
     let tags = [];
