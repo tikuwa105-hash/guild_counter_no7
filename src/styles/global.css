@@ -118,38 +118,26 @@ button::before, button::after { content: none !important; }
   background-color: #f5ecd7;
   background-image: linear-gradient(180deg, #f8f1e2 0%, #efe3c6 100%);
 }
-/* エリア別の紙色・ざらざら感（模様なしで質感のみ表現） */
+/* エリア別の紙色（線状のテクスチャなし・色味とグラデーションのみ） */
 .paper-area-north {
   background-color: #ece4d4;
-  background-image:
-    repeating-linear-gradient(135deg, rgba(72, 60, 48, 0.036) 0px, rgba(72, 60, 48, 0.036) 1px, transparent 1px, transparent 4px),
-    repeating-linear-gradient(45deg, rgba(58, 48, 38, 0.025) 0px, rgba(58, 48, 38, 0.025) 1px, transparent 1px, transparent 5px),
-    linear-gradient(180deg, #f2ebdc 0%, #e4d8c0 100%);
+  background-image: linear-gradient(180deg, #f2ebdc 0%, #e4d8c0 100%);
 }
 .paper-area-port {
   background-color: #edf0ec;
-  background-image:
-    repeating-linear-gradient(0deg, rgba(46, 78, 96, 0.032) 0px, rgba(46, 78, 96, 0.032) 1px, transparent 1px, transparent 3px),
-    linear-gradient(180deg, #f3f3ec 0%, #e4e6dc 100%);
+  background-image: linear-gradient(180deg, #f3f3ec 0%, #e4e6dc 100%);
 }
 .paper-area-old {
   background-color: #eedeb9;
-  background-image:
-    repeating-linear-gradient(90deg, rgba(116, 78, 38, 0.032) 0px, rgba(116, 78, 38, 0.032) 1px, transparent 1px, transparent 5px),
-    repeating-linear-gradient(0deg, rgba(116, 78, 38, 0.026) 0px, rgba(116, 78, 38, 0.026) 1px, transparent 1px, transparent 5px),
-    linear-gradient(180deg, #f3e4c3 0%, #e5cfa3 100%);
+  background-image: linear-gradient(180deg, #f3e4c3 0%, #e5cfa3 100%);
 }
 .paper-area-church {
   background-color: #faf6eb;
-  background-image:
-    repeating-linear-gradient(180deg, rgba(184, 138, 59, 0.02) 0px, rgba(184, 138, 59, 0.02) 1px, transparent 1px, transparent 6px),
-    linear-gradient(180deg, #fdfaf2 0%, #f3ebd6 100%);
+  background-image: linear-gradient(180deg, #fdfaf2 0%, #f3ebd6 100%);
 }
 .paper-area-suburb {
   background-color: #f3f0dc;
-  background-image:
-    repeating-linear-gradient(120deg, rgba(64, 96, 62, 0.03) 0px, rgba(64, 96, 62, 0.03) 1px, transparent 1px, transparent 4px),
-    linear-gradient(180deg, #f7f4e2 0%, #e9e5c9 100%);
+  background-image: linear-gradient(180deg, #f7f4e2 0%, #e9e5c9 100%);
 }
 
 /* ランク別の格上げ装飾（B → A → S / 最終案件） */
