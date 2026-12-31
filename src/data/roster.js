@@ -2,10 +2,11 @@ import { AREAS, DANGER_TAGS, pick, randInt, rankVal } from "./quests";
 
 // 冒険者の昇格順（通常昇格はAまで／A冒険者がSランク依頼突破時のみSへ特別昇格）
 export const ADV_RANK_ORDER = ["E", "D", "C", "B", "A", "S"];
-export const RANK_UP_NEED = { E: 2, D: 3, C: 4, B: 5, A: 0, S: 0 };
+export const RANK_UP_NEED = { E: 3, D: 4, C: 5, B: 7, A: 0, S: 0 };
 
-// 依頼ランク別の必要戦力（硬派査定：E:1 / D:2 / C:3 / B:5 / A:7 / S:9）
-export const QUEST_RANK_TARGETS = { E: 1, D: 2, C: 3, B: 5, A: 7, S: 9 };
+// 依頼ランク別の必要戦力（硬派査定：E:1 / D:2 / C:3 / B:6 / A:9 / S:12）
+export const QUEST_RANK_TARGETS = { E: 1, D: 2, C: 3, B: 6, A: 9, S: 12 };
+export const MAX_PASSIVE_BONUS = 3;
 export function questRankTarget(r) {
   return QUEST_RANK_TARGETS[r] ?? rankVal(r);
 }
@@ -84,10 +85,13 @@ export function calcPartyUpsetChance(margin, advs = [], q = null) {
   return Math.min(0.15, total / 2);
 }
 
-export function calcRankExpGain(adv, q) {
+export function calcRankExpGain(adv, q, isGreat = false, partySize = 1) {
   if (!adv || adv.rank === "A" || adv.rank === "S") return 0;
   const qRank = q?.isBait && q?.baitType === "boost" && q?.trueBaitRank ? q.trueBaitRank : q?.rank;
-  return qRank && rankVal(qRank) > rankVal(adv.rank) ? 2 : 1;
+  const isHigherRank = Boolean(qRank && rankVal(qRank) > rankVal(adv.rank));
+  // 格上ボーナス(+2pt)は大成功または単独突破時のみ（通常成功の相乗りキャリーは+1pt）
+  if (isHigherRank && (isGreat || partySize === 1)) return 2;
+  return 1;
 }
 
 export function applyAdvRankUp(adv, expGain = 0, q = null) {
@@ -908,11 +912,8 @@ export function buildCampaignCast(moleCount = 1) {
     ["E", "C", "C", "B"],
     ["D", "C", "C", "B"],
   ]).sort(() => Math.random() - 0.5);
-  const reserveRankTemplate = pick([
-    ["C", "A"],
-    ["B", "A"],
-    ["B", "B"],
-  ]).sort(() => Math.random() - 0.5);
+  // 初期控えは一律Bランク（Aランクは育成または5日目告発助っ人で獲得）
+  const reserveRankTemplate = ["B", "B"];
   const rankList = [...coreRankTemplate, ...reserveRankTemplate];
 
   // 内通者も含め、全員に長所特性プールから重複なく付与（内通は isMole で独立管理）
@@ -1230,7 +1231,8 @@ export function evaluateParty(q, advs, relics, eye = 0) {
   const gear = q.supplies.includes("gear") ? 2 : 0;
   const tonic = q.supplies.includes("tonic_buff") ? 1 : 0;
   const eyePressure = eye >= 4 && q.isShady ? 1 : 0;
-  const V = mainR + partnerBonus + synergy + bonus + gear + tonic;
+  const passiveBonus = Math.min(MAX_PASSIVE_BONUS, synergy + bonus);
+  const V = mainR + partnerBonus + passiveBonus + gear + tonic;
   const T = questRankTarget(qRankEff) + effectiveUnhandledCount * 2 + pen + eyePressure;
   const margin = collusion ? -9 : V - T;
 
@@ -1305,7 +1307,8 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
   const tonic = (q.supplies || []).includes("tonic_buff") ? 1 : 0;
   const eyePressure = eye >= 4 && (q.shadyRevealed || q.baitRevealed) ? 1 : 0;
 
-  const V = mainR + partnerBonus + synergy + bonus + gear + tonic;
+  const passiveBonus = Math.min(MAX_PASSIVE_BONUS, synergy + bonus);
+  const V = mainR + partnerBonus + passiveBonus + gear + tonic;
   const T = questRankTarget(shownRank) + unhandled.length * 2 + pen + eyePressure;
   const margin = V - T;
   const upsetChance = calcPartyUpsetChance(margin, advs, q);
