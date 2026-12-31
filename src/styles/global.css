@@ -77,11 +77,6 @@ button::before, button::after { content: none !important; }
   0% { opacity: 0; transform: scale(1.02) translate3d(0, 8px, 0); }
   100% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
 }
-@keyframes redPencilDraw {
-  0% { stroke-dashoffset: 360; opacity: 0.35; }
-  18% { opacity: 0.96; }
-  100% { stroke-dashoffset: 0; opacity: 0.92; }
-}
 @keyframes miniStampPop {
   0% { transform: scale(2.15) rotate(-17deg); opacity: 0; }
   64% { transform: scale(0.92) rotate(-6deg); opacity: 1; }
@@ -123,46 +118,64 @@ button::before, button::after { content: none !important; }
   background-color: #f5ecd7;
   background-image: linear-gradient(180deg, #f8f1e2 0%, #efe3c6 100%);
 }
+/* エリア別の紙色・ざらざら感（模様なしで質感のみ表現） */
 .paper-area-north {
+  background-color: #ece4d4;
   background-image:
-    radial-gradient(circle at 8% 92%, rgba(56, 48, 42, 0.14) 0%, transparent 32%),
-    radial-gradient(circle at 92% 14%, rgba(64, 56, 48, 0.08) 0%, transparent 26%),
-    linear-gradient(180deg, #f5eee0 0%, #e9dec4 100%);
+    repeating-linear-gradient(135deg, rgba(72, 60, 48, 0.036) 0px, rgba(72, 60, 48, 0.036) 1px, transparent 1px, transparent 4px),
+    repeating-linear-gradient(45deg, rgba(58, 48, 38, 0.025) 0px, rgba(58, 48, 38, 0.025) 1px, transparent 1px, transparent 5px),
+    linear-gradient(180deg, #f2ebdc 0%, #e4d8c0 100%);
 }
 .paper-area-port {
+  background-color: #edf0ec;
   background-image:
-    radial-gradient(circle at 12% 86%, rgba(43, 84, 108, 0.11) 0%, rgba(43, 84, 108, 0.04) 20%, transparent 32%),
-    linear-gradient(180deg, #f6f2e6 0%, #ebe2ca 100%);
+    repeating-linear-gradient(0deg, rgba(46, 78, 96, 0.032) 0px, rgba(46, 78, 96, 0.032) 1px, transparent 1px, transparent 3px),
+    linear-gradient(180deg, #f3f3ec 0%, #e4e6dc 100%);
 }
 .paper-area-old {
+  background-color: #eedeb9;
   background-image:
-    linear-gradient(132deg, transparent 47%, rgba(122, 86, 48, 0.07) 49.5%, rgba(255, 250, 236, 0.4) 50.5%, transparent 53%),
-    linear-gradient(180deg, #f5e9ce 0%, #e9d7b1 100%);
+    repeating-linear-gradient(90deg, rgba(116, 78, 38, 0.032) 0px, rgba(116, 78, 38, 0.032) 1px, transparent 1px, transparent 5px),
+    repeating-linear-gradient(0deg, rgba(116, 78, 38, 0.026) 0px, rgba(116, 78, 38, 0.026) 1px, transparent 1px, transparent 5px),
+    linear-gradient(180deg, #f3e4c3 0%, #e5cfa3 100%);
 }
 .paper-area-church {
+  background-color: #faf6eb;
   background-image:
-    radial-gradient(circle at 50% 0%, rgba(212, 166, 74, 0.13) 0%, transparent 45%),
-    linear-gradient(180deg, #fbf6ea 0%, #f1e6cc 100%);
-  box-shadow: inset 0 0 0 2px rgba(184, 138, 59, 0.28);
+    repeating-linear-gradient(180deg, rgba(184, 138, 59, 0.02) 0px, rgba(184, 138, 59, 0.02) 1px, transparent 1px, transparent 6px),
+    linear-gradient(180deg, #fdfaf2 0%, #f3ebd6 100%);
 }
 .paper-area-suburb {
+  background-color: #f3f0dc;
   background-image:
-    radial-gradient(circle at 90% 90%, rgba(52, 102, 74, 0.1) 0%, transparent 34%),
-    linear-gradient(180deg, #f8f2e2 0%, #ede4c9 100%);
+    repeating-linear-gradient(120deg, rgba(64, 96, 62, 0.03) 0px, rgba(64, 96, 62, 0.03) 1px, transparent 1px, transparent 4px),
+    linear-gradient(180deg, #f7f4e2 0%, #e9e5c9 100%);
 }
-.paper-tier-special {
-  border-color: #b88a3b !important;
-  box-shadow: inset 0 0 0 2px rgba(142, 42, 43, 0.3), 0 0 14px rgba(184, 138, 59, 0.25);
+
+/* ランク別の格上げ装飾（B → A → S / 最終案件） */
+.paper-tier-b {
+  border-color: #9e7b56 !important;
+  box-shadow:
+    inset 0 0 0 2px rgba(95, 51, 130, 0.18),
+    0 3px 10px rgba(0, 0, 0, 0.28);
 }
-.red-pencil-path {
-  stroke-dasharray: 360;
-  stroke-dashoffset: 0;
-  animation: redPencilDraw 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.paper-tier-a {
+  border-width: 1.5px !important;
+  border-color: #c89638 !important;
+  box-shadow:
+    inset 0 0 0 2px rgba(184, 138, 59, 0.34),
+    inset 0 0 0 4px rgba(255, 248, 224, 0.55),
+    0 0 12px rgba(212, 166, 74, 0.24),
+    0 4px 12px rgba(0, 0, 0, 0.32);
 }
-.red-pencil-static {
-  stroke-dasharray: none;
-  stroke-dashoffset: 0;
-  opacity: 0.9;
+.paper-tier-s {
+  border-width: 2px !important;
+  border-color: #d4a64a !important;
+  box-shadow:
+    inset 0 0 0 2px rgba(142, 42, 43, 0.42),
+    inset 0 0 0 4px rgba(212, 166, 74, 0.32),
+    0 0 18px rgba(212, 166, 74, 0.38),
+    0 4px 14px rgba(0, 0, 0, 0.4);
 }
 .mini-stamp-pop {
   animation: miniStampPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
@@ -223,7 +236,7 @@ button::before, button::after { content: none !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, .chloe-calm-idle, .chloe-shock-bump, .scene-reveal, .red-pencil-path, .mini-stamp-pop, .paper-pulse-hit {
+  *, .chloe-calm-idle, .chloe-shock-bump, .scene-reveal, .mini-stamp-pop, .paper-pulse-hit {
     animation: none !important;
     transition-duration: 0.01ms !important;
   }
