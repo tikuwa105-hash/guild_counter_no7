@@ -1534,16 +1534,16 @@ function GameApp() {
       } else if (isHazardOnly) {
         sayLine(
           "think",
-          `書き漏れを拾ったな。${anom.memo}。他に不備がなければ【検了印】で審査を締めろ。`,
-          `ちゃんと読み取ったわね、タグの書き漏れよ。${anom.memo}。他に違和感がないか見渡して、よければ【検了印】を押しなさい。`,
+          `書き漏れを拾ったな。${anom.memo}。他に不備がなければ【検分完了】で審査を締めろ。`,
+          `ちゃんと読み取ったわね、タグの書き漏れよ。${anom.memo}。他に違和感がないか見渡して、よければ【検分完了】を押しなさい。`,
           "smug",
           false
         );
       } else {
         sayLine(
           "soft",
-          `押さえたぞ。${anom.memo}。まだ見落としがないか一通り見渡して、良ければ【検了印】だ。`,
-          `よく見抜いたわね。${anom.memo}。他にも怪しい所がないか確かめて、これで全部と思ったら【検了印】を押しなさい。`,
+          `押さえたぞ。${anom.memo}。まだ見落としがないか一通り見渡して、良ければ【検分完了】だ。`,
+          `よく見抜いたわね。${anom.memo}。他にも怪しい所がないか確かめて、これで全部と思ったら【検分完了】を押しなさい。`,
           "smug",
           false
         );
@@ -1619,7 +1619,7 @@ function GameApp() {
 
       foley.cleanApprove(Math.max(1, nextChain));
       triggerPaperPulse();
-      fireBurst(burstColor, "28%", "18%");
+      fireBurst(burstColor, "32%", "72%");
       showFloat(
         isNoAnomalyCard
           ? `検分完了！${magSuffix}${chainTag}`
@@ -3611,23 +3611,13 @@ function GameApp() {
                             ? "書類不備なし・危険確認済"
                             : "書類不備なし"
                           : activeQuest.foundZones.length > 0
-                          ? `検分中（${activeQuest.foundZones.length}件発見・他になければ検了印）`
+                          ? `検分中（${activeQuest.foundZones.length}件発見・他になければ検分完了）`
                           : canInspectDirectly && (day === 1 || isTut)
-                          ? "未検分：怪しい箇所をタップ／問題なければ検了印"
+                          ? "未検分：怪しい箇所をタップ／問題なければ検分完了"
                           : "未検分"}
                       </span>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
-                      {!isTut && canInspectDirectly && (
-                        <button
-                          type="button"
-                          onClick={actCompleteInspection}
-                          title="これ以上の偽造・隠れ危険の見落としがないと確信したら押す（全箇所確認済みならAP0で検分済／見落としがあれば直接検分終了）"
-                          className="px-2 py-0.5 rounded border-[1.5px] border-[#1e4a50] bg-[#1e4a50]/10 hover:bg-[#1e4a50] hover:text-[#f5ecd7] text-[#1e4a50] text-[8.5px] font-black leading-tight active:scale-95 transition"
-                        >
-                          検了印
-                        </button>
-                      )}
                       <button type="button" onClick={() => { if (isTut && activeTut && activeTut.target !== "rules_btn") return blockTutOffTarget(); foley.paperFlip(); setRulesOpen(true); if (isTut && tutStep === 2) advanceTutStep(3, "normal"); }} className={`px-1.5 py-0.5 rounded bg-[#2e231c]/[0.05] hover:bg-[#2e231c]/[0.1] border border-[#2e231c]/20 text-[#1e4a50] text-[8.5px] font-black ${activeTut?.target === "rules_btn" ? tutGuideRing : ""}`}>？ 基準</button>
                       {(() => {
                         const dispRank = activeQuest.baitRevealed ? activeQuest.trueBaitRank : activeQuest.rank;
@@ -3721,6 +3711,16 @@ function GameApp() {
                         })
                       )}
                       {activeQuest.shadyRevealed && !activeQuest.baitRevealed && <span className="px-2.5 py-1 rounded-md bg-[#8e2a2b] text-[#f5ecd7] text-[11px] leading-tight font-black shadow-sm">不審あり</span>}
+                      {!isTut && canInspectDirectly && (
+                        <button
+                          type="button"
+                          onClick={actCompleteInspection}
+                          title="これ以上の偽造・隠れ危険の見落としがないと確信したら押す（全箇所確認済みならAP0で検分済／見落としがあれば直接検分終了）"
+                          className="px-2.5 py-1 rounded-md border-[1.5px] border-[#1e4a50] bg-[#1e4a50]/10 hover:bg-[#1e4a50] hover:text-[#f5ecd7] text-[#1e4a50] text-[11px] leading-tight font-black shadow-sm active:scale-95 transition"
+                        >
+                          検分完了
+                        </button>
+                      )}
                       {(activeQuest.reqRevealed || activeQuest.inspected || hasContractClip) && activeQuest.dispatchReq && (() => {
                         const reqMet = checkDispatchRequirement(activeQuest.dispatchReq, assignedAdvs).ok;
                         return (
