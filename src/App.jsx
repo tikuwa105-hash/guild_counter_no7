@@ -3541,7 +3541,7 @@ function GameApp() {
                         if (activeTut.target !== "tavern_btn") return blockTutOffTarget();
                         foley.paperFlip();
                         setInspectMode(true);
-                        advanceTutStep(8, "smug");
+                        advanceTutStep(12, "smug");
                         return;
                       }
                       foley.paperFlip();
