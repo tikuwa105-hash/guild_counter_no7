@@ -183,6 +183,27 @@ button::before, button::after { content: none !important; }
 .paper-pulse-hit {
   animation: paperPulseHit 0.16s ease-out;
 }
+.doc-body-box {
+  background-color: rgba(46, 35, 28, 0.042);
+  border: 1px solid rgba(46, 35, 28, 0.12);
+  box-shadow: inset 0 1px 2px rgba(46, 35, 28, 0.045);
+}
+.doc-body-box.doc-zone-clean:hover {
+  background-color: rgba(184, 138, 59, 0.085);
+  border-color: rgba(184, 138, 59, 0.45);
+}
+.doc-body-box.doc-zone-found {
+  background-color: rgba(142, 42, 43, 0.08);
+  border: 1px solid rgba(142, 42, 43, 0.55);
+  border-left: 3px solid #8e2a2b;
+  box-shadow: none;
+}
+.doc-body-box.doc-zone-hazard {
+  background-color: rgba(30, 74, 80, 0.09);
+  border: 1px solid rgba(30, 74, 80, 0.55);
+  border-left: 3px solid #1e4a50;
+  box-shadow: none;
+}
 .doc-zone-idle {
   border: 1px solid transparent;
   outline: none !important;
@@ -193,7 +214,12 @@ button::before, button::after { content: none !important; }
   border: 1px solid transparent;
   outline: none !important;
   box-shadow: none !important;
-  transition: background-color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.doc-body-box.doc-zone-idle,
+.doc-body-box.doc-zone-clean {
+  border: 1px solid rgba(46, 35, 28, 0.12);
+  box-shadow: inset 0 1px 2px rgba(46, 35, 28, 0.045);
 }
 @media (hover: hover) and (pointer: fine) {
   .doc-zone-clean:hover {
