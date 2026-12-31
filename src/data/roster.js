@@ -1,13 +1,13 @@
 import { AREAS, DANGER_TAGS, pick, randInt, rankVal } from "./quests";
 
-// 冒険者の昇格順（上限A）と次ランク必要ポイント
-export const ADV_RANK_ORDER = ["E", "D", "C", "B", "A"];
-export const RANK_UP_NEED = { E: 2, D: 3, C: 4, B: 5, A: 0 };
+// 冒険者の昇格順（通常昇格はAまで／A冒険者がSランク依頼突破時のみSへ特別昇格）
+export const ADV_RANK_ORDER = ["E", "D", "C", "B", "A", "S"];
+export const RANK_UP_NEED = { E: 2, D: 3, C: 4, B: 5, A: 0, S: 0 };
 
-// 依頼ランク別の必要戦力（硬派査定：B・A・Sは必要戦力+1で二人組・育成・装備が活きる設計）
+// 依頼ランク別の必要戦力（硬派査定：E:1 / D:2 / C:3 / B:5 / A:7 / S:9）
+export const QUEST_RANK_TARGETS = { E: 1, D: 2, C: 3, B: 5, A: 7, S: 9 };
 export function questRankTarget(r) {
-  const v = rankVal(r);
-  return v >= 4 ? v + 1 : v;
+  return QUEST_RANK_TARGETS[r] ?? rankVal(r);
 }
 
 // 依頼・冒険者で共通使用するランク別カラー
@@ -85,15 +85,39 @@ export function calcPartyUpsetChance(margin, advs = [], q = null) {
 }
 
 export function calcRankExpGain(adv, q) {
-  if (!adv || adv.rank === "A") return 0;
+  if (!adv || adv.rank === "A" || adv.rank === "S") return 0;
   const qRank = q?.isBait && q?.baitType === "boost" && q?.trueBaitRank ? q.trueBaitRank : q?.rank;
   return qRank && rankVal(qRank) > rankVal(adv.rank) ? 2 : 1;
 }
 
-export function applyAdvRankUp(adv, expGain = 0) {
+export function applyAdvRankUp(adv, expGain = 0, q = null) {
+  if (!adv) {
+    return { rank: "E", rankExp: 0, fee: 10, promoted: false, isLegendPromotion: false, fromRank: "E", toRank: "E" };
+  }
+  // Aランク冒険者が実ランクSの依頼（罠陽動を除く）をクリアしたときのみ S へ特別昇格
+  if (adv.rank === "A") {
+    const isTrapBait = Boolean(q?.isBait && q?.baitType !== "boost");
+    const effQuestRank = q?.isBait && q?.baitType === "boost" && q?.trueBaitRank ? q.trueBaitRank : q?.rank;
+    if (!isTrapBait && effQuestRank === "S") {
+      return {
+        rank: "S",
+        rankExp: 0,
+        fee: (adv.fee || 34) + 4,
+        promoted: true,
+        isLegendPromotion: true,
+        fromRank: "A",
+        toRank: "S",
+      };
+    }
+    return { rank: "A", rankExp: 0, fee: adv.fee, promoted: false, isLegendPromotion: false, fromRank: "A", toRank: "A" };
+  }
+  if (adv.rank === "S") {
+    return { rank: "S", rankExp: 0, fee: adv.fee, promoted: false, isLegendPromotion: false, fromRank: "S", toRank: "S" };
+  }
   const idx = ADV_RANK_ORDER.indexOf(adv.rank);
-  if (idx === -1 || idx >= ADV_RANK_ORDER.length - 1 || expGain <= 0) {
-    return { rank: adv.rank, rankExp: 0, fee: adv.fee, promoted: false, fromRank: adv.rank, toRank: adv.rank };
+  const maxPointIdx = ADV_RANK_ORDER.indexOf("A");
+  if (idx === -1 || idx >= maxPointIdx || expGain <= 0) {
+    return { rank: adv.rank, rankExp: 0, fee: adv.fee, promoted: false, isLegendPromotion: false, fromRank: adv.rank, toRank: adv.rank };
   }
   const need = RANK_UP_NEED[adv.rank] || 3;
   const total = (adv.rankExp || 0) + expGain;
@@ -104,11 +128,12 @@ export function applyAdvRankUp(adv, expGain = 0) {
       rankExp: 0,
       fee: (adv.fee || 10) + 4,
       promoted: true,
+      isLegendPromotion: false,
       fromRank: adv.rank,
       toRank: nextRank,
     };
   }
-  return { rank: adv.rank, rankExp: total, fee: adv.fee, promoted: false, fromRank: adv.rank, toRank: adv.rank };
+  return { rank: adv.rank, rankExp: total, fee: adv.fee, promoted: false, isLegendPromotion: false, fromRank: adv.rank, toRank: adv.rank };
 }
 
 // 調整済み・隠れ特性10種（長所8＋癖2／内通フラグ isMole と得意区域 home は別枠管理）
@@ -1168,7 +1193,7 @@ export function evaluateParty(q, advs, relics, eye = 0) {
     return r;
   });
   const mainR = Math.max(...effRanks);
-  const partnerBonus = advs.length >= 2 ? Math.floor(Math.min(...effRanks) / 2) : 0;
+  const partnerBonus = advs.length >= 2 ? Math.max(0, Math.min(...effRanks) - 1) : 0;
 
   let synergy = advs.length >= 2 && relics.includes("rulebook") ? 1 : 0;
   if (advs.length >= 2 && advs.some((a) => a.hidden === "caring")) synergy += 1;
@@ -1249,7 +1274,7 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
   });
 
   const mainR = Math.max(...effRanks);
-  const partnerBonus = advs.length >= 2 ? Math.floor(Math.min(...effRanks) / 2) : 0;
+  const partnerBonus = advs.length >= 2 ? Math.max(0, Math.min(...effRanks) - 1) : 0;
   let synergy = advs.length >= 2 && relics.includes("rulebook") ? 1 : 0;
   if (advs.length >= 2 && advs.some((a) => a.traitRevealed && a.hidden === "caring")) synergy += 1;
   const isBondedPair = advs.length >= 2 && advs[0].pair === advs[1].id;
