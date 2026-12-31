@@ -1283,6 +1283,7 @@ function GameApp() {
 
   const activeTut = isTut ? TUT_STEPS[tutStep] : null;
   const tutGuideRing = "ring-2 ring-[#2dd4bf] shadow-[0_0_14px_rgba(45,212,191,0.75)] bg-[#2dd4bf]/15";
+  const tutBtnGuideRing = "ring-2 ring-[#5eead4] shadow-[0_0_16px_rgba(45,212,191,0.85)] border border-[#ccfbf1]";
   const advanceTutStep = useCallback((nextStep, mood = "smug") => {
     setTutStep(nextStep);
     const nextInfo = TUT_STEPS[nextStep];
@@ -3506,7 +3507,7 @@ function GameApp() {
                   )}
 
                   <div className="grid grid-cols-4 gap-1">
-                    <button onClick={actInvestigate} onMouseEnter={() => ap > 0 && !activeQuest.inspected && setApHoverPreview(true)} onMouseLeave={() => setApHoverPreview(false)} disabled={ap <= 0 || activeQuest.inspected || activeQuest.declined || (isTut && activeTut?.target !== "investigate_btn")} className={`py-1 rounded-lg bg-[#1e4a50] text-[#f5ecd7] ${activeTut?.target === "investigate_btn" ? `opacity-100 ${tutGuideRing}` : "disabled:opacity-40"} text-center transition`}>
+                    <button onClick={actInvestigate} onMouseEnter={() => ap > 0 && !activeQuest.inspected && setApHoverPreview(true)} onMouseLeave={() => setApHoverPreview(false)} disabled={ap <= 0 || activeQuest.inspected || activeQuest.declined || (isTut && activeTut?.target !== "investigate_btn")} className={`py-1 rounded-lg bg-[#1e4a50] text-[#f5ecd7] ${activeTut?.target === "investigate_btn" ? `opacity-100 ${tutBtnGuideRing}` : "disabled:opacity-40"} text-center transition`}>
                       <div className="text-[10px] font-black flex items-center justify-center gap-0.5"><span>{activeQuest.inspected ? "検分済" : "調べる"}</span>{!activeQuest.inspected && <Icon name={ap > 0 ? "apDiamond" : "apDiamondHollow"} className="w-2.5 h-2.5 text-[#5eead4]" />}</div>
                       <div className="text-[7.5px] opacity-85">確実に全調査</div>
                     </button>
@@ -3521,7 +3522,7 @@ function GameApp() {
                       <div className="text-[10px] font-black flex items-center justify-center gap-0.5"><span>{activeQuest.preppedTag ? "手配済" : "事前手配"}</span>{!activeQuest.preppedTag && <Icon name={ap > 0 ? "apDiamond" : "apDiamondHollow"} className="w-2.5 h-2.5 text-[#5eead4]" />}</div>
                       <div className="text-[7.5px] opacity-80">{activeQuest.preppedTag ? `${DANGER_TAGS[activeQuest.preppedTag]?.label}を消去済` : nextPrepTag ? `「${DANGER_TAGS[nextPrepTag]?.label}」消去` : "危険1つ消去"}</div>
                     </button>
-                    <button onClick={() => { if (isTut && activeTut && activeTut.target !== "supply_btn") return blockTutOffTarget(); foley.paperFlip(); setSupplyOpen(true); setTonicOpen(false); if (isTut && tutStep === 15) advanceTutStep(16, "smug"); }} disabled={activeQuest.declined || (isTut && activeTut?.target !== "supply_btn")} className={`py-1 rounded-lg bg-[#efe3c6] text-[#2e231c] border border-[#b88a3b] ${activeTut?.target === "supply_btn" ? `opacity-100 ${tutGuideRing}` : "disabled:opacity-40"} text-center transition`}>
+                    <button onClick={() => { if (isTut && activeTut && activeTut.target !== "supply_btn") return blockTutOffTarget(); foley.paperFlip(); setSupplyOpen(true); setTonicOpen(false); if (isTut && tutStep === 15) advanceTutStep(16, "smug"); }} disabled={activeQuest.declined || (isTut && activeTut?.target !== "supply_btn")} className={`py-1 rounded-lg bg-[#efe3c6] text-[#2e231c] border border-[#b88a3b] ${activeTut?.target === "supply_btn" ? `opacity-100 ${tutBtnGuideRing}` : "disabled:opacity-40"} text-center transition`}>
                       <div className="text-[10px] font-black flex items-center justify-center gap-1"><Icon name="coin" className="w-[14px] h-[14px] text-[#b88a3b] shrink-0" /><span>支給品 {suppliesToday.length}/{maxSuppliesPerDay}</span></div>
                       <div className="text-[7.5px] opacity-80">資金で備える</div>
                     </button>
@@ -3549,7 +3550,7 @@ function GameApp() {
                     }}
                     disabled={ap <= 0 || tavernUsedToday || gold < TAVERN_COST || (isTut && activeTut && activeTut.target !== "tavern_btn")}
                     title={`1日1回・AP1＋${TAVERN_COST}Gで常連1名を酒場に誘う：特性開示＆身元確認（潔白／内通）＋信頼+1＋疲労回復`}
-                    className={`px-2 py-1 rounded-lg border text-[10px] font-black disabled:opacity-40 flex items-center gap-0.5 transition ${activeTut?.target === "tavern_btn" ? tutGuideRing : ""} ${inspectMode ? "bg-[#14b8a6] text-[#111918] border-[#ccfbf1]" : "bg-[#181310] border-[#5a4637]"}`}
+                    className={`px-2 py-1 rounded-lg border text-[10px] font-black disabled:opacity-40 flex items-center gap-0.5 transition ${activeTut?.target === "tavern_btn" ? `opacity-100 ${tutBtnGuideRing}` : ""} ${inspectMode ? "bg-[#14b8a6] text-[#111918] border-[#ccfbf1]" : "bg-[#181310] text-[#f5ecd7] border-[#5a4637]"}`}
                   >
                     <span>{tavernUsedToday ? "酒場済" : "酒場に誘う"}</span>
                     {!tavernUsedToday && (
@@ -3563,7 +3564,7 @@ function GameApp() {
                     <span>控え</span><Icon name="coin" className="w-3 h-3 text-[#d4a64a]" /><span className="text-[9px] text-[#d4a64a]">{backupUnlockCost}G</span><span className="text-[9px] opacity-80">({callableReserves.length})</span>
                   </button>
                 </div>
-                <button onClick={closeDesk} disabled={!allDecided || (isTut && activeTut && activeTut.target !== "close")} className={`relative overflow-hidden px-2.5 py-1.5 rounded-lg text-[9.5px] font-serif font-black border transition ${activeTut?.target === "close" ? tutGuideRing : ""} ${allDecided && (!isTut || activeTut?.target === "close") ? "bg-[#8e2a2b] border-[#b88a3b] text-[#f5ecd7] shadow-[0_0_12px_rgba(184,138,59,0.4)] active:scale-95" : "bg-[#1e1712] border-[#3d2f24] text-[#7a6855] opacity-75 cursor-not-allowed"}`}>
+                <button onClick={closeDesk} disabled={!allDecided || (isTut && activeTut && activeTut.target !== "close")} className={`relative overflow-hidden px-2.5 py-1.5 rounded-lg text-[9.5px] font-serif font-black border transition ${activeTut?.target === "close" ? `opacity-100 ${tutBtnGuideRing}` : ""} ${allDecided && (!isTut || activeTut?.target === "close") ? "bg-[#8e2a2b] border-[#b88a3b] text-[#f5ecd7] shadow-[0_0_12px_rgba(184,138,59,0.4)] active:scale-95" : "bg-[#1e1712] border-[#3d2f24] text-[#7a6855] opacity-75 cursor-not-allowed"}`}>
                   <span className="relative z-10">受付を締める (決済 {decidedCount}/4 ・ 受注 {acceptedCount}/3)</span>
                 </button>
               </div>
