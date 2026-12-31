@@ -140,7 +140,7 @@ export function applyAdvRankUp(adv, expGain = 0, q = null) {
   return { rank: adv.rank, rankExp: total, fee: adv.fee, promoted: false, isLegendPromotion: false, fromRank: adv.rank, toRank: adv.rank };
 }
 
-// 調整済み・隠れ特性10種（長所8＋癖2／内通フラグ isMole と得意区域 home は別枠管理）
+// 調整済み・隠れ特性10種（すべてプラス特性／内通フラグ isMole と得意区域 home は別枠管理）
 export const HIDDEN_TRAITS = {
   hidden_ace: { label: "隠れ実力者", kind: "good", desc: "格上案件（依頼ランク＞自分）に挑むとき戦力+2" },
   caring: { label: "仲間思い", kind: "good", desc: "二人組で連携+1＆大成功時は相方の疲労を防ぐ" },
@@ -150,8 +150,8 @@ export const HIDDEN_TRAITS = {
   pro_finisher: { label: "仕事人", kind: "good", desc: "大成功時に報奨金+20Gが上乗せされる" },
   thrifty: { label: "倹約家", kind: "good", desc: "雇い代が一律6G引きになる（下限3G）" },
   connected: { label: "顔利き", kind: "good", desc: "二人組で出ると全員の雇い代が4G引き" },
-  lone_wolf: { label: "一匹狼", kind: "quirk", desc: "単独なら戦力+1、二人組だと息が合わず-1" },
-  perfectionist: { label: "几帳面", kind: "quirk", desc: "検分済みの依頼なら戦力+1、未検分だと-1" },
+  lone_wolf: { label: "一匹狼", kind: "good", desc: "単独派遣なら戦力+1（二人組でもペナルティなし）" },
+  perfectionist: { label: "几帳面", kind: "good", desc: "検分済みの依頼なら戦力+1（未検分でもペナルティなし）" },
 };
 
 const PERSONA_NAME_POOLS = {
@@ -1079,20 +1079,14 @@ export function getAdvMemoryLine(adv, partner, quest = null, ctx = {}) {
       let chance = 0.55;
 
       if (h === "lone_wolf") {
-        if (partner) {
-          hintKey = "lone_wolf_duo";
-          chance = 0.72;
-        } else if (qRankV >= 2) {
+        if (!partner && qRankV >= 2) {
           hintKey = "lone_wolf_solo";
-          chance = 0.5;
+          chance = 0.6;
         }
       } else if (h === "perfectionist") {
-        if (!quest.inspected) {
-          hintKey = "perfectionist_uninspected";
-          chance = 0.68;
-        } else {
+        if (quest.inspected) {
           hintKey = "perfectionist_inspected";
-          chance = 0.5;
+          chance = 0.6;
         }
       } else if (h === "hidden_ace" && qRankV > advRankV) {
         hintKey = "hidden_ace";
@@ -1215,14 +1209,8 @@ export function evaluateParty(q, advs, relics, eye = 0) {
       if ((a.trust || 0) >= 5) bonus += 2;
       else if ((a.trust || 0) >= 3) bonus += 1;
     }
-    if (a.hidden === "lone_wolf") {
-      if (advs.length === 1) bonus += 1;
-      else pen += 1;
-    }
-    if (a.hidden === "perfectionist") {
-      if (q.inspected) bonus += 1;
-      else pen += 1;
-    }
+    if (a.hidden === "lone_wolf" && advs.length === 1) bonus += 1;
+    if (a.hidden === "perfectionist" && q.inspected) bonus += 1;
     if (a.hidden === "pro_finisher") proFinisher = true;
     if (a.hidden === "connected") connected = true;
     if (a.isMole && q.isShady) collusion = true;
@@ -1293,14 +1281,8 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
       if ((a.trust || 0) >= 5) bonus += 2;
       else if ((a.trust || 0) >= 3) bonus += 1;
     }
-    if (a.hidden === "lone_wolf") {
-      if (advs.length === 1) bonus += 1;
-      else pen += 1;
-    }
-    if (a.hidden === "perfectionist") {
-      if (q.inspected) bonus += 1;
-      else pen += 1;
-    }
+    if (a.hidden === "lone_wolf" && advs.length === 1) bonus += 1;
+    if (a.hidden === "perfectionist" && q.inspected) bonus += 1;
   });
 
   const gear = (q.supplies || []).includes("gear") ? 2 : 0;
