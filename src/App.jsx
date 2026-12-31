@@ -48,6 +48,7 @@ import TitleScreen from "./components/TitleScreen";
 import SceneCard from "./components/SceneCard";
 import EndingScreen from "./components/EndingScreen";
 import CodexScreen from "./components/CodexScreen";
+import ResultScreen from "./components/ResultScreen";
 
 // ============================================================================
 // INLINE SVGs, SOLID 58x58 WAX SEAL & CALM ANIMATED CHLOE
@@ -431,6 +432,120 @@ function safeWriteRareCodex(data) {
   }
 }
 
+const RECORDS_SAVE_KEY = "seventh_window_records_v1";
+const EMPTY_RECORDS_SAVE = { bestScore: 0, bestGrade: null, unlockedTitles: [] };
+
+function safeLoadRecordsSave() {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return { ...EMPTY_RECORDS_SAVE };
+    const raw = window.localStorage.getItem(RECORDS_SAVE_KEY);
+    if (!raw) return { ...EMPTY_RECORDS_SAVE };
+    const parsed = JSON.parse(raw);
+    return {
+      bestScore: typeof parsed?.bestScore === "number" ? parsed.bestScore : 0,
+      bestGrade: typeof parsed?.bestGrade === "string" ? parsed.bestGrade : null,
+      unlockedTitles: Array.isArray(parsed?.unlockedTitles) ? parsed.unlockedTitles : [],
+    };
+  } catch {
+    return { ...EMPTY_RECORDS_SAVE };
+  }
+}
+
+function safeWriteRecordsSave(data) {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.setItem(RECORDS_SAVE_KEY, JSON.stringify(data));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const ASSESSMENT_GRADES = [
+  {
+    code: "SSS+",
+    min: 40000,
+    title: "筆頭伝説",
+    mood: "smug",
+    commentChloe: "……言葉が出ないわね。第七窓口の歴史ごと塗り替える規格外の査定よ。あんた、もう本部の誰にも頭を下げる必要なんてないわ。",
+    commentCedric: "見事だ……数字も筋も何一つ取りこぼしていない。この控えは、何年経っても第七窓口の誇りとして残るぞ。",
+  },
+  {
+    code: "SSS",
+    min: 28000,
+    title: "窓口の奇蹟",
+    mood: "smug",
+    commentChloe: "満点どころか、査定簿の枠をはみ出す大勝利よ！ 資金も証拠も現場の信頼もぜんぶ掴み取るなんて……さすが私の相棒ね。",
+    commentCedric: "恐れ入ったな。ここまでの段取りを七日間崩さず通し切るとは……お前と机を並べられて本当によかった。",
+  },
+  {
+    code: "SS",
+    min: 22000,
+    title: "伝説の差配",
+    mood: "smug",
+    commentChloe: "文句なしの特級査定よ。査察局の連中も、この数字を突きつけられたらぐうの音も出ないわね。",
+    commentCedric: "上等すぎる仕上がりだ。手堅さと攻めの勘所が噛み合っている――胸を張っていい結果だぞ。",
+  },
+  {
+    code: "S",
+    min: 16500,
+    title: "模範窓口",
+    mood: "soft",
+    commentChloe: "立派な成績ね。これだけ綺麗に回せるなら、第一窓口の連中にも負ける気がしないわ。",
+    commentCedric: "よくやったな。難しい局面をいくつも越えて、きちんと数字と証拠を残した。",
+  },
+  {
+    code: "A",
+    min: 12000,
+    title: "筆頭格",
+    mood: "normal",
+    commentChloe: "上出来よ。要所はしっかり押さえていたし、次ならもっと上の査定も狙えるはずだわ。",
+    commentCedric: "悪くない仕事ぶりだ。要所の見極めは冴えていた――次はさらに上を狙えるな。",
+  },
+  {
+    code: "B",
+    min: 8000,
+    title: "優良窓口",
+    mood: "normal",
+    commentChloe: "まずは合格点ね。もう少し強気に証拠や大成功を狙えたら、数字もぐっと跳ねるわよ。",
+    commentCedric: "ひとまず七日間を守り切ったな。次は大成功や証拠集めにも踏み込んでみるといい。",
+  },
+  {
+    code: "C",
+    min: 0,
+    title: "無事完走",
+    mood: "think",
+    commentChloe: "……まあ、閉鎖を免れただけでも良しとしましょ。次はもう少し帳簿を潤わせてちょうだいね。",
+    commentCedric: "よく最後まで踏ん張ったな。生き残れば次がある――この経験を次の七日に活かせ。",
+  },
+];
+
+const CAMPAIGN_TITLES = [
+  { id: "v_conqueror", name: "筆頭査定の覇者", tier: "legend", desc: "通常業務・査定Vを完走した", cond: (c) => c.modeId === "main" && c.diffRank === 5 && c.cleared },
+  { id: "flawless", name: "完全無欠の差配", tier: "legend", desc: "失敗0・負傷者0で7日間を完走した", cond: (c) => c.fails === 0 && c.injuredTotal === 0 && c.cleared },
+  { id: "truth_shaker", name: "王都を揺るがす真実", tier: "legend", desc: "最終案件を突破し証拠を5件以上揃えた", cond: (c) => c.finalCleared && c.recordsCount >= 5 },
+  { id: "golden_ledger", name: "黄金の帳簿番", tier: "legend", desc: "最終所持金400G以上、または純利益420G以上を達成", cond: (c) => c.gold >= 400 || c.netRevenue >= 420 },
+  { id: "undefeated", name: "無敗の窓口", tier: "gold", desc: "7日間一度も依頼に失敗しなかった", cond: (c) => c.fails === 0 && c.cleared },
+  { id: "great_master", name: "大成功の請負人", tier: "gold", desc: "大成功を8回以上叩き出した", cond: (c) => c.greatWins >= 8 },
+  { id: "hawk_eye", name: "鷹の目の検分官", tier: "gold", desc: "直接検分を10回以上的中させた", cond: (c) => c.keenTotal >= 10 },
+  { id: "evidence_hound", name: "裏帳簿の収集家", tier: "gold", desc: "証拠を5件以上集めた", cond: (c) => c.recordsCount >= 5 },
+  { id: "shadow_slayer", name: "影を斬る者", tier: "gold", desc: "5日目査問で内通者を摘発した", cond: (c) => c.accusationSucceeded },
+  { id: "shaft_breaker", name: "第3縦坑の突破者", tier: "gold", desc: "7日目の最終案件を突破した", cond: (c) => c.finalCleared },
+  { id: "master_mentor", name: "名伯楽", tier: "gold", desc: "常連を合計3回以上昇格させた", cond: (c) => c.promotionsTotal >= 3 },
+  { id: "full_sweep", name: "完全業務の鬼", tier: "gold", desc: "3件全勝（満点処理）を4日以上達成した", cond: (c) => c.perfectDays >= 4 },
+  { id: "wealthy_desk", name: "豪商殺しの黒字窓口", tier: "gold", desc: "最終所持金260G以上を残して完走", cond: (c) => c.gold >= 260 },
+  { id: "no_injury", name: "無傷の送り出し", tier: "teal", desc: "負傷者を1人も出さずに完走した", cond: (c) => c.injuredTotal === 0 && c.cleared },
+  { id: "trusted_sanctuary", name: "常連たちの心の拠り所", tier: "teal", desc: "信頼MAXの常連を2名以上育てた", cond: (c) => c.trustMaxCount >= 2 },
+  { id: "rare_collector", name: "稀覯書の蒐集家", tier: "teal", desc: "特別依頼を2件以上達成した", cond: (c) => c.rareClearedRun >= 2 },
+  { id: "bait_breaker", name: "陽動キラー", tier: "teal", desc: "陽動を2回以上阻止または回避した", cond: (c) => c.baitsBlocked >= 2 },
+  { id: "quiet_keeper", name: "静謐なる番人", tier: "teal", desc: "本部の目1以下かつ証拠2件以上で完走", cond: (c) => c.eye <= 1 && c.recordsCount >= 2 && c.cleared },
+  { id: "tavern_bond", name: "酒場の名物窓口", tier: "teal", desc: "稼働メンバーの合計信頼度が14以上", cond: (c) => c.totalTrust >= 14 },
+  { id: "storm_auditor", name: "嵐を呼ぶ監査官", tier: "crimson", desc: "本部の目4以上の厳戒下で生還した", cond: (c) => c.eye >= 4 && c.cleared },
+  { id: "tightrope", name: "綱渡りの生還者", tier: "crimson", desc: "残り信用印1で最終日を生き延びた", cond: (c) => c.credit === 1 && c.cleared },
+  { id: "seal_mender", name: "不屈の修復師", tier: "crimson", desc: "欠けた信用印を自力で修復した", cond: (c) => c.repairsUsed >= 1 },
+  { id: "window_keeper", name: "第七窓口の守り手", tier: "teal", desc: "7日間の業務を最後までやり遂げた", cond: (c) => c.cleared },
+];
+
 // ============================================================================
 // MAIN GAME COMPONENT
 // ============================================================================
@@ -440,6 +555,7 @@ function GameApp() {
   const [diffRank, setDiffRank] = useState(1);
   const [save, setSave] = useState(() => safeLoadSave());
   const [rareCodex, setRareCodex] = useState(() => safeLoadRareCodex());
+  const [recordsSave, setRecordsSave] = useState(() => safeLoadRecordsSave());
   const rareCodexRef = useRef(rareCodex);
   rareCodexRef.current = rareCodex;
   const [muted, setMuted] = useState(false);
@@ -571,7 +687,14 @@ function GameApp() {
   const [revealedCount, setRevealedCount] = useState(0);
   const [dayBonuses, setDayBonuses] = useState([]);
   const [daySummary, setDaySummary] = useState(null);
+  const [reportBonusCount, setReportBonusCount] = useState(0);
+  const [reportSummaryReady, setReportSummaryReady] = useState(false);
+  const [reportAnimGold, setReportAnimGold] = useState(0);
+  const [reportAnimNet, setReportAnimNet] = useState(0);
+  const [reportAnimDone, setReportAnimDone] = useState(false);
+  const reportSkippedRef = useRef(false);
   const [activeEnding, setActiveEnding] = useState(null);
+  const [finalResult, setFinalResult] = useState(null);
   const [codexCat, setCodexCat] = useState("ALL");
   const [modal, setModal] = useState(null);
   const [isTut, setIsTut] = useState(false);
@@ -579,7 +702,8 @@ function GameApp() {
 
   const [stats, setStats] = useState({
     greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0,
-    keenTotal: 0, garethMiyuWon: false, finalCleared: false, finalDeclined: false, accusationSucceeded: false, earlyCause: null,
+    keenTotal: 0, promotionsTotal: 0, rareClearedRun: 0, perfectDays: 0, baitsBlocked: 0,
+    garethMiyuWon: false, finalCleared: false, finalDeclined: false, accusationSucceeded: false, earlyCause: null,
   });
 
   const rankCfg = useMemo(() => ASSESSMENT_RANKS.find((r) => r.rank === diffRank) || ASSESSMENT_RANKS[0], [diffRank]);
@@ -730,19 +854,116 @@ function GameApp() {
     floatTimerRef.current = setTimeout(() => { setFloatTxt(null); floatTimerRef.current = null; }, 920);
   };
 
+  // REPORT 1段目：依頼カードを1枚ずつスタンプ着弾・効果音付きでテンポよく開示
   useEffect(() => {
-    if (screen !== "REPORT" || revealedCount >= reportRows.length) return;
+    if (screen !== "REPORT" || reportSkippedRef.current || revealedCount >= reportRows.length) return;
+    const prevRow = revealedCount > 0 ? reportRows[revealedCount - 1] : null;
+    const prevWasHeavy = Boolean(
+      prevRow && (
+        prevRow.stamp === "大成功" ||
+        prevRow.stamp === "隠れ報奨" ||
+        prevRow.stamp.includes("失敗") ||
+        (prevRow.promotions && prevRow.promotions.length > 0)
+      )
+    );
+    const delay = revealedCount === 0 ? 150 : prevWasHeavy ? 320 : 240;
     const t = setTimeout(() => {
+      if (reportSkippedRef.current) return;
       const row = reportRows[revealedCount];
       if (row) {
-        if (row.stamp === "大成功" || row.stamp === "陽動却下" || row.stamp === "査察通報") foley.matchChime();
-        else if (row.stamp.includes("失敗") || row.stamp === "空振り" || row.stamp === "契約違反") foley.crackGlass();
-        else foley.stampThud();
+        const isBigWin = row.stamp === "大成功" || row.stamp === "隠れ報奨" || row.stamp === "陽動却下" || row.stamp === "査察通報";
+        const isBad = row.stamp.includes("失敗") || row.stamp === "空振り" || row.stamp === "契約違反";
+        if (isBigWin) {
+          foley.matchChime();
+          if (row.net > 0) scheduleTimer(() => foley.coinClink(), 95);
+        } else if (isBad) {
+          foley.crackGlass();
+        } else {
+          foley.stampThud();
+          if (row.net > 0) scheduleTimer(() => foley.coinClink(), 85);
+        }
+        if ((row.promotions && row.promotions.length > 0) || row.rareNewlyCleared) {
+          scheduleTimer(() => foley.contradictionDing(), 140);
+        }
       }
       setRevealedCount((c) => c + 1);
-    }, 170);
+    }, delay);
     return () => clearTimeout(t);
-  }, [screen, revealedCount, reportRows]);
+  }, [screen, revealedCount, reportRows, scheduleTimer]);
+
+  // REPORT 2段目：全カード開示後にボーナス帯を連撃ポップイン → 精算パネルを開放
+  useEffect(() => {
+    if (screen !== "REPORT" || reportSkippedRef.current || reportRows.length === 0) return;
+    if (revealedCount < reportRows.length) return;
+    if (reportBonusCount < dayBonuses.length) {
+      const t = setTimeout(() => {
+        if (reportSkippedRef.current) return;
+        const txt = dayBonuses[reportBonusCount] || "";
+        if (txt.includes("満点処理")) foley.fanfare();
+        else if (txt.includes("信用印 -1")) foley.crackGlass();
+        else foley.matchChime();
+        setReportBonusCount((c) => c + 1);
+      }, reportBonusCount === 0 ? 180 : 150);
+      return () => clearTimeout(t);
+    }
+    if (!reportSummaryReady) {
+      const t = setTimeout(() => {
+        if (reportSkippedRef.current) return;
+        setReportSummaryReady(true);
+      }, dayBonuses.length > 0 ? 190 : 140);
+      return () => clearTimeout(t);
+    }
+  }, [screen, revealedCount, reportRows.length, reportBonusCount, dayBonuses, reportSummaryReady]);
+
+  // REPORT 3段目：締切精算パネルの残高＆収支をジャラジャラと高速カウントアップ
+  useEffect(() => {
+    if (screen !== "REPORT" || !reportSummaryReady || !daySummary || reportSkippedRef.current) return;
+    const fromGold = daySummary.startGold ?? daySummary.endGold;
+    const toGold = daySummary.endGold;
+    const toNet = daySummary.dayNet;
+    const duration = 560;
+    const startAt = performance.now();
+    let rafId = null;
+    let lastTick = 0;
+
+    const tick = (now) => {
+      if (reportSkippedRef.current) return;
+      const p = Math.min(1, (now - startAt) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setReportAnimGold(Math.round(fromGold + (toGold - fromGold) * eased));
+      setReportAnimNet(Math.round(toNet * eased));
+      if (now - lastTick > 95 && p < 0.95) {
+        lastTick = now;
+        foley.coinClink();
+      }
+      if (p < 1) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        setReportAnimGold(toGold);
+        setReportAnimNet(toNet);
+        setReportAnimDone(true);
+        if (daySummary.shortfall > 0) foley.crackGlass();
+        else if (toNet >= 60) foley.matchChime();
+        else if (toNet > 0) foley.coinClink();
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => { if (rafId) cancelAnimationFrame(rafId); };
+  }, [screen, reportSummaryReady, daySummary]);
+
+  const skipReportAnim = () => {
+    if (reportAnimDone) return;
+    reportSkippedRef.current = true;
+    setRevealedCount(reportRows.length);
+    setReportBonusCount(dayBonuses.length);
+    setReportSummaryReady(true);
+    if (daySummary) {
+      setReportAnimGold(daySummary.endGold);
+      setReportAnimNet(daySummary.dayNet);
+    }
+    setReportAnimDone(true);
+    foley.stampThud();
+  };
 
   const prevAllDecided = useRef(false);
   useEffect(() => {
@@ -872,7 +1093,8 @@ function GameApp() {
     magnifierHitsRef.current = 0; blotterUsedRef.current = false;
     usedRareIdsRef.current = new Set();
     accusationPendingRef.current = false;
-    setStats({ greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0, keenTotal: 0, garethMiyuWon: false, finalCleared: false, finalDeclined: false, accusationSucceeded: false, earlyCause: null });
+    setFinalResult(null);
+    setStats({ greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0, keenTotal: 0, promotionsTotal: 0, rareClearedRun: 0, perfectDays: 0, baitsBlocked: 0, garethMiyuWon: false, finalCleared: false, finalDeclined: false, accusationSucceeded: false, earlyCause: null });
     beginDay(1, mId, dRank, initEye, initRoster, save.totalClears, {
       isTutRun: false,
       accDoneNow: false,
@@ -1688,7 +1910,7 @@ function GameApp() {
     let nextCredit = credit, nextRepairs = repairsUsed, repairedToday = false;
     let dGold = 0, dNet = 0;
     const nextRecords = [...records];
-    let shadyHandled = 0, reportedCountToday = 0, failsToday = 0, greatToday = 0, solvedToday = 0, injuredToday = 0;
+    let shadyHandled = 0, reportedCountToday = 0, failsToday = 0, greatToday = 0, solvedToday = 0, injuredToday = 0, promotionsToday = 0, baitsBlockedToday = 0;
     let garethMiyuWon = false, finalCleared = false, finalDeclined = false, collusionHit = false;
     const hasTeaSet = relics.includes("tea_set");
     const teaTrustBonus = hasTeaSet ? 1 : 0;
@@ -1753,6 +1975,7 @@ function GameApp() {
         const expGain = calcRankExpGain(a, q);
         const rankRes = applyAdvRankUp(a, expGain);
         if (rankRes.promoted) {
+          promotionsToday += 1;
           promotions.push({ name: a.name, fromRank: rankRes.fromRank, toRank: rankRes.toRank });
         }
         patchAdv(a.id, {
@@ -1786,6 +2009,7 @@ function GameApp() {
         }
         const inkBonus = relics.includes("inkwell") ? 20 : 0;
         if (q.isBait && q.baitRevealed && q.baitType !== "boost") {
+          baitsBlockedToday += 1;
           const bonus = 10 + inkBonus;
           dGold += bonus; dNet += bonus; nextRecords.push(`陽動阻止：${q.title}`);
           return { q, advs: [], stamp: "陽動却下", payLine: `妨害阻止報奨 +${bonus}G`, feeLine: null, net: bonus, note: "陽動工作を見抜いて却下した。" };
@@ -1874,6 +2098,7 @@ function GameApp() {
               : "裏口の手当が上乗せされ実報酬が伸びた。";
             return {
               q, advs, stamp: "隠れ報奨",
+              isUpset,
               payLine: auditFine > 0 ? `実額 +${gross}G（査察罰金 -${auditFine}G）` : `表示 ${q.reward}G → 実額 +${gross}G`,
               feeLine, net, promotions, newlyRevealedTraits,
               note: boostLead + boostSuffix,
@@ -1914,6 +2139,7 @@ function GameApp() {
           return { q, advs, stamp: "空振り", payLine: `表示 ${q.reward}G → 実額 +${q.trueBaitReward}G`, feeLine, net, note: "派手な釣りに主力（B/A）を釘付けにされ疲労・信頼-1＋本部の目▲。" };
         }
         solvedToday++;
+        baitsBlockedToday += 1;
         if (q.baitRevealed) { shadyHandled++; nextRecords.push(`証拠：陽動（${q.title}）`); }
         const trapTrustGain = 1 + (ev.hasHush ? 1 : 0) + teaTrustBonus;
         const { promotions, newlyRevealedTraits } = applySuccessGrowth(advs, q, ev, false, trapTrustGain);
@@ -1969,6 +2195,7 @@ function GameApp() {
           q,
           advs,
           stamp: "大成功",
+          isUpset,
           payLine: auditFine > 0
             ? `依頼報酬 +${gross}G（査察罰金 -${auditFine}G）`
             : reqBonus > 0
@@ -2051,7 +2278,7 @@ function GameApp() {
     const bonuses = [];
     const allSkippedToday = dispatchedSet.size === 0;
     if (allSkippedToday) { nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock(); bonuses.push("全件見送りにより信用印 -1"); }
-    if (solvedToday === 3 && failsToday === 0) { dGold += 15; dNet += 15; bonuses.push("満点処理（3件全勝） +15G"); scheduleTimer(() => foley.fanfare(), 550); }
+    if (solvedToday === 3 && failsToday === 0) { dGold += 15; dNet += 15; bonuses.push("満点処理（3件全勝） +15G"); }
     if (keenHitsToday >= 1) {
       const spotlessBonus = missCountToday === 0 && keenHitsToday >= 2 ? 10 : 0;
       const highHitBonus = keenHitsToday >= 5 ? 10 : 0;
@@ -2088,14 +2315,35 @@ function GameApp() {
     setEyeBefore(prevEye); setEye(nextEye); setEyeLog(log);
     if (nextEye !== prevEye) foley.eyePulse(nextEye > prevEye);
     setGold(endGold); setNetRevenue((r) => r + dNet); setCredit(nextCredit); setRepairsUsed(nextRepairs);
-    setRecords(nextRecords); setDayBonuses(bonuses); setDaySummary({ upkeep: todayUpkeep, dayNet: dGold, endGold, shortfall }); setReportRows(rows); setRevealedCount(0);
+    reportSkippedRef.current = false;
+    setRecords(nextRecords);
+    setDayBonuses(bonuses);
+    setDaySummary({ upkeep: todayUpkeep, dayNet: dGold, startGold: gold, endGold, shortfall, isPerfect: solvedToday === 3 && failsToday === 0, greatToday });
+    setReportRows(rows);
+    setRevealedCount(0);
+    setReportBonusCount(0);
+    setReportSummaryReady(false);
+    setReportAnimGold(gold);
+    setReportAnimNet(0);
+    setReportAnimDone(false);
     setEveningStory(getEveningStory({
       modeId, day, maxDays, recordsCount: nextRecords.length, eye: nextEye, credit: nextCredit, failsToday: failsToday + (shortfall > 0 ? 1 : 0),
     }));
+    const isPerfectDayToday = solvedToday === 3 && failsToday === 0;
     setStats((st) => ({
-      ...st, greatWins: st.greatWins + greatToday, solved: st.solved + solvedToday, fails: st.fails + failsToday, hiddenGoods: st.hiddenGoods + hiddenGoodsFoundToday,
-      injuredTotal: st.injuredTotal + injuredToday, garethMiyuWon: st.garethMiyuWon || garethMiyuWon,
-      finalCleared: st.finalCleared || finalCleared, finalDeclined: st.finalDeclined || finalDeclined,
+      ...st,
+      greatWins: st.greatWins + greatToday,
+      solved: st.solved + solvedToday,
+      fails: st.fails + failsToday,
+      hiddenGoods: st.hiddenGoods + hiddenGoodsFoundToday,
+      injuredTotal: st.injuredTotal + injuredToday,
+      promotionsTotal: (st.promotionsTotal || 0) + promotionsToday,
+      rareClearedRun: (st.rareClearedRun || 0) + clearedRareBatch.length,
+      perfectDays: (st.perfectDays || 0) + (isPerfectDayToday ? 1 : 0),
+      baitsBlocked: (st.baitsBlocked || 0) + baitsBlockedToday,
+      garethMiyuWon: st.garethMiyuWon || garethMiyuWon,
+      finalCleared: st.finalCleared || finalCleared,
+      finalDeclined: st.finalDeclined || finalDeclined,
       earlyCause: nextCredit <= 0 ? (collusionHit ? "X04" : allSkippedToday ? "X05" : shortfall > 0 ? "X02" : day <= 3 ? "X01" : (injuredToday >= 1 && st.injuredTotal + injuredToday >= 2) ? "X03" : "X06") : st.earlyCause,
     }));
     if (clearedRareBatch.length > 0) {
@@ -2135,37 +2383,193 @@ function GameApp() {
   };
 
   const resolveFinal = () => {
-    if (modeId === "prequel") return triggerEnding(records.length >= 3 ? "S03" : "X06", records.length >= 3);
+    const cleared = modeId === "prequel" ? records.length >= 3 : true;
+    let uniqueCands = [];
 
-    const candidates = [];
-    if (diffRank === 5) candidates.push("S04");
-    if (records.length >= 4 && stats.finalCleared) candidates.push("T01");
-    if (records.length >= 5 && eye >= 3) candidates.push("T02");
-    if (eye >= 4 && records.length >= 3) candidates.push("T04");
-    if (stats.finalCleared) candidates.push("T05");
-    if (stats.fails === 0 && netRevenue >= 240) candidates.push("S01");
-    if (stats.accusationSucceeded && records.length >= 3) candidates.push("S02");
-    if (repairsUsed >= 1 && credit <= 2) candidates.push("S05");
-    if (repairsUsed >= 1) candidates.push("C04", "S05");
-    if (stats.fails === 0 && stats.keenTotal >= 4) candidates.push("C01");
-    if (stats.keenTotal >= 5) candidates.push("C03");
-    if (stats.fails <= 1 && stats.keenTotal >= 2) candidates.push("C02");
-    if (stats.greatWins >= 5) candidates.push("F01");
-    if (stats.garethMiyuWon) candidates.push("F04");
-    if (stats.hiddenGoods >= 2) candidates.push("F03");
-    if (roster.some((a) => a.trust >= 4)) candidates.push("F05");
-    if (stats.injuredTotal === 0) candidates.push("F02");
-    if (eye <= 2 && records.length >= 2) candidates.push("T03");
-    if (netRevenue >= 380) candidates.push("O02");
-    if (stats.finalDeclined) candidates.push("O04");
-    if (credit === 1) candidates.push("O03");
-    if (eye >= 3) candidates.push("O01");
-    if (records.length >= 1) candidates.push("T06");
-    candidates.push("C05", "O05");
+    if (modeId === "prequel") {
+      uniqueCands = [records.length >= 3 ? "S03" : "X06"];
+    } else {
+      const candidates = [];
+      if (diffRank === 5) candidates.push("S04");
+      if (records.length >= 4 && stats.finalCleared) candidates.push("T01");
+      if (records.length >= 5 && eye >= 3) candidates.push("T02");
+      if (eye >= 4 && records.length >= 3) candidates.push("T04");
+      if (stats.finalCleared) candidates.push("T05");
+      if (stats.fails === 0 && netRevenue >= 240) candidates.push("S01");
+      if (stats.accusationSucceeded && records.length >= 3) candidates.push("S02");
+      if (repairsUsed >= 1 && credit <= 2) candidates.push("S05");
+      if (repairsUsed >= 1) candidates.push("C04", "S05");
+      if (stats.fails === 0 && stats.keenTotal >= 4) candidates.push("C01");
+      if (stats.keenTotal >= 5) candidates.push("C03");
+      if (stats.fails <= 1 && stats.keenTotal >= 2) candidates.push("C02");
+      if (stats.greatWins >= 5) candidates.push("F01");
+      if (stats.garethMiyuWon) candidates.push("F04");
+      if (stats.hiddenGoods >= 2) candidates.push("F03");
+      if (roster.some((a) => a.trust >= 4)) candidates.push("F05");
+      if (stats.injuredTotal === 0) candidates.push("F02");
+      if (eye <= 2 && records.length >= 2) candidates.push("T03");
+      if (netRevenue >= 380) candidates.push("O02");
+      if (stats.finalDeclined) candidates.push("O04");
+      if (credit === 1) candidates.push("O03");
+      if (eye >= 3) candidates.push("O01");
+      if (records.length >= 1) candidates.push("T06");
+      candidates.push("C05", "O05");
+      uniqueCands = Array.from(new Set(candidates));
+    }
 
-    const uniqueCands = Array.from(new Set(candidates));
-    const firstNew = uniqueCands.find((id) => !save.unlockedEndings.includes(id));
-    return triggerEnding(firstNew || uniqueCands[0], true);
+    // 未回収エンディングを先頭に並べる（同状態内は優先度順を維持）
+    const resolvedEndings = uniqueCands
+      .map((id) => ENDINGS.find((e) => e.id === id))
+      .filter(Boolean)
+      .map((e) => ({
+        id: e.id,
+        cat: e.cat,
+        title: e.title,
+        subtitle: e.subtitle,
+        hint: e.hint,
+        isNew: !save.unlockedEndings.includes(e.id),
+      }))
+      .sort((a, b) => (a.isNew === b.isNew ? 0 : a.isNew ? -1 : 1));
+
+    const activeMembers = visibleAdvs.length > 0 ? visibleAdvs : roster;
+    const totalTrust = activeMembers.reduce((sum, a) => sum + (a.trust || 0), 0);
+    const trustMaxCount = activeMembers.filter((a) => (a.trust || 0) >= 5).length;
+
+    const ptsGold = gold * 8 + Math.max(0, netRevenue) * 6;
+    const ptsWork = stats.solved * 120 + stats.greatWins * 280 + (stats.perfectDays || 0) * 300;
+    const ptsInspect =
+      stats.keenTotal * 180 +
+      records.length * 450 +
+      (stats.accusationSucceeded ? 1200 : 0) +
+      (stats.finalCleared ? 1500 : 0);
+    const ptsGrowth = (stats.promotionsTotal || 0) * 350 + totalTrust * 120 + trustMaxCount * 400;
+    const ptsBonus =
+      credit * 400 +
+      (stats.fails === 0 && cleared ? 1200 : 0) +
+      (stats.injuredTotal === 0 && cleared ? 600 : 0) +
+      (stats.rareClearedRun || 0) * 450;
+    const rawScore = ptsGold + ptsWork + ptsInspect + ptsGrowth + ptsBonus;
+    const rankMultipliers = { 1: 1.0, 2: 1.12, 3: 1.25, 4: 1.4, 5: 1.6 };
+    const multiplier = modeId === "main" ? (rankMultipliers[diffRank] || 1.0) : 1.15;
+    const finalScore = Math.round(rawScore * multiplier);
+
+    const grade =
+      ASSESSMENT_GRADES.find((g) => finalScore >= g.min) ||
+      ASSESSMENT_GRADES[ASSESSMENT_GRADES.length - 1];
+
+    const titleCtx = {
+      modeId,
+      diffRank,
+      cleared,
+      gold,
+      netRevenue,
+      solved: stats.solved,
+      greatWins: stats.greatWins,
+      fails: stats.fails,
+      injuredTotal: stats.injuredTotal,
+      keenTotal: stats.keenTotal,
+      recordsCount: records.length,
+      promotionsTotal: stats.promotionsTotal || 0,
+      perfectDays: stats.perfectDays || 0,
+      rareClearedRun: stats.rareClearedRun || 0,
+      baitsBlocked: stats.baitsBlocked || 0,
+      accusationSucceeded: stats.accusationSucceeded,
+      finalCleared: stats.finalCleared,
+      credit,
+      maxCredit,
+      repairsUsed,
+      eye,
+      totalTrust,
+      trustMaxCount,
+    };
+
+    const prevUnlockedTitles = new Set(recordsSave.unlockedTitles || []);
+    const earnedTitles = CAMPAIGN_TITLES
+      .filter((t) => t.cond(titleCtx))
+      .map((t) => ({
+        id: t.id,
+        name: t.name,
+        tier: t.tier,
+        desc: t.desc,
+        isNew: !prevUnlockedTitles.has(t.id),
+      }));
+
+    if (earnedTitles.length === 0) {
+      const fallbackTitle = CAMPAIGN_TITLES[CAMPAIGN_TITLES.length - 1];
+      earnedTitles.push({
+        id: fallbackTitle.id,
+        name: fallbackTitle.name,
+        tier: fallbackTitle.tier,
+        desc: fallbackTitle.desc,
+        isNew: !prevUnlockedTitles.has(fallbackTitle.id),
+      });
+    }
+
+    const prevBestScore = recordsSave.bestScore || 0;
+    const isNewRecord = finalScore > prevBestScore;
+    const mergedTitles = Array.from(new Set([...prevUnlockedTitles, ...earnedTitles.map((t) => t.id)]));
+    const nextRecordsSave = {
+      bestScore: Math.max(prevBestScore, finalScore),
+      bestGrade: isNewRecord ? grade.code : (recordsSave.bestGrade || grade.code),
+      unlockedTitles: mergedTitles,
+    };
+    setRecordsSave(nextRecordsSave);
+    safeWriteRecordsSave(nextRecordsSave);
+
+    const opObj = SPECIAL_OPS.find((o) => o.id === modeId);
+    const modeTitle = modeId === "main" ? `通常業務・査定${rankCfg.roman}` : (opObj?.title || "特別業務");
+
+    setFinalResult({
+      modeId,
+      modeTitle,
+      diffRank,
+      cleared,
+      isPrequel: modeId === "prequel",
+      score: finalScore,
+      multiplier,
+      isNewRecord,
+      prevBestScore,
+      grade,
+      breakdown: [
+        { label: "資金実績", detail: `所持${gold}G / 純利益${netRevenue >= 0 ? `+${netRevenue}` : netRevenue}G`, pts: ptsGold },
+        { label: "業務成果", detail: `成功${stats.solved} / 大成功${stats.greatWins} / 満点${stats.perfectDays || 0}日`, pts: ptsWork },
+        { label: "検分推理", detail: `慧眼${stats.keenTotal} / 証拠${records.length}${stats.accusationSucceeded ? " / 摘発" : ""}${stats.finalCleared ? " / 最終突破" : ""}`, pts: ptsInspect },
+        { label: "育成信頼", detail: `昇格${stats.promotionsTotal || 0} / 信頼計${totalTrust} / MAX${trustMaxCount}名`, pts: ptsGrowth },
+        { label: "信用特別", detail: `残信用${credit}${stats.fails === 0 && cleared ? " / 無敗" : ""}${stats.injuredTotal === 0 && cleared ? " / 無傷" : ""}`, pts: ptsBonus },
+      ],
+      metrics: {
+        gold,
+        netRevenue,
+        solved: stats.solved,
+        greatWins: stats.greatWins,
+        fails: stats.fails,
+        injuredTotal: stats.injuredTotal,
+        keenTotal: stats.keenTotal,
+        recordsCount: records.length,
+        promotionsTotal: stats.promotionsTotal || 0,
+        perfectDays: stats.perfectDays || 0,
+        rareClearedRun: stats.rareClearedRun || 0,
+        baitsBlocked: stats.baitsBlocked || 0,
+        credit,
+        maxCredit,
+        eye,
+        accusationSucceeded: stats.accusationSucceeded,
+        finalCleared: stats.finalCleared,
+      },
+      titles: earnedTitles,
+      headlineTitle: earnedTitles[0],
+      totalUnlockedTitles: mergedTitles.length,
+      totalTitlesCount: CAMPAIGN_TITLES.length,
+      rosterSummary: activeMembers.map((a) => ({
+        id: a.id,
+        name: a.name,
+        role: a.role,
+        rank: a.rank,
+        trust: a.trust || 0,
+      })),
+      eligibleEndings: resolvedEndings,
+    });
+    setScreen("RESULT");
   };
 
   const afterReport = () => {
@@ -2986,15 +3390,6 @@ function GameApp() {
                     <div><span className="font-black text-[#8e2a2b]">・正規窓口：</span>第7窓口（第2・3・9などは偽造・混入）</div>
                     <div><span className="font-black text-[#8e2a2b]">・番号帯：</span>本日 {day}日目 → <strong>{day}00番台</strong></div>
                     <div><span className="font-black text-[#8e2a2b]">・指定条件：</span>依頼文に1名のみ／2名必須／個人指名／役割指定がある場合、違反すると契約破棄。守って成功すると指定手当+10G＆信頼▲</div>
-                    <div><span className="font-black text-[#8e2a2b]">・酒場に誘う◆：</span>1日1回・1AP＋10Gで常連1名を酒場へ誘う。<strong>特性開示＆身元確認（潔白／内通）＋信頼+1＋疲労回復</strong>（負傷は薬湯のみ）。疑いペアの片方が潔白と判明すると、相方が自動で<strong>内通確定</strong>になる。</div>
-                    <div><span className="font-black text-[#8e2a2b]">・依頼難度（硬派）：</span>E〜Cは同ランク単独で際どい水準。<strong>B・A・Sは必要戦力が1段高く</strong>、二人組・昇格・特注装備などの工夫が要る。</div>
-                    <div><span className="font-black text-[#8e2a2b]">・得意区域（土地勘）：</span>一致する依頼なら<strong>疲労-1無効</strong>＆<strong>未確認の危険1つを現地回避</strong>（＋雇い代-2G・上振れ+5%）。</div>
-                    <div><span className="font-black text-[#8e2a2b]">・信頼（0〜5）と昇格：</span>成功で信頼と昇格pt（通常+1・格上+2）が伸び、<strong>信頼3で特性自動開示</strong>（内通は伏せたまま）、<strong>信頼5で戦力+1＆大成功+15G</strong>（編成内最大1人分）。昇格すると上限Aまで育ち、雇い代が+4G上がる。</div>
-                    <div><span className="font-black text-[#8e2a2b]">・内通者：</span>不審案件へ送ると工作で<strong>強制大失敗</strong>（単独派遣なら自動で<strong>内通確定</strong>、複数派遣なら<strong>内通疑い</strong>を記録）。通常案件では発動せず、5日目の査問で摘発できる。</div>
-                    <div><span className="font-black text-[#8e2a2b]">・信用印の修復：</span>信用が欠けている時に、検分済みの不審案件を<strong>大成功</strong>させると信用印が+1修復される（1日1回・計2回まで）。</div>
-                    {!isTut && todayUpkeep > 0 && (
-                      <div><span className="font-black text-[#8e2a2b]">・本部納付金：</span>締切時に運営費（本日 <strong>{todayUpkeep}G</strong>）を精算。資金不足で赤字になると<strong>納付未達で信用印 -1</strong>（残高は0Gで翌朝へ）。</div>
-                    )}
                     <div className="grid grid-cols-5 gap-1 text-center text-[8.5px]">
                       {Object.entries(RANK_REWARD_RANGES).map(([rank, [lo, hi]]) => (
                         <div key={rank} className="bg-[#efe3c6] rounded px-1 py-0.5 border border-[#d4c4a6]/80">
@@ -3163,9 +3558,85 @@ function GameApp() {
           </div>
         )}
 
-        {screen === "REPORT" && (
-          <div className="flex-1 flex flex-col p-4 overflow-y-auto" onClick={() => setRevealedCount(reportRows.length)}>
-            <h2 className="font-serif font-black text-lg text-[#b88a3b] border-b border-[#3f3126] pb-2 mb-2">第{day}日・業務報告（収支控え）</h2>
+        {screen === "REPORT" && (() => {
+          const runningCardNet = reportRows.slice(0, revealedCount).reduce((sum, r) => sum + (r.net || 0), 0);
+          const headerNet = reportSummaryReady ? reportAnimNet : runningCardNet;
+          return (
+          <div className="flex-1 flex flex-col p-4 overflow-y-auto relative" onClick={!reportAnimDone ? skipReportAnim : undefined}>
+            <style>{`
+              @keyframes repCardIn {
+                0% { transform: translateY(14px) scale(0.95); opacity: 0; }
+                70% { transform: translateY(-2px) scale(1.012); opacity: 1; }
+                100% { transform: translateY(0) scale(1); opacity: 1; }
+              }
+              @keyframes repStampSlam {
+                0% { transform: scale(2.35) rotate(-18deg); opacity: 0; }
+                62% { transform: scale(0.9) rotate(4deg); opacity: 1; }
+                82% { transform: scale(1.08) rotate(-2deg); opacity: 1; }
+                100% { transform: scale(1) rotate(0deg); opacity: 1; }
+              }
+              @keyframes repFailShake {
+                0%, 100% { transform: translateX(0); }
+                18% { transform: translateX(-5px) rotate(-0.6deg); }
+                38% { transform: translateX(5px) rotate(0.6deg); }
+                58% { transform: translateX(-3px); }
+                78% { transform: translateX(2px); }
+              }
+              @keyframes repShimmer {
+                0% { transform: translateX(-130%) skewX(-20deg); opacity: 0; }
+                20% { opacity: 0.7; }
+                80% { opacity: 0.45; }
+                100% { transform: translateX(240%) skewX(-20deg); opacity: 0; }
+              }
+              @keyframes repSpark {
+                0% { transform: translate(0, 0) scale(1.1); opacity: 1; }
+                100% { transform: translate(var(--sx), var(--sy)) scale(0); opacity: 0; }
+              }
+              @keyframes repPop {
+                0% { transform: scale(0.72) translateY(6px); opacity: 0; }
+                68% { transform: scale(1.07) translateY(-1px); opacity: 1; }
+                100% { transform: scale(1) translateY(0); opacity: 1; }
+              }
+              @keyframes repTickerBump {
+                0% { transform: scale(1.26); }
+                100% { transform: scale(1); }
+              }
+            `}</style>
+
+            <div className="flex items-center justify-between gap-2 border-b border-[#3f3126] pb-2 mb-2 shrink-0">
+              <div className="min-w-0">
+                <h2 className="font-serif font-black text-lg text-[#b88a3b] leading-tight">第{day}日・業務報告（収支控え）</h2>
+                {!reportAnimDone && (
+                  <div className="text-[9px] text-[#a69278] mt-0.5">タップで演出スキップ</div>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {daySummary?.isPerfect && reportBonusCount > 0 && (
+                  <span
+                    className="px-2 py-0.5 rounded-md bg-gradient-to-r from-[#b88a3b] to-[#facc15] text-[#1d1815] text-[9.5px] font-black shadow-[0_0_12px_rgba(250,204,21,0.5)]"
+                    style={{ animation: "repPop 0.3s ease-out forwards" }}
+                  >
+                    ★ 満点営業
+                  </span>
+                )}
+                <div
+                  key={`tick-${revealedCount}-${reportSummaryReady ? "f" : "r"}`}
+                  className={`px-2 py-1 rounded-lg border text-right tabular-nums ${
+                    headerNet > 0
+                      ? "bg-[#133336] border-[#2dd4bf]/70 text-[#5eead4]"
+                      : headerNet < 0
+                      ? "bg-[#3c1518] border-[#f87171]/70 text-[#fca5a5]"
+                      : "bg-[#211914] border-[#5a4637] text-[#cbb899]"
+                  }`}
+                  style={{ animation: "repTickerBump 0.24s ease-out" }}
+                >
+                  <div className="text-[7.5px] font-bold opacity-80 leading-none">{reportSummaryReady ? "本日最終" : "途中計"}</div>
+                  <div className="text-xs font-black leading-tight">
+                    {headerNet >= 0 ? `+${headerNet}G` : `${headerNet}G`}
+                  </div>
+                </div>
+              </div>
+            </div>
 
             {eveningStory && (
               <div className="mb-2 p-2.5 rounded-xl bg-[#211914] border border-[#b88a3b]/40 flex items-center gap-2.5">
@@ -3177,10 +3648,13 @@ function GameApp() {
               </div>
             )}
 
-            <div className={`mb-2 p-2.5 rounded-xl border ${deltaEye > 0 ? "bg-[#8e2a2b]/25 border-[#8e2a2b]" : deltaEye < 0 ? "bg-[#1e4a50]/40 border-[#14b8a6]" : "bg-[#2b2019] border-[#3f3126]"}`}>
+            <div className={`mb-2 p-2.5 rounded-xl border transition-all ${deltaEye > 0 ? "bg-[#8e2a2b]/25 border-[#8e2a2b] shadow-[0_0_12px_rgba(142,42,43,0.35)]" : deltaEye < 0 ? "bg-[#1e4a50]/40 border-[#14b8a6] shadow-[0_0_12px_rgba(20,184,166,0.28)]" : "bg-[#2b2019] border-[#3f3126]"}`}>
               <div className="flex items-center justify-between text-xs font-black mb-0.5">
                 <span>本部の目の変動</span>
-                <span className={deltaEye > 0 ? "text-[#f87171]" : deltaEye < 0 ? "text-[#2dd4bf]" : "text-[#b88a3b]"}>
+                <span
+                  className={deltaEye > 0 ? "text-[#f87171]" : deltaEye < 0 ? "text-[#2dd4bf]" : "text-[#b88a3b]"}
+                  style={deltaEye !== 0 ? { animation: "repPop 0.35s ease-out" } : undefined}
+                >
                   {deltaEye > 0 ? "▲ 目をつけられる " : deltaEye < 0 ? "▼ 監視が緩む " : ""}{eyeBefore} → {eye}
                 </span>
               </div>
@@ -3199,26 +3673,68 @@ function GameApp() {
               )}
             </div>
 
-            {revealedCount >= reportRows.length && dayBonuses.length > 0 && (
+            {revealedCount >= reportRows.length && reportBonusCount > 0 && (
               <div className="mb-2 space-y-1">
-                {dayBonuses.map((b, i) => (
-                  <div key={i} className="px-2.5 py-1.5 rounded-xl bg-[#b88a3b] text-[#1d1815] text-center font-serif font-black text-xs border border-[#f5ecd7]">★ {b} ★</div>
-                ))}
+                {dayBonuses.slice(0, reportBonusCount).map((b, i) => {
+                  const isPenBonus = b.includes("信用印 -1");
+                  return (
+                    <div
+                      key={i}
+                      className={`relative overflow-hidden px-2.5 py-1.5 rounded-xl text-center font-serif font-black text-xs border shadow-md ${
+                        isPenBonus
+                          ? "bg-[#5c1618] text-[#fde68a] border-[#f87171]"
+                          : "bg-gradient-to-r from-[#a67628] via-[#d4a64a] to-[#b88a3b] text-[#1d1815] border-[#fff7dc] shadow-[0_0_16px_rgba(250,204,21,0.42)]"
+                      }`}
+                      style={{ animation: "repPop 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards" }}
+                    >
+                      {!isPenBonus && (
+                        <span
+                          className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/70 to-transparent"
+                          style={{ animation: "repShimmer 0.9s ease-out forwards" }}
+                        />
+                      )}
+                      <span className="relative z-10">{isPenBonus ? `⚠ ${b}` : `★ ${b} ★`}</span>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
-            {revealedCount >= reportRows.length && daySummary && (
-              <div className={`mb-2 p-2.5 rounded-xl border text-[10.5px] font-bold space-y-1 ${daySummary.shortfall > 0 ? "bg-[#8e2a2b]/25 border-[#8e2a2b]" : "bg-[#211914] border-[#5a4637]"}`}>
+            {reportSummaryReady && daySummary && (
+              <div
+                className={`mb-2 p-2.5 rounded-xl border-2 text-[10.5px] font-bold space-y-1 relative overflow-hidden transition-shadow ${
+                  daySummary.shortfall > 0
+                    ? "bg-[#8e2a2b]/25 border-[#f87171] shadow-[0_0_16px_rgba(248,113,113,0.35)]"
+                    : reportAnimDone && daySummary.dayNet >= 60
+                    ? "bg-[#1a1511] border-[#d4a64a] shadow-[0_0_18px_rgba(212,166,74,0.32)]"
+                    : "bg-[#211914] border-[#5a4637]"
+                }`}
+                style={{ animation: daySummary.shortfall > 0 ? "repFailShake 0.34s ease-out" : "repPop 0.28s ease-out" }}
+              >
+                {reportAnimDone && daySummary.dayNet >= 60 && daySummary.shortfall === 0 && (
+                  <span
+                    className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-[#fde047]/25 to-transparent"
+                    style={{ animation: "repShimmer 1.0s ease-out forwards" }}
+                  />
+                )}
                 {daySummary.upkeep > 0 && (
                   <div className="flex items-center justify-between text-[#e6c786]">
                     <span>本部納付金（第{day}日・窓口運営費）</span>
-                    <span className="font-black">-{daySummary.upkeep}G</span>
+                    <span className="font-black tabular-nums">-{daySummary.upkeep}G</span>
                   </div>
                 )}
                 <div className="flex items-center justify-between pt-1 border-t border-[#3f3126] text-xs font-black">
-                  <span className="text-[#cbb899]">締切精算（残高 {daySummary.endGold}G）</span>
-                  <span className={daySummary.dayNet < 0 ? "text-[#f87171]" : "text-[#5eead4]"}>
-                    {daySummary.dayNet >= 0 ? `+${daySummary.dayNet}G` : `${daySummary.dayNet}G`}
+                  <span className="text-[#cbb899] tabular-nums">
+                    締切精算（残高{" "}
+                    <span className="text-[#a69278] text-[10px]">{daySummary.startGold ?? daySummary.endGold}G → </span>
+                    <span className={daySummary.shortfall > 0 ? "text-[#fca5a5]" : "text-[#fde68a]"}>{reportAnimGold}G</span>
+                    ）
+                  </span>
+                  <span
+                    className={`text-sm font-serif tabular-nums ${reportAnimNet < 0 ? "text-[#f87171]" : reportAnimNet >= 60 ? "text-[#fde047] drop-shadow-[0_0_6px_rgba(250,204,21,0.65)]" : "text-[#5eead4]"}`}
+                    style={reportAnimDone ? { animation: "repTickerBump 0.28s ease-out" } : undefined}
+                  >
+                    {reportAnimNet >= 0 ? `+${reportAnimNet}G` : `${reportAnimNet}G`}
                   </span>
                 </div>
                 {daySummary.shortfall > 0 && (
@@ -3230,39 +3746,108 @@ function GameApp() {
             )}
 
             <div className="space-y-2 mb-3">
-              {reportRows.slice(0, revealedCount).map((r) => (
-                <div key={r.q.id} className="paper-grain text-[#2e231c] rounded-xl p-2.5 border border-[#c8b89b]" style={{ animation: "reportDrop 0.22s ease-out" }}>
-                  <div className="flex items-center justify-between mb-0.5">
+              {reportRows.slice(0, revealedCount).map((r) => {
+                const isFail = r.stamp.includes("失敗") || r.stamp === "空振り" || r.stamp === "契約違反";
+                const isBigWin = r.stamp === "大成功" || r.stamp === "隠れ報奨";
+                const isTacticalWin = r.stamp === "陽動却下" || r.stamp === "陽動回避" || r.stamp === "査察通報";
+                const hasCelebrate = isBigWin || Boolean(r.promotions?.length) || Boolean(r.rareNewlyCleared);
+                return (
+                <div
+                  key={r.q.id}
+                  className={`paper-grain text-[#2e231c] rounded-xl p-2.5 border relative overflow-hidden ${
+                    isFail
+                      ? "border-[#8e2a2b] ring-1 ring-[#8e2a2b]/45"
+                      : hasCelebrate
+                      ? "border-[#b88a3b] ring-1 ring-[#facc15]/55 shadow-[0_0_16px_rgba(212,166,74,0.3)]"
+                      : isTacticalWin
+                      ? "border-[#1e4a50]/75 shadow-sm"
+                      : "border-[#c8b89b]"
+                  }`}
+                  style={{
+                    animation: isFail
+                      ? "repCardIn 0.22s ease-out, repFailShake 0.34s ease-out 0.08s"
+                      : "repCardIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards",
+                  }}
+                >
+                  {hasCelebrate && (
+                    <span
+                      className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-[#fff8dc]/75 to-transparent z-10"
+                      style={{ animation: "repShimmer 0.85s ease-out 0.1s forwards" }}
+                    />
+                  )}
+                  <div className="flex items-center justify-between mb-0.5 relative z-10">
                     <span className="text-[10px] font-bold text-[#6e5844]">{r.advs.length ? r.advs.map((a) => `${a.name}(${a.rank})`).join("・") : r.stamp === "査察通報" ? "査察局へ引渡" : "見送り"}</span>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-black ${
-                      r.stamp.includes("失敗") || r.stamp === "空振り" || r.stamp === "契約違反"
-                        ? "bg-[#8e2a2b] text-[#f5ecd7]"
-                        : r.stamp === "査察通報"
-                        ? "bg-[#1e4a50] border border-[#2dd4bf]/70 text-[#5eead4]"
-                        : r.stamp === "隠れ報奨"
-                        ? "bg-[#1e4a50] border border-[#b88a3b] text-[#f2d086]"
-                        : r.stamp === "陽動却下" || r.stamp === "陽動回避"
-                        ? "bg-[#b88a3b] text-[#1d1815]"
-                        : r.stamp === "見送り"
-                        ? "bg-[#6e5844] text-[#f5ecd7]"
-                        : "bg-[#1e4a50] text-[#f5ecd7]"
-                    }`}>{r.stamp}</span>
+                    <div className="relative flex items-center gap-1 shrink-0">
+                      {r.isUpset && (
+                        <span
+                          className="px-1.5 py-0.5 rounded bg-gradient-to-r from-[#b88a3b] to-[#facc15] text-[#1d1815] text-[8.5px] font-black shadow-sm"
+                          style={{ animation: "repPop 0.32s ease-out 0.12s both" }}
+                        >
+                          ★ 信頼上振れ
+                        </span>
+                      )}
+                      {(isBigWin || isTacticalWin) && (
+                        <span className="pointer-events-none absolute right-4 top-2 overflow-visible">
+                          {Array.from({ length: 8 }).map((_, si) => {
+                            const ang = (Math.PI * 2 * si) / 8;
+                            const dist = 20 + (si % 2) * 10;
+                            const col = isBigWin ? (si % 2 === 0 ? "#facc15" : "#d97706") : "#2dd4bf";
+                            return (
+                              <span
+                                key={si}
+                                className="absolute w-1.5 h-1.5 rounded-full"
+                                style={{
+                                  backgroundColor: col,
+                                  "--sx": `${Math.cos(ang) * dist}px`,
+                                  "--sy": `${Math.sin(ang) * dist}px`,
+                                  animation: "repSpark 0.52s ease-out 0.08s forwards",
+                                }}
+                              />
+                            );
+                          })}
+                        </span>
+                      )}
+                      <span
+                        className={`px-2 py-0.5 rounded text-[10px] font-black shadow-sm ${
+                          isFail
+                            ? "bg-[#8e2a2b] text-[#f5ecd7]"
+                            : r.stamp === "査察通報"
+                            ? "bg-[#1e4a50] border border-[#2dd4bf]/70 text-[#5eead4]"
+                            : r.stamp === "隠れ報奨"
+                            ? "bg-gradient-to-r from-[#1e4a50] to-[#256d49] border border-[#facc15] text-[#fde68a]"
+                            : r.stamp === "大成功"
+                            ? "bg-gradient-to-r from-[#1e4a50] via-[#256d49] to-[#b88a3b] text-[#fffbeb] border border-[#facc15]/80"
+                            : r.stamp === "陽動却下" || r.stamp === "陽動回避"
+                            ? "bg-[#b88a3b] text-[#1d1815]"
+                            : r.stamp === "見送り"
+                            ? "bg-[#6e5844] text-[#f5ecd7]"
+                            : "bg-[#1e4a50] text-[#f5ecd7]"
+                        }`}
+                        style={{ animation: "repStampSlam 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards" }}
+                      >
+                        {r.stamp}
+                      </span>
+                    </div>
                   </div>
-                  <div className="font-serif font-black text-xs mb-0.5 flex items-center justify-between gap-1.5">
+                  <div className="font-serif font-black text-xs mb-0.5 flex items-center justify-between gap-1.5 relative z-10">
                     <span className="truncate">{r.q.title}</span>
                     {r.rareNewlyCleared && (
-                      <span className="px-1.5 py-0.5 rounded bg-[#b88a3b] text-[#1d1815] text-[8.5px] font-black shrink-0">
+                      <span
+                        className="px-1.5 py-0.5 rounded bg-gradient-to-r from-[#b88a3b] to-[#facc15] text-[#1d1815] text-[8.5px] font-black shrink-0 shadow-sm"
+                        style={{ animation: "repPop 0.32s ease-out 0.14s both" }}
+                      >
                         ★ 図鑑新規登録
                       </span>
                     )}
                   </div>
-                  <p className="text-[10.5px] leading-snug text-[#4a372a]">{r.note}</p>
+                  <p className="text-[10.5px] leading-snug text-[#4a372a] relative z-10">{r.note}</p>
                   {((r.promotions && r.promotions.length > 0) || (r.newlyRevealedTraits && r.newlyRevealedTraits.length > 0)) && (
-                    <div className="mt-1.5 flex flex-wrap gap-1">
+                    <div className="mt-1.5 flex flex-wrap gap-1 relative z-10">
                       {(r.promotions || []).map((p, pi) => (
                         <span
                           key={`promo-${pi}`}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#2e231c] border border-[#d4a64a] text-[#fde68a] text-[9.5px] font-black shadow-sm"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gradient-to-r from-[#2e231c] to-[#4a3525] border border-[#facc15] text-[#fde68a] text-[9.5px] font-black shadow-[0_0_10px_rgba(250,204,21,0.38)]"
+                          style={{ animation: `repPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) ${0.15 + pi * 0.08}s both` }}
                         >
                           <span>★ 昇格！ {p.name}</span>
                           <span className={`px-1 rounded text-[8.5px] ${(RANK_STYLES[p.fromRank] || RANK_STYLES.E).paper}`}>{p.fromRank}</span>
@@ -3275,24 +3860,42 @@ function GameApp() {
                         <span
                           key={`trait-${ti}`}
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#1e4a50]/15 border border-[#1e4a50]/45 text-[#1e4a50] text-[9px] font-black"
+                          style={{ animation: `repPop 0.3s ease-out ${0.18 + ti * 0.08}s both` }}
                         >
                           <span>信頼到達：{nt.name}の特性【{nt.label}】が判明</span>
                         </span>
                       ))}
                     </div>
                   )}
-                  <div className="mt-1.5 pt-1 border-t border-[#d4c4a6] text-[10px] space-y-0.5 font-bold">
+                  <div className="mt-1.5 pt-1 border-t border-[#d4c4a6] text-[10px] space-y-0.5 font-bold relative z-10">
                     <div className="flex justify-between"><span>{r.payLine}</span>{r.feeLine && <span className="text-[#6e5844]">{r.feeLine}</span>}</div>
-                    <div className={`text-right font-black text-xs ${r.net < 0 ? "text-[#8e2a2b]" : "text-[#1e4a50]"}`}>窓口収支 {r.net >= 0 ? `+${r.net}G` : `${r.net}G`}</div>
+                    <div
+                      className={`text-right font-black text-xs tabular-nums ${
+                        r.net < 0 ? "text-[#8e2a2b]" : r.net >= 60 ? "text-[#0f5132]" : "text-[#1e4a50]"
+                      }`}
+                      style={r.net !== 0 ? { animation: "repTickerBump 0.28s ease-out 0.1s both" } : undefined}
+                    >
+                      窓口収支{" "}
+                      <span className={r.net >= 60 ? "px-1.5 py-0.5 rounded bg-[#256d49]/15 border border-[#256d49]/40" : ""}>
+                        {r.net >= 0 ? `+${r.net}G` : `${r.net}G`}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
-            <button onClick={afterReport} className="mt-auto w-full min-h-[44px] rounded-xl bg-[#8e2a2b] border-2 border-[#b88a3b] font-serif font-black text-sm">
-              {credit <= 0 ? "結果を見る" : day >= maxDays ? "結末へ進む" : "次の日へ進む"}
+            <button
+              onClick={(e) => { e.stopPropagation(); afterReport(); }}
+              className={`mt-auto w-full min-h-[44px] rounded-xl bg-[#8e2a2b] border-2 border-[#b88a3b] font-serif font-black text-sm transition ${
+                reportAnimDone ? "shadow-[0_0_14px_rgba(184,138,59,0.45)] active:scale-98" : "opacity-80"
+              }`}
+            >
+              {credit <= 0 ? "結果を見る" : day >= maxDays ? "総合査定へ進む" : "次の日へ進む"}
             </button>
           </div>
-        )}
+          );
+        })()}
 
         {screen === "RELIC_PICK" && (
           <div className="flex-1 flex flex-col justify-center p-4">
@@ -3312,6 +3915,19 @@ function GameApp() {
               </div>
             </div>
           </div>
+        )}
+
+        {screen === "RESULT" && (
+          <ResultScreen
+            result={finalResult}
+            AnimatedChloe={AnimatedChloe}
+            CedricPortrait={CedricPortrait}
+            Icon={Icon}
+            RANK_STYLES={RANK_STYLES}
+            ENDING_CATS={ENDING_CATS}
+            foley={foley}
+            onSelectEnding={(endId) => triggerEnding(endId, Boolean(finalResult?.cleared))}
+          />
         )}
 
         {screen === "ENDING" && (
