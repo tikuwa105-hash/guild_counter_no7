@@ -1534,16 +1534,16 @@ function GameApp() {
       } else if (isHazardOnly) {
         sayLine(
           "think",
-          `書き漏れを拾ったな。${anom.memo}。他に不備がなければ【検分完了】で審査を締めろ。`,
-          `ちゃんと読み取ったわね、タグの書き漏れよ。${anom.memo}。他に違和感がないか見渡して、よければ【検分完了】を押しなさい。`,
+          `書き漏れを拾ったな。${anom.memo}。他に不備がなければ【検分を終える】で審査を締めろ。`,
+          `ちゃんと読み取ったわね、タグの書き漏れよ。${anom.memo}。他に違和感がないか見渡して、よければ【検分を終える】を押しなさい。`,
           "smug",
           false
         );
       } else {
         sayLine(
           "soft",
-          `押さえたぞ。${anom.memo}。まだ見落としがないか一通り見渡して、良ければ【検分完了】だ。`,
-          `よく見抜いたわね。${anom.memo}。他にも怪しい所がないか確かめて、これで全部と思ったら【検分完了】を押しなさい。`,
+          `押さえたぞ。${anom.memo}。まだ見落としがないか一通り見渡して、良ければ【検分を終える】だ。`,
+          `よく見抜いたわね。${anom.memo}。他にも怪しい所がないか確かめて、これで全部と思ったら【検分を終える】を押しなさい。`,
           "smug",
           false
         );
@@ -3611,14 +3611,14 @@ function GameApp() {
                             ? "書類不備なし・危険確認済"
                             : "書類不備なし"
                           : activeQuest.foundZones.length > 0
-                          ? `検分中（${activeQuest.foundZones.length}件発見・他になければ検分完了）`
+                          ? `検分中（${activeQuest.foundZones.length}件発見・他になければ「検分を終える」）`
                           : canInspectDirectly && (day === 1 || isTut)
-                          ? "未検分：怪しい箇所をタップ／問題なければ検分完了"
+                          ? "未検分：怪しい箇所をタップ／問題なければ「検分を終える」"
                           : "未検分"}
                       </span>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
-                      <button type="button" onClick={() => { if (isTut && activeTut && activeTut.target !== "rules_btn") return blockTutOffTarget(); foley.paperFlip(); setRulesOpen(true); if (isTut && tutStep === 2) advanceTutStep(3, "normal"); }} className={`px-1.5 py-0.5 rounded bg-[#2e231c]/[0.05] hover:bg-[#2e231c]/[0.1] border border-[#2e231c]/20 text-[#1e4a50] text-[8.5px] font-black ${activeTut?.target === "rules_btn" ? tutGuideRing : ""}`}>？ 基準</button>
+                      <button type="button" onClick={() => { if (isTut && activeTut && activeTut.target !== "rules_btn") return blockTutOffTarget(); foley.paperFlip(); setRulesOpen(true); if (isTut && tutStep === 2) advanceTutStep(3, "normal"); }} className={`px-1.5 py-0.5 rounded bg-[#efe3c6] hover:bg-[#e5d5b3] border border-[#b88a3b]/70 text-[#1e4a50] text-[8.5px] font-black shadow-sm ${activeTut?.target === "rules_btn" ? tutBtnGuideRing : ""}`}>？ 基準</button>
                       {(() => {
                         const dispRank = activeQuest.baitRevealed ? activeQuest.trueBaitRank : activeQuest.rank;
                         const rStyle = RANK_STYLES[dispRank] || RANK_STYLES.E;
@@ -3716,9 +3716,10 @@ function GameApp() {
                           type="button"
                           onClick={actCompleteInspection}
                           title="これ以上の偽造・隠れ危険の見落としがないと確信したら押す（全箇所確認済みならAP0で検分済／見落としがあれば直接検分終了）"
-                          className="px-2.5 py-1 rounded-md border-[1.5px] border-[#1e4a50] bg-[#1e4a50]/10 hover:bg-[#1e4a50] hover:text-[#f5ecd7] text-[#1e4a50] text-[11px] leading-tight font-black shadow-sm active:scale-95 transition"
+                          className="px-2.5 py-1 rounded-lg bg-[#256d49] hover:bg-[#1d5639] text-[#f5ecd7] border border-[#194b32] border-b-2 text-[11px] leading-tight font-black shadow-sm inline-flex items-center gap-1 active:scale-95 transition"
                         >
-                          検分完了
+                          <Icon name="check" className="w-3 h-3 text-[#a7f3d0] shrink-0" />
+                          <span>検分を終える</span>
                         </button>
                       )}
                       {(activeQuest.reqRevealed || activeQuest.inspected || hasContractClip) && activeQuest.dispatchReq && (() => {
@@ -3864,13 +3865,13 @@ function GameApp() {
                       <div className="text-[10px] font-black flex items-center justify-center gap-0.5"><span>{activeQuest.preppedTag ? "手配済" : "事前手配"}</span>{!activeQuest.preppedTag && <Icon name={ap > 0 ? "apDiamond" : "apDiamondHollow"} className="w-2.5 h-2.5 text-[#5eead4]" />}</div>
                       <div className="text-[7.5px] opacity-80">{activeQuest.preppedTag ? `${DANGER_TAGS[activeQuest.preppedTag]?.label}を消去済` : nextPrepTag ? `「${DANGER_TAGS[nextPrepTag]?.label}」消去` : "危険1つ消去"}</div>
                     </button>
-                    <button onClick={() => { if (isTut && activeTut && activeTut.target !== "supply_btn") return blockTutOffTarget(); foley.paperFlip(); setSupplyOpen(true); setTonicOpen(false); if (isTut && tutStep === 15) advanceTutStep(16, "smug"); }} disabled={activeQuest.declined || (isTut && activeTut?.target !== "supply_btn")} className={`py-1 rounded-lg bg-[#2e231c]/[0.06] hover:bg-[#2e231c]/[0.11] text-[#2e231c] border border-[#b88a3b] ${activeTut?.target === "supply_btn" ? `opacity-100 ${tutBtnGuideRing}` : "disabled:opacity-40"} text-center transition`}>
-                      <div className="text-[10px] font-black flex items-center justify-center gap-1"><Icon name="coin" className="w-[14px] h-[14px] text-[#b88a3b] shrink-0" /><span>支給品 {suppliesToday.length}/{maxSuppliesPerDay}</span></div>
-                      <div className="text-[7.5px] opacity-80">資金で備える</div>
+                    <button onClick={() => { if (isTut && activeTut && activeTut.target !== "supply_btn") return blockTutOffTarget(); foley.paperFlip(); setSupplyOpen(true); setTonicOpen(false); if (isTut && tutStep === 15) advanceTutStep(16, "smug"); }} disabled={activeQuest.declined || (isTut && activeTut?.target !== "supply_btn")} className={`py-1 rounded-lg bg-[#c99b49] hover:bg-[#b88a3b] text-[#1d1815] border border-[#8f6823] shadow-sm ${activeTut?.target === "supply_btn" ? `opacity-100 ${tutBtnGuideRing}` : "disabled:opacity-40"} text-center transition`}>
+                      <div className="text-[10px] font-black flex items-center justify-center gap-1"><Icon name="coin" className="w-[14px] h-[14px] text-[#2e231c] shrink-0" /><span>支給品 {suppliesToday.length}/{maxSuppliesPerDay}</span></div>
+                      <div className="text-[7.5px] opacity-85">資金で備える</div>
                     </button>
-                    <button onClick={toggleDecline} className={`py-1 rounded-lg border text-center transition ${activeTut?.target === "decline" && selIdx === 1 ? tutGuideRing : ""} ${activeQuest.declined ? "bg-[#2e231c] text-[#f5ecd7] border-[#2e231c]" : "bg-[#8e2a2b]/[0.06] hover:bg-[#8e2a2b]/[0.12] text-[#8e2a2b] border-[#8e2a2b]"}`}>
+                    <button onClick={toggleDecline} className={`py-1 rounded-lg border shadow-sm text-center transition ${activeTut?.target === "decline" && selIdx === 1 ? `opacity-100 ${tutBtnGuideRing}` : ""} ${activeQuest.declined ? "bg-[#2e231c] hover:bg-[#3f3126] text-[#f5ecd7] border-[#181310]" : "bg-[#8e2a2b] hover:bg-[#782122] text-[#f5ecd7] border-[#6b1a1b]"}`}>
                       <div className="text-[10px] font-black">{activeQuest.declined ? "取消" : "断る"}</div>
-                      <div className="text-[7.5px] opacity-80">{activeQuest.declined ? "戻す" : "この依頼"}</div>
+                      <div className="text-[7.5px] opacity-85">{activeQuest.declined ? "戻す" : "この依頼"}</div>
                     </button>
                   </div>
                 </article>
