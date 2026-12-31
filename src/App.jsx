@@ -1380,11 +1380,12 @@ function GameApp() {
         if (i === fakeIdx) {
           const nextFound = q.foundZones.includes("header_stamp") ? q.foundZones : [...q.foundZones, "header_stamp"];
           const allKeys = Object.keys(q.anomalies || {});
-          const allFound = allKeys.length > 0 && allKeys.every((k) => nextFound.includes(k));
+          const allFound = isTut && allKeys.length > 0 && allKeys.every((k) => nextFound.includes(k));
           return {
             ...q, serialDupResolved: true, foundZones: nextFound, shadyRevealed: true,
             shadyMemo: q.anomalies?.header_stamp?.memo || q.shadyMemo,
-            inspected: allFound, inspectedStamp: allFound ? "found" : q.inspectedStamp,
+            inspected: allFound ? true : q.inspected,
+            inspectedStamp: allFound ? "found" : q.inspectedStamp,
           };
         }
         return q;
@@ -1473,11 +1474,12 @@ function GameApp() {
       const nextFound = [...activeQuest.foundZones, zoneKey];
       const allKeys = Object.keys(activeQuest.anomalies || {});
       const allFound = allKeys.every((k) => nextFound.includes(k));
-      setFreshMark({ questId: activeQuest.id, zone: zoneKey, stamp: allFound });
+      const autoComplete = isTut && allFound;
+      setFreshMark({ questId: activeQuest.id, zone: zoneKey, stamp: autoComplete });
       const nextTags = isHazardOnly ? Array.from(new Set([...activeQuest.revealedTags, ...anom.tags])) : activeQuest.revealedTags;
       const nextShady = activeQuest.shadyRevealed || anom.kind === "shady" || isContra || isBaitZoneHit;
       const nextMemo = anom.kind === "shady" || isContra || isBaitZoneHit ? anom.memo : activeQuest.shadyMemo;
-      const revealBait = activeQuest.baitRevealed || (activeQuest.isBait && (isBaitZoneHit || allFound));
+      const revealBait = activeQuest.baitRevealed || (activeQuest.isBait && isBaitZoneHit);
       const resolvedDup = zoneKey === "header_stamp" && activeQuest.serialDupRole === "fake";
       const hasShadyOrBait = activeQuest.isShady || activeQuest.isBait;
       const doneStamp = revealBait ? (isBoost ? "boost" : "bait") : hasShadyOrBait ? "found" : "hazard";
@@ -1491,8 +1493,8 @@ function GameApp() {
         baitRevealed: revealBait,
         serialDupResolved: resolvedDup ? true : activeQuest.serialDupResolved,
         reqRevealed: activeQuest.reqRevealed || (zoneKey === "body" && Boolean(activeQuest.dispatchReq)),
-        inspected: allFound,
-        inspectedStamp: allFound ? doneStamp : activeQuest.inspectedStamp,
+        inspected: autoComplete ? true : activeQuest.inspected,
+        inspectedStamp: autoComplete ? doneStamp : activeQuest.inspectedStamp,
       };
 
       setQuests((prev) => prev.map((q, i) => {
@@ -1530,13 +1532,21 @@ function GameApp() {
       } else if (zoneKey === "seal" && anom.sealVariant && SEAL_ANOMALIES[anom.sealVariant]) {
         sayLine("warn", `封蝋に引っかかる点がある。${anom.memo}。`, SEAL_ANOMALIES[anom.sealVariant].praise, "soft", false);
       } else if (isHazardOnly) {
-        const extraHint = !allFound ? " ……ついでに書類の別の箇所も念のため見ておけ。" : "";
-        const extraHintC = !allFound ? " ……ついでに書類の別の箇所も念のため見ておきなさい。" : "";
-        sayLine("think", `書き漏れを拾ったな。${anom.memo}${extraHint}`, `ちゃんと読み取ったわね、タグの書き漏れよ。${anom.memo}${extraHintC}`, "smug", false);
-      } else if (allFound) {
-        sayLine("soft", `押さえたぞ。${anom.memo}。無駄足を踏まずに済む。`, `よく見抜いたわね。${anom.memo}。余計な手間をかけずに済んだわ。`, "soft", false);
+        sayLine(
+          "think",
+          `書き漏れを拾ったな。${anom.memo}。他に不備がなければ【検了印】で審査を締めろ。`,
+          `ちゃんと読み取ったわね、タグの書き漏れよ。${anom.memo}。他に違和感がないか見渡して、よければ【検了印】を押しなさい。`,
+          "smug",
+          false
+        );
       } else {
-        sayLine("think", `悪くない。${anom.memo}。……まだ別の箇所にも引っかかりがあるな。`, `目が利くじゃない。${anom.memo}。……まだ別の箇所にも気になるところがありそうね。`, "smug", false);
+        sayLine(
+          "soft",
+          `押さえたぞ。${anom.memo}。まだ見落としがないか一通り見渡して、良ければ【検了印】だ。`,
+          `よく見抜いたわね。${anom.memo}。他にも怪しい所がないか確かめて、これで全部と思ったら【検了印】を押しなさい。`,
+          "smug",
+          false
+        );
       }
       if (isTut && tutStep === 4 && selIdx === 1 && zoneKey === "header_stamp") advanceTutStep(5, "smug");
       if (isTut && tutStep === 5 && selIdx === 1 && zoneKey === "seal") advanceTutStep(6, "soft");
@@ -1566,55 +1576,93 @@ function GameApp() {
     }
   };
 
-  const actDeclareClean = (e) => {
+  const actCompleteInspection = (e) => {
     if (e && e.currentTarget && typeof e.currentTarget.blur === "function") e.currentTarget.blur();
     if (isTut || !activeQuest || activeQuest.inspected || activeQuest.declined) return;
     if ((activeQuest.missCount || 0) >= 1) return;
-    if (activeQuest.foundZones.length > 0) return;
 
-    const anomKeys = Object.keys(activeQuest.anomalies || {});
-    const isTrulyClean =
-      anomKeys.length === 0 &&
-      !activeQuest.isShady &&
-      !activeQuest.isBait &&
-      !(activeQuest.tags && activeQuest.tags.length > 0);
+    const allAnomKeys = Object.keys(activeQuest.anomalies || {});
+    const remainingKeys = allAnomKeys.filter((k) => !activeQuest.foundZones.includes(k));
+    const unrevealedTags = (activeQuest.tags || []).filter((t) => !(activeQuest.revealedTags || []).includes(t));
+    const hasUnresolved = remainingKeys.length > 0 || unrevealedTags.length > 0;
 
-    if (isTrulyClean) {
-      const nextChain = keenChain + 1;
-      setKeenChain(nextChain);
-      const chainTag = nextChain >= 5 ? ` ★${nextChain}連！` : nextChain >= 2 ? `（${nextChain}連）` : "";
-      const magBonus = relics.includes("magnifier") && magnifierHitsRef.current < 3;
-      if (magBonus) magnifierHitsRef.current += 1;
+    if (!hasUnresolved) {
+      const isNoAnomalyCard = allAnomKeys.length === 0 && !activeQuest.isShady && !activeQuest.isBait;
+      const isBoost = activeQuest.isBait && activeQuest.baitType === "boost";
+      const doneStamp = activeQuest.isBait
+        ? (isBoost ? "boost" : "bait")
+        : activeQuest.isShady
+        ? "found"
+        : (activeQuest.tags && activeQuest.tags.length > 0)
+        ? "hazard"
+        : "clean";
+
+      let nextChain = keenChain;
+      let magBonus = false;
+      if (isNoAnomalyCard) {
+        nextChain = keenChain + 1;
+        setKeenChain(nextChain);
+        magBonus = relics.includes("magnifier") && magnifierHitsRef.current < 3;
+        if (magBonus) magnifierHitsRef.current += 1;
+        setKeenHitsToday((c) => c + 1);
+        setStats((s) => ({ ...s, keenTotal: s.keenTotal + 1 }));
+        if (magBonus) {
+          setGold((g) => g + 10);
+          setNetRevenue((r) => r + 10);
+          foley.coinClink();
+        }
+      }
+
+      const chainTag = isNoAnomalyCard ? (nextChain >= 5 ? ` ★${nextChain}連！` : nextChain >= 2 ? `（${nextChain}連）` : "") : "";
       const magSuffix = magBonus ? "（拡大鏡+10G）" : "";
+      const burstColor = doneStamp === "found" ? "#8e2a2b" : doneStamp === "bait" ? "#b88a3b" : "#1e4a50";
 
-      foley.cleanApprove(nextChain);
+      foley.cleanApprove(Math.max(1, nextChain));
       triggerPaperPulse();
-      fireBurst("#1e4a50", "32%", "72%");
-      showFloat(`異常なし確定！${magSuffix}${chainTag}`, "#5eead4");
+      fireBurst(burstColor, "28%", "18%");
+      showFloat(
+        isNoAnomalyCard
+          ? `検分完了！${magSuffix}${chainTag}`
+          : "見落としなし・検分完了！",
+        doneStamp === "found" ? "#f59e0b" : "#5eead4"
+      );
 
       const updatedQuest = {
         ...activeQuest,
         inspected: true,
-        inspectedStamp: "clean",
-        cleanDeclared: true,
+        inspectedStamp: doneStamp,
+        baitRevealed: activeQuest.isBait,
+        revealedTags: [...(activeQuest.tags || [])],
+        shadyRevealed: activeQuest.isShady,
         reqRevealed: Boolean(activeQuest.dispatchReq),
       };
       setQuests((prev) => prev.map((q, i) => (i === selIdx ? updatedQuest : q)));
       setFreshMark({ questId: activeQuest.id, zone: null, stamp: true });
-      setKeenHitsToday((c) => c + 1);
-      setStats((s) => ({ ...s, keenTotal: s.keenTotal + 1 }));
-      if (magBonus) {
-        setGold((g) => g + 10);
-        setNetRevenue((r) => r + 10);
-        foley.coinClink();
-      }
 
       if (activeQuest.isFinal) {
         sayFinalQuestReaction(updatedQuest);
+      } else if (!isNoAnomalyCard) {
+        sayLine(
+          "soft",
+          "見落としなし、完璧な審査だ。すべての引っかかりを押さえた――あとは通すか切るか決めろ。",
+          "見落としゼロ、完璧な審査よ！ 怪しい所は全部押さえたわ。あとは通すか断るか決めなさい。",
+          "smug",
+          false
+        );
+      } else if (activeQuest.tags && activeQuest.tags.length > 0) {
+        const reqNote = activeQuest.dispatchReq ? `指定条件「${activeQuest.dispatchReq.label}」も忘れるなよ。` : "見えている危険タグだけ対策して送り出せ。";
+        const reqNoteC = activeQuest.dispatchReq ? `指定条件「${activeQuest.dispatchReq.label}」も忘れないでよ。` : "見えている危険タグだけしっかり対策して送り出しなさい。";
+        sayLine(
+          "soft",
+          `書類に不備はない、正規の票だ。${reqNote}`,
+          `書類に不備なし、正規の票ね！ ${reqNoteC}`,
+          "smug",
+          false
+        );
       } else if (activeQuest.dispatchReq) {
         sayLine(
           "soft",
-          `確かに白票だ、見事な確認だな。ただ「${activeQuest.dispatchReq.label}」の指定条件は落とすなよ。`,
+          `確かに正規の白票だ、見事な確認だな。ただ「${activeQuest.dispatchReq.label}」の指定条件は落とすなよ。`,
           `確かに綺麗な白票ね、お見事！ ただ「${activeQuest.dispatchReq.label}」の指定条件だけは忘れないでよ。`,
           "smug",
           false
@@ -1622,8 +1670,8 @@ function GameApp() {
       } else {
         sayLine(
           "soft",
-          "よし、隅々まで確認済みの白票だな。APを温存できたのは大きいぞ。",
-          "確かに異常なし、綺麗な白票ね！ APを使わずに見極められるなんて頼もしいじゃない。",
+          "よし、隅々まで確認済みの正規票だな。APを温存できたのは大きいぞ。",
+          "書類に不備なし、検分完了ね！ APを使わずに見極められるなんて頼もしいじゃない。",
           "smug",
           false
         );
@@ -1655,16 +1703,20 @@ function GameApp() {
       prev.map((q, i) => (i === selIdx ? { ...q, missCount: (q.missCount || 0) + 1 } : q))
     );
 
-    const hasShadyOrBait = Boolean(activeQuest.isShady || activeQuest.isBait);
-    if (hasShadyOrBait) {
+    const remainingHasShady = remainingKeys.some((k) => {
+      const kd = activeQuest.anomalies?.[k]?.kind;
+      return kd && kd !== "hazard";
+    });
+    const alreadyFoundSome = activeQuest.foundZones.length > 0;
+    if (remainingHasShady) {
       sayLine(
         "warn",
         ap > 0
-          ? "待て、判を押すな！ この票は偽造か不審な点を見落としているぞ。裏を取るなら【調べる◆】を使え。"
-          : "待て、判を押すな！ この票は偽造か不審な点を見落としているぞ。無理に通すか断るか慎重に決めろ。",
+          ? `待て、判を押すな！ ${alreadyFoundSome ? "まだ別の箇所に偽造か不審な点が残っているぞ。" : "この票は偽造か不審な点を見落としているぞ。"}裏を取るなら【調べる◆】を使え。`
+          : `待て、判を押すな！ ${alreadyFoundSome ? "まだ別の箇所に偽造か不審な点が残っているぞ。" : "この票は偽造か不審な点を見落としているぞ。"}無理に通すか断るか慎重に決めろ。`,
         ap > 0
-          ? "ちょっと待った！ この票、偽造か不審な点を見落としてるわよ！ 続きを確認するなら【調べる◆】を使いなさい。"
-          : "ちょっと待った！ この票、偽造か不審な点を見落としてるわよ！ 今日は調査の余力がないから慎重に判断しなさい。",
+          ? `ちょっと待った！ ${alreadyFoundSome ? "まだ別の箇所に偽造か不審な点が残ってるわよ！" : "この票、偽造か不審な点を見落としてるわよ！"} 続きを確認するなら【調べる◆】を使いなさい。`
+          : `ちょっと待った！ ${alreadyFoundSome ? "まだ別の箇所に偽造か不審な点が残ってるわよ！" : "この票、偽造か不審な点を見落としてるわよ！"} 今日は調査の余力がないから慎重に判断しなさい。`,
         "warn",
         false
       );
@@ -1672,11 +1724,11 @@ function GameApp() {
       sayLine(
         "warn",
         ap > 0
-          ? "待て、白票じゃない！ 本文に危険の匂わせが隠れているぞ。対策を取るなら【調べる◆】で確かめろ。"
-          : "待て、白票じゃない！ 本文に危険の匂わせが隠れているぞ。よく読み返して備えろ。",
+          ? "待て、まだ終わっていない！ 本文に危険の匂わせが隠れているぞ。対策を取るなら【調べる◆】で確かめろ。"
+          : "待て、まだ終わっていない！ 本文に危険の匂わせが隠れているぞ。よく読み返して備えろ。",
         ap > 0
-          ? "待って！ 白票じゃないわよ、本文に隠れた危険を見落としてるわ！ 対策を取るなら【調べる◆】で確かめなさい。"
-          : "待って！ 白票じゃないわよ、本文に隠れた危険を見落としてるわ！ よく読み返して編成しなさい。",
+          ? "待って！ まだ終わってないわよ、本文に隠れた危険を見落としてるわ！ 対策を取るなら【調べる◆】で確かめなさい。"
+          : "待って！ まだ終わってないわよ、本文に隠れた危険を見落としてるわ！ よく読み返して編成しなさい。",
         "warn",
         false
       );
@@ -3526,22 +3578,57 @@ function GameApp() {
                     </div>
                   )}
 
-                  <div className="relative z-10 flex items-center justify-between text-[9px] font-bold mb-1 pb-1 border-b border-[#d4c4a6]">
-                    <span className={activeQuest.baitRevealed || hasMissed || activeQuest.inspectedStamp === "found" ? (activeQuest.baitType === "boost" ? "text-[#1e4a50] font-black" : "text-[#8e2a2b] font-black") : canInspectDirectly ? "text-[#5c4832]" : "text-[#1e4a50] font-black"}>
-                      {activeQuest.baitRevealed
-                        ? activeQuest.baitType === "boost"
-                          ? "隠れ報奨（真の難度・実報酬を開示済）"
-                          : "陽動の疑い（真の難度・実報酬を開示済）"
-                        : hasMissed && !activeQuest.inspected
-                        ? "見誤り（続きは「調べる◆」で全調査）"
-                        : canInspectDirectly && (day === 1 || isTut)
-                        ? "未検分：怪しい箇所や危険記述をタップ（見誤り1回まで）"
-                        : canInspectDirectly
-                        ? "未検分"
-                        : "検分完了 ✓"}
-                    </span>
+                  <div className="relative z-10 flex items-center justify-between gap-1 text-[9px] font-bold mb-1 pb-1 border-b border-[#2e231c]/15">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      {activeQuest.inspected && !activeQuest.declined && !activeAutoSkipped && (() => {
+                        const st = activeQuest.inspectedStamp || (activeQuest.isShady ? "found" : activeQuest.tags?.length ? "hazard" : "clean");
+                        const stampCls =
+                          st === "found"
+                            ? "border-[#8e2a2b] text-[#8e2a2b] bg-[#8e2a2b]/10"
+                            : st === "bait"
+                            ? "border-[#92400e] text-[#92400e] bg-[#b88a3b]/15"
+                            : "border-[#1e4a50] text-[#1e4a50] bg-[#1e4a50]/10";
+                        const popNow = freshMark?.questId === activeQuest.id && freshMark?.stamp;
+                        return (
+                          <span
+                            className={`px-1.5 py-[1px] rounded border-[1.5px] border-double font-serif font-black text-[9px] leading-tight tracking-wider select-none shrink-0 ${stampCls} ${popNow ? "mini-stamp-pop" : "-rotate-[5deg]"}`}
+                          >
+                            検分済
+                          </span>
+                        );
+                      })()}
+                      <span className={`truncate ${activeQuest.baitRevealed || hasMissed || activeQuest.inspectedStamp === "found" ? (activeQuest.baitType === "boost" ? "text-[#1e4a50] font-black" : "text-[#8e2a2b] font-black") : canInspectDirectly ? "text-[#5c4832]" : "text-[#1e4a50] font-black"}`}>
+                        {activeQuest.baitRevealed
+                          ? activeQuest.baitType === "boost"
+                            ? "隠れ報奨（真の難度・実報酬を開示済）"
+                            : "陽動の疑い（真の難度・実報酬を開示済）"
+                          : hasMissed && !activeQuest.inspected
+                          ? "見誤り（続きは「調べる◆」で全調査）"
+                          : activeQuest.inspected
+                          ? activeQuest.inspectedStamp === "found"
+                            ? "不審箇所を確認済"
+                            : activeQuest.inspectedStamp === "hazard"
+                            ? "書類不備なし・危険確認済"
+                            : "書類不備なし"
+                          : activeQuest.foundZones.length > 0
+                          ? `検分中（${activeQuest.foundZones.length}件発見・他になければ検了印）`
+                          : canInspectDirectly && (day === 1 || isTut)
+                          ? "未検分：怪しい箇所をタップ／問題なければ検了印"
+                          : "未検分"}
+                      </span>
+                    </div>
                     <div className="flex items-center gap-1 shrink-0">
-                      <button type="button" onClick={() => { if (isTut && activeTut && activeTut.target !== "rules_btn") return blockTutOffTarget(); foley.paperFlip(); setRulesOpen(true); if (isTut && tutStep === 2) advanceTutStep(3, "normal"); }} className={`px-1.5 py-0.5 rounded bg-[#efe3c6] border border-[#c8b89b] text-[#1e4a50] text-[8.5px] font-black ${activeTut?.target === "rules_btn" ? tutGuideRing : ""}`}>？ 基準</button>
+                      {!isTut && canInspectDirectly && (
+                        <button
+                          type="button"
+                          onClick={actCompleteInspection}
+                          title="これ以上の偽造・隠れ危険の見落としがないと確信したら押す（全箇所確認済みならAP0で検分済／見落としがあれば直接検分終了）"
+                          className="px-2 py-0.5 rounded border-[1.5px] border-[#1e4a50] bg-[#1e4a50]/10 hover:bg-[#1e4a50] hover:text-[#f5ecd7] text-[#1e4a50] text-[8.5px] font-black leading-tight active:scale-95 transition"
+                        >
+                          検了印
+                        </button>
+                      )}
+                      <button type="button" onClick={() => { if (isTut && activeTut && activeTut.target !== "rules_btn") return blockTutOffTarget(); foley.paperFlip(); setRulesOpen(true); if (isTut && tutStep === 2) advanceTutStep(3, "normal"); }} className={`px-1.5 py-0.5 rounded bg-[#2e231c]/[0.05] hover:bg-[#2e231c]/[0.1] border border-[#2e231c]/20 text-[#1e4a50] text-[8.5px] font-black ${activeTut?.target === "rules_btn" ? tutGuideRing : ""}`}>？ 基準</button>
                       {(() => {
                         const dispRank = activeQuest.baitRevealed ? activeQuest.trueBaitRank : activeQuest.rank;
                         const rStyle = RANK_STYLES[dispRank] || RANK_STYLES.E;
@@ -3554,7 +3641,7 @@ function GameApp() {
                     </div>
                   </div>
 
-                  <div className="relative z-10 grid grid-cols-2 gap-1 mb-1 pb-1 border-b border-[#d4c4a6]/75">
+                  <div className="relative z-10 grid grid-cols-2 gap-1 mb-1 pb-1 border-b border-[#2e231c]/12">
                     <button type="button" onClick={(e) => tapDocumentZone("client", e)} disabled={!canInspectDirectly} className={`relative text-left px-1 py-0.5 rounded outline-none flex items-center gap-1.5 min-w-0 ${activeQuest.foundZones.includes("client") ? "doc-zone-found" : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
                       <div className="min-w-0">
                         <div className="text-[7.5px] text-[#7a644e] font-bold">依頼人・承認印</div>
@@ -3600,34 +3687,13 @@ function GameApp() {
                   )}
 
                   <div className="relative z-10 mb-1.5">
-                    <button type="button" onClick={(e) => tapDocumentZone("body", e)} disabled={!canInspectDirectly} className={`block w-full text-left text-[10.5px] leading-[1.45] max-h-[96px] overflow-y-auto px-2.5 py-2 rounded-lg appearance-none select-none outline-none ${activeQuest.foundZones.includes("body") ? (activeQuest.anomalies?.body?.kind === "hazard" ? "doc-zone-hazard" : "doc-zone-found") : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"} ${activeTut?.target === "body" ? `relative z-10 border-2 border-[#2dd4bf] ${tutGuideRing}` : "bg-[#efe3c6]"}`}>
+                    <button type="button" onClick={(e) => tapDocumentZone("body", e)} disabled={!canInspectDirectly} className={`block w-full text-left text-[10.5px] leading-[1.45] max-h-[96px] overflow-y-auto px-2.5 py-2 rounded-lg appearance-none select-none outline-none doc-body-box ${activeQuest.foundZones.includes("body") ? (activeQuest.anomalies?.body?.kind === "hazard" ? "doc-zone-hazard" : "doc-zone-found") : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"} ${activeTut?.target === "body" ? `relative z-10 border-2 border-[#2dd4bf] ${tutGuideRing}` : ""}`}>
                       <p className="m-0 p-0 text-left break-words whitespace-normal">{activeQuest.text}</p>
                     </button>
                   </div>
 
                   <div className="relative z-10 flex items-center justify-between gap-2 mb-1.5 min-h-[58px]">
                     <div className="flex flex-wrap gap-1.5 items-center flex-1 min-w-0">
-                      {activeQuest.inspected && !activeQuest.declined && !activeAutoSkipped && (() => {
-                        const st = activeQuest.inspectedStamp || (activeQuest.isShady ? "found" : activeQuest.tags?.length ? "hazard" : "clean");
-                        const stampMeta =
-                          st === "found"
-                            ? { label: "不審確認", cls: "border-[#8e2a2b] text-[#8e2a2b] bg-[#8e2a2b]/10" }
-                            : st === "hazard"
-                            ? { label: "危険察知", cls: "border-[#1e4a50] text-[#1e4a50] bg-[#1e4a50]/10" }
-                            : st === "bait"
-                            ? { label: "陽動看破", cls: "border-[#92400e] text-[#92400e] bg-[#b88a3b]/15" }
-                            : st === "boost"
-                            ? { label: "報奨確認", cls: "border-[#1e4a50] text-[#1e4a50] bg-[#14b8a6]/15" }
-                            : { label: "異常なし", cls: "border-[#1e4a50] text-[#1e4a50] bg-[#1e4a50]/10" };
-                        const popNow = freshMark?.questId === activeQuest.id && freshMark?.stamp;
-                        return (
-                          <span
-                            className={`px-2 py-0.5 rounded border-2 border-double font-serif font-black text-[10.5px] leading-tight tracking-wider select-none shrink-0 ${stampMeta.cls} ${popNow ? "mini-stamp-pop" : "-rotate-[7deg]"}`}
-                          >
-                            {stampMeta.label}
-                          </span>
-                        );
-                      })()}
                       {activeQuest.baitRevealed && (
                         <span className={`px-2.5 py-1 rounded-md text-[11px] leading-tight font-black shadow-sm ${
                           activeQuest.baitType === "boost"
@@ -3638,23 +3704,9 @@ function GameApp() {
                         </span>
                       )}
                       {!activeQuest.inspected && activeQuest.revealedTags.length === 0 ? (
-                        <>
-                          <span className="px-2 py-1 rounded-md text-[10.5px] leading-tight font-bold bg-[#efe3c6] border border-[#d4c4a6] text-[#6e5844]">？ 未検分</span>
-                          {!isTut && canInspectDirectly && activeQuest.foundZones.length === 0 && (
-                            <button
-                              type="button"
-                              onClick={actDeclareClean}
-                              title="隅々まで確認して異常がなければ押す（白票ならAP0で検分完了＆慧眼+1／見落としがあれば直接検分終了）"
-                              className="px-2 py-1 rounded-md border-[1.5px] border-[#1e4a50] bg-[#f5ecd7] hover:bg-[#1e4a50] hover:text-[#f5ecd7] text-[#1e4a50] text-[10.5px] leading-tight font-black shadow-sm active:scale-95 transition"
-                            >
-                              異常なし印
-                            </button>
-                          )}
-                        </>
+                        <span className="px-2.5 py-1 rounded-md text-[11px] leading-tight font-bold bg-[#2e231c]/[0.05] border border-[#2e231c]/18 text-[#5c4832]">？ 危険未確認</span>
                       ) : activeQuest.revealedTags.length === 0 && !activeQuest.baitRevealed ? (
-                        activeQuest.inspectedStamp === "clean" ? null : (
-                          <span className="px-2.5 py-1 rounded-md text-[11px] leading-tight font-black bg-[#1e4a50] text-[#f5ecd7] shadow-sm">危険なし</span>
-                        )
+                        <span className="px-2.5 py-1 rounded-md text-[11px] leading-tight font-black bg-[#1e4a50] text-[#f5ecd7] shadow-sm">危険なし</span>
                       ) : (
                         activeQuest.revealedTags.map((tk) => {
                           const d = DANGER_TAGS[tk];
@@ -3771,7 +3823,7 @@ function GameApp() {
                   {visibleEstimate && (
                     <div
                       title="見えている条件（表示ランク・必要戦力B6/A9/S12・開示済み危険タグ・疲労(地元無効)・信頼・縁持ち・備品・確認済み特性[パッシブ加算上限+3]・支給品）のみで算出した表向きの見立てです。未開示タグ（地元回避含む）・未確認特性・内通工作・指定条件違反は反映されません。"
-                      className="mb-1.5 px-2 py-1 rounded-lg bg-[#e8dab9]/85 border border-[#cbb794] flex items-center justify-between gap-2 text-[9.5px]"
+                      className="mb-1.5 px-2 py-1 rounded-lg bg-[#2e231c]/[0.06] border border-[#2e231c]/18 flex items-center justify-between gap-2 text-[9.5px]"
                     >
                       <div className="font-bold text-[#4a3525] truncate min-w-0">
                         <span className="text-[#7a644e] mr-1">編成</span>
@@ -3812,11 +3864,11 @@ function GameApp() {
                       <div className="text-[10px] font-black flex items-center justify-center gap-0.5"><span>{activeQuest.preppedTag ? "手配済" : "事前手配"}</span>{!activeQuest.preppedTag && <Icon name={ap > 0 ? "apDiamond" : "apDiamondHollow"} className="w-2.5 h-2.5 text-[#5eead4]" />}</div>
                       <div className="text-[7.5px] opacity-80">{activeQuest.preppedTag ? `${DANGER_TAGS[activeQuest.preppedTag]?.label}を消去済` : nextPrepTag ? `「${DANGER_TAGS[nextPrepTag]?.label}」消去` : "危険1つ消去"}</div>
                     </button>
-                    <button onClick={() => { if (isTut && activeTut && activeTut.target !== "supply_btn") return blockTutOffTarget(); foley.paperFlip(); setSupplyOpen(true); setTonicOpen(false); if (isTut && tutStep === 15) advanceTutStep(16, "smug"); }} disabled={activeQuest.declined || (isTut && activeTut?.target !== "supply_btn")} className={`py-1 rounded-lg bg-[#efe3c6] text-[#2e231c] border border-[#b88a3b] ${activeTut?.target === "supply_btn" ? `opacity-100 ${tutBtnGuideRing}` : "disabled:opacity-40"} text-center transition`}>
+                    <button onClick={() => { if (isTut && activeTut && activeTut.target !== "supply_btn") return blockTutOffTarget(); foley.paperFlip(); setSupplyOpen(true); setTonicOpen(false); if (isTut && tutStep === 15) advanceTutStep(16, "smug"); }} disabled={activeQuest.declined || (isTut && activeTut?.target !== "supply_btn")} className={`py-1 rounded-lg bg-[#2e231c]/[0.06] hover:bg-[#2e231c]/[0.11] text-[#2e231c] border border-[#b88a3b] ${activeTut?.target === "supply_btn" ? `opacity-100 ${tutBtnGuideRing}` : "disabled:opacity-40"} text-center transition`}>
                       <div className="text-[10px] font-black flex items-center justify-center gap-1"><Icon name="coin" className="w-[14px] h-[14px] text-[#b88a3b] shrink-0" /><span>支給品 {suppliesToday.length}/{maxSuppliesPerDay}</span></div>
                       <div className="text-[7.5px] opacity-80">資金で備える</div>
                     </button>
-                    <button onClick={toggleDecline} className={`py-1 rounded-lg border text-center transition ${activeTut?.target === "decline" && selIdx === 1 ? tutGuideRing : ""} ${activeQuest.declined ? "bg-[#2e231c] text-[#f5ecd7] border-[#2e231c]" : "bg-[#f5ecd7] text-[#8e2a2b] border-[#8e2a2b]"}`}>
+                    <button onClick={toggleDecline} className={`py-1 rounded-lg border text-center transition ${activeTut?.target === "decline" && selIdx === 1 ? tutGuideRing : ""} ${activeQuest.declined ? "bg-[#2e231c] text-[#f5ecd7] border-[#2e231c]" : "bg-[#8e2a2b]/[0.06] hover:bg-[#8e2a2b]/[0.12] text-[#8e2a2b] border-[#8e2a2b]"}`}>
                       <div className="text-[10px] font-black">{activeQuest.declined ? "取消" : "断る"}</div>
                       <div className="text-[7.5px] opacity-80">{activeQuest.declined ? "戻す" : "この依頼"}</div>
                     </button>
