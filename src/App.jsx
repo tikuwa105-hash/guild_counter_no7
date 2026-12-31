@@ -463,6 +463,22 @@ function safeWriteRecordsSave(data) {
 
 const ASSESSMENT_GRADES = [
   {
+    code: "SSS+++",
+    min: 58000,
+    title: "王都神話",
+    mood: "smug",
+    commentChloe: "……嘘でしょ。査定簿の桁も前例もぜんぶ吹き飛ばしたわね。あんたが第七窓口にいたこの七日間、たぶん百年先まで王都の伝説になるわよ。",
+    commentCedric: "……息を呑むほかないな。どんな逆風も計算し尽くしてねじ伏せた、まさに神話級の七日間だ。お前の名は永遠にこの窓口と語り継がれる。",
+  },
+  {
+    code: "SSS++",
+    min: 48000,
+    title: "筆頭超越",
+    mood: "smug",
+    commentChloe: "参ったわね……『筆頭伝説』すら軽々と通り越すなんて、規格外にもほどがあるわ。本部の重役連中も今ごろ青ざめてるはずよ。",
+    commentCedric: "見事を超えているな。筆頭の器すら飛び越えた差配だ――この控えを突きつけられれば、本部の誰にも文句は言わせん。",
+  },
+  {
     code: "SSS+",
     min: 40000,
     title: "筆頭伝説",
@@ -703,7 +719,7 @@ function GameApp() {
 
   const [stats, setStats] = useState({
     greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0,
-    keenTotal: 0, promotionsTotal: 0, rareClearedRun: 0, perfectDays: 0, baitsBlocked: 0,
+    keenTotal: 0, promotionsTotal: 0, rareClearedRun: 0, perfectDays: 0, baitsBlocked: 0, upkeepPaidTotal: 0,
     garethMiyuWon: false, finalCleared: false, finalDeclined: false, accusationSucceeded: false, earlyCause: null,
   });
 
@@ -1097,7 +1113,7 @@ function GameApp() {
     usedRareIdsRef.current = new Set();
     accusationPendingRef.current = false;
     setFinalResult(null);
-    setStats({ greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0, keenTotal: 0, promotionsTotal: 0, rareClearedRun: 0, perfectDays: 0, baitsBlocked: 0, garethMiyuWon: false, finalCleared: false, finalDeclined: false, accusationSucceeded: false, earlyCause: null });
+    setStats({ greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0, keenTotal: 0, promotionsTotal: 0, rareClearedRun: 0, perfectDays: 0, baitsBlocked: 0, upkeepPaidTotal: 0, garethMiyuWon: false, finalCleared: false, finalDeclined: false, accusationSucceeded: false, earlyCause: null });
     beginDay(1, mId, dRank, initEye, initRoster, save.totalClears, {
       isTutRun: false,
       accDoneNow: false,
@@ -2437,6 +2453,7 @@ function GameApp() {
       rareClearedRun: (st.rareClearedRun || 0) + clearedRareBatch.length,
       perfectDays: (st.perfectDays || 0) + (isPerfectDayToday ? 1 : 0),
       baitsBlocked: (st.baitsBlocked || 0) + baitsBlockedToday,
+      upkeepPaidTotal: (st.upkeepPaidTotal || 0) + Math.max(0, todayUpkeep - shortfall),
       garethMiyuWon: st.garethMiyuWon || garethMiyuWon,
       finalCleared: st.finalCleared || finalCleared,
       finalDeclined: st.finalDeclined || finalDeclined,
@@ -2532,7 +2549,8 @@ function GameApp() {
     const trustMaxCount = activeMembers.filter((a) => (a.trust || 0) >= 5).length;
     const sRankCount = activeMembers.filter((a) => a.rank === "S").length;
 
-    const ptsGold = gold * 8 + Math.max(0, netRevenue) * 6;
+    const upkeepPaid = stats.upkeepPaidTotal || 0;
+    const ptsGold = gold * 8 + Math.max(0, netRevenue) * 6 + upkeepPaid * 5;
     const ptsWork = stats.solved * 120 + stats.greatWins * 280 + (stats.perfectDays || 0) * 300;
     const ptsInspect =
       stats.keenTotal * 180 +
@@ -2540,13 +2558,14 @@ function GameApp() {
       (stats.accusationSucceeded ? 1200 : 0) +
       (stats.finalCleared ? 1500 : 0);
     const ptsGrowth = (stats.promotionsTotal || 0) * 350 + totalTrust * 120 + trustMaxCount * 400 + sRankCount * 800;
+    const ptsCredit = Math.round((credit / Math.max(1, maxCredit)) * 1600);
     const ptsBonus =
-      credit * 400 +
+      ptsCredit +
       (stats.fails === 0 && cleared ? 1200 : 0) +
       (stats.injuredTotal === 0 && cleared ? 600 : 0) +
       (stats.rareClearedRun || 0) * 450;
     const rawScore = ptsGold + ptsWork + ptsInspect + ptsGrowth + ptsBonus;
-    const rankMultipliers = { 1: 1.0, 2: 1.12, 3: 1.25, 4: 1.4, 5: 1.6 };
+    const rankMultipliers = { 1: 1.0, 2: 1.25, 3: 1.5, 4: 1.75, 5: 2.0 };
     const multiplier = modeId === "main" ? (rankMultipliers[diffRank] || 1.0) : 1.15;
     const finalScore = Math.round(rawScore * multiplier);
 
@@ -2629,11 +2648,11 @@ function GameApp() {
       prevBestScore,
       grade,
       breakdown: [
-        { label: "資金実績", detail: `所持${gold}G / 純利益${netRevenue >= 0 ? `+${netRevenue}` : netRevenue}G`, pts: ptsGold },
+        { label: "資金実績", detail: `所持${gold}G / 純利益${netRevenue >= 0 ? `+${netRevenue}` : netRevenue}G${upkeepPaid > 0 ? ` / 納付${upkeepPaid}G` : ""}`, pts: ptsGold },
         { label: "業務成果", detail: `成功${stats.solved} / 大成功${stats.greatWins} / 満点${stats.perfectDays || 0}日`, pts: ptsWork },
         { label: "検分推理", detail: `慧眼${stats.keenTotal} / 証拠${records.length}${stats.accusationSucceeded ? " / 摘発" : ""}${stats.finalCleared ? " / 最終突破" : ""}`, pts: ptsInspect },
         { label: "育成信頼", detail: `昇格${stats.promotionsTotal || 0} / 信頼計${totalTrust} / MAX${trustMaxCount}名${sRankCount > 0 ? ` / S級${sRankCount}名` : ""}`, pts: ptsGrowth },
-        { label: "信用特別", detail: `残信用${credit}${stats.fails === 0 && cleared ? " / 無敗" : ""}${stats.injuredTotal === 0 && cleared ? " / 無傷" : ""}`, pts: ptsBonus },
+        { label: "信用特別", detail: `残信用${credit}/${maxCredit}${stats.fails === 0 && cleared ? " / 無敗" : ""}${stats.injuredTotal === 0 && cleared ? " / 無傷" : ""}`, pts: ptsBonus },
       ],
       metrics: {
         gold,
