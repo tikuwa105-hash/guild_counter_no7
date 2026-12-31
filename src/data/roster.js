@@ -2,7 +2,13 @@ import { AREAS, DANGER_TAGS, pick, randInt, rankVal } from "./quests";
 
 // 冒険者の昇格順（上限A）と次ランク必要ポイント
 export const ADV_RANK_ORDER = ["E", "D", "C", "B", "A"];
-export const RANK_UP_NEED = { E: 2, D: 3, C: 3, B: 4, A: 0 };
+export const RANK_UP_NEED = { E: 2, D: 3, C: 4, B: 5, A: 0 };
+
+// 依頼ランク別の必要戦力（硬派査定：B・A・Sは必要戦力+1で二人組・育成・装備が活きる設計）
+export function questRankTarget(r) {
+  const v = rankVal(r);
+  return v >= 4 ? v + 1 : v;
+}
 
 // 依頼・冒険者で共通使用するランク別カラー
 export const RANK_STYLES = {
@@ -41,16 +47,16 @@ export const RANK_STYLES = {
 // 信頼度 0〜5 の色・恩恵メタ定義
 export const TRUST_META = [
   { level: 0, starCls: "text-[#6a5543]", feeDiscount: 0, upsetRate: 0.0, desc: "信頼 0/5" },
-  { level: 1, starCls: "text-[#d98245]", feeDiscount: 1, upsetRate: 0.03, desc: "信頼 1/5（雇い代-1G・大成功上振れ+3%）" },
-  { level: 2, starCls: "text-[#cbd5e1]", feeDiscount: 2, upsetRate: 0.06, desc: "信頼 2/5（雇い代-2G・大成功上振れ+6%）" },
-  { level: 3, starCls: "text-[#facc15]", feeDiscount: 2, upsetRate: 0.1, desc: "信頼 3/5（特性開示・雇い代-2G・大成功上振れ+10%）" },
-  { level: 4, starCls: "text-[#2dd4bf]", feeDiscount: 4, upsetRate: 0.14, desc: "信頼 4/5（雇い代-4G・昇格+1pt・大成功上振れ+14%）" },
+  { level: 1, starCls: "text-[#d98245]", feeDiscount: 0, upsetRate: 0.03, desc: "信頼 1/5（大成功上振れ+3%）" },
+  { level: 2, starCls: "text-[#cbd5e1]", feeDiscount: 1, upsetRate: 0.06, desc: "信頼 2/5（雇い代-1G・大成功上振れ+6%）" },
+  { level: 3, starCls: "text-[#facc15]", feeDiscount: 1, upsetRate: 0.1, desc: "信頼 3/5（特性開示・雇い代-1G・大成功上振れ+10%）" },
+  { level: 4, starCls: "text-[#2dd4bf]", feeDiscount: 2, upsetRate: 0.14, desc: "信頼 4/5（雇い代-2G・大成功上振れ+14%）" },
   {
     level: 5,
     starCls: "text-[#fde047] drop-shadow-[0_0_4px_rgba(250,204,21,0.85)]",
-    feeDiscount: 4,
+    feeDiscount: 3,
     upsetRate: 0.2,
-    desc: "信頼 MAX（個人戦力+1・大成功報酬+15G・雇い代-4G・昇格+1pt・上振れ+20%）",
+    desc: "信頼 MAX（戦力+1・大成功+15G※編成内最大1人分・雇い代-3G・上振れ+20%）",
   },
 ];
 
@@ -67,42 +73,45 @@ export function getAdvTrustUpsetRate(trust = 0) {
   return getAdvTrustMeta(trust).upsetRate;
 }
 
-export function calcPartyUpsetChance(margin, advs = []) {
+export function calcPartyUpsetChance(margin, advs = [], q = null) {
   if (!Array.isArray(advs) || advs.length === 0) return 0;
   if (margin !== 0 && margin !== 1) return 0;
-  const total = advs.reduce((sum, a) => sum + getAdvTrustUpsetRate(a.trust || 0), 0);
+  const total = advs.reduce((sum, a) => {
+    const homeBonus = q?.area && a.home === q.area ? 0.05 : 0;
+    return sum + getAdvTrustUpsetRate(a.trust || 0) + homeBonus;
+  }, 0);
   if (margin === 1) return Math.min(0.35, total);
   return Math.min(0.15, total / 2);
 }
 
-export function calcRankExpGain(adv, q, isGreat = false) {
+export function calcRankExpGain(adv, q) {
   if (!adv || adv.rank === "A") return 0;
   const qRank = q?.isBait && q?.baitType === "boost" && q?.trueBaitRank ? q.trueBaitRank : q?.rank;
-  let pts = 1;
-  if (qRank && rankVal(qRank) > rankVal(adv.rank)) pts += 1;
-  if (isGreat) pts += 1;
-  if ((adv.trust || 0) >= 4) pts += 1;
-  if (adv.home && q?.area && adv.home === q.area) pts += 1;
-  return pts;
+  return qRank && rankVal(qRank) > rankVal(adv.rank) ? 2 : 1;
 }
 
 export function applyAdvRankUp(adv, expGain = 0) {
   const idx = ADV_RANK_ORDER.indexOf(adv.rank);
   if (idx === -1 || idx >= ADV_RANK_ORDER.length - 1 || expGain <= 0) {
-    return { rank: adv.rank, rankExp: 0, promoted: false, fromRank: adv.rank, toRank: adv.rank };
+    return { rank: adv.rank, rankExp: 0, fee: adv.fee, promoted: false, fromRank: adv.rank, toRank: adv.rank };
   }
   const need = RANK_UP_NEED[adv.rank] || 3;
   const total = (adv.rankExp || 0) + expGain;
   if (total >= need) {
     const nextRank = ADV_RANK_ORDER[idx + 1];
-    const nextNeed = RANK_UP_NEED[nextRank] || 0;
-    const carry = nextNeed > 0 ? Math.min(nextNeed - 1, total - need) : 0;
-    return { rank: nextRank, rankExp: carry, promoted: true, fromRank: adv.rank, toRank: nextRank };
+    return {
+      rank: nextRank,
+      rankExp: 0,
+      fee: (adv.fee || 10) + 4,
+      promoted: true,
+      fromRank: adv.rank,
+      toRank: nextRank,
+    };
   }
-  return { rank: adv.rank, rankExp: total, promoted: false, fromRank: adv.rank, toRank: adv.rank };
+  return { rank: adv.rank, rankExp: total, fee: adv.fee, promoted: false, fromRank: adv.rank, toRank: adv.rank };
 }
 
-// 調整済み・長所特化の隠れ特性10種（内通フラグ isMole と得意区域 home は別枠管理）
+// 調整済み・隠れ特性10種（長所8＋癖2／内通フラグ isMole と得意区域 home は別枠管理）
 export const HIDDEN_TRAITS = {
   hidden_ace: { label: "隠れ実力者", kind: "good", desc: "格上案件（依頼ランク＞自分）に挑むとき戦力+2" },
   caring: { label: "仲間思い", kind: "good", desc: "二人組で連携+1＆大成功時は相方の疲労を防ぐ" },
@@ -112,8 +121,8 @@ export const HIDDEN_TRAITS = {
   pro_finisher: { label: "仕事人", kind: "good", desc: "大成功時に報奨金+20Gが上乗せされる" },
   thrifty: { label: "倹約家", kind: "good", desc: "雇い代が一律6G引きになる（下限3G）" },
   connected: { label: "顔利き", kind: "good", desc: "二人組で出ると全員の雇い代が4G引き" },
-  lone_wolf: { label: "一匹狼", kind: "good", desc: "単独派遣なら戦力+1" },
-  perfectionist: { label: "几帳面", kind: "good", desc: "検分済みの依頼なら戦力+1" },
+  lone_wolf: { label: "一匹狼", kind: "quirk", desc: "単独なら戦力+1、二人組だと息が合わず-1" },
+  perfectionist: { label: "几帳面", kind: "quirk", desc: "検分済みの依頼なら戦力+1、未検分だと-1" },
 };
 
 const PERSONA_NAME_POOLS = {
@@ -261,11 +270,23 @@ const PERSONA_VOICES = {
       "「苦いが効くなぁ！ よし、これで万全だ！」",
     ],
     hints: {
+      lone_wolf_duo: [
+        "「……誰かと組むのは、あまり性に合わねえんだがな」",
+        "「足並み揃えるのは苦手なんだよな……まあ、従うが」",
+      ],
       lone_wolf_solo: ["「おう、一人で行けるならそのほうが気楽でいいぜ」"],
+      perfectionist_uninspected: [
+        "「……おい、この控えって本当に見落としはねえんだろうな？」",
+        "「なんだか印の乾き方が気になるな……ちゃんと調べたのか？」",
+      ],
       perfectionist_inspected: ["「きっちり裏取りが済んでるなら文句なしだ。行ってくるぜ」"],
       local_sense: [
         "「おっ、この区画か。裏道なら目を瞑っていても歩けるぜ」",
         "「地元みたいなもんだ。抜け道も番人の顔も頭に入ってるぞ」",
+      ],
+      local_tired: [
+        "「ちょいと疲れは残ってるがな……地元なら裏道だらけだ、普段どおり動けるぜ！」",
+        "「今日は少し肩が重いが、ここなら俺の庭みてえなもんだ。心配すんな！」",
       ],
       hidden_ace: [
         "「へっ、格上だろうと肩慣らしにもならねえな。任せとけ」",
@@ -339,11 +360,23 @@ const PERSONA_VOICES = {
       "「随分と効く薬湯だな。礼を言う」",
     ],
     hints: {
+      lone_wolf_duo: [
+        "「……二人組か。本当は一人で動くほうが性に合うんだがな」",
+        "「他人に歩調を合わせるのはあまり得意じゃないんだが……」",
+      ],
       lone_wolf_solo: ["「単独か。気を遣わずに済む分、動きやすいな」"],
+      perfectionist_uninspected: [
+        "「……この控え、細部まで確認は済んでるんだろうな？」",
+        "「未検分のまま送り出されるのは、どうにも落ち着かないな」",
+      ],
       perfectionist_inspected: ["「書類の裏が取れてるなら問題ない。綺麗に片付けてくるさ」"],
       local_sense: [
         "「その区画なら地理は頭に入ってる。近道を使わせてもらうさ」",
         "「馴染みの場所だな。見張りの死角もだいたい覚えてる」",
+      ],
+      local_tired: [
+        "「少し疲れは残っているが……地元なら勝手が分かる。動きは鈍らないさ」",
+        "「連勤の疲労はあるが、見慣れた区画だ。普段どおり片付けて戻る」",
       ],
       hidden_ace: [
         "「格上の難度でも問題ない。表の査定ほど手間取らないさ」",
@@ -417,11 +450,23 @@ const PERSONA_VOICES = {
       "「助かりました……！ しっかり働いてお返ししますね」",
     ],
     hints: {
+      lone_wolf_duo: [
+        "「あの、二人組なんですね……実は一人で動くほうが落ち着くのですが」",
+        "「誰かと一緒だと、かえって気を遣ってしまって……いえ、頑張ります」",
+      ],
       lone_wolf_solo: ["「単独での手配ですね。自分のペースで動けるのでありがたいです」"],
+      perfectionist_uninspected: [
+        "「あの、この書類まだ確認が終わっていないですよね……少し心配で」",
+        "「検分前の票だと、どうしても細かいところが気になってしまって……」",
+      ],
       perfectionist_inspected: ["「隅々まで確認済みですね。これなら迷わず仕事に集中できます」"],
       local_sense: [
         "「あ、そこは自分の地元なんです！ 近道なら任せてください」",
         "「よく知っている区画ですよ。土地勘を活かして手早く済ませます」",
+      ],
+      local_tired: [
+        "「少し疲れは残っていますが、地元なので道も勝手も分かります。問題なく動けますよ！」",
+        "「昨日は少し頑張りすぎましたが、慣れた区画なら大丈夫です。普段どおり務めてきます！」",
       ],
       hidden_ace: [
         "「ランク表記は控えめですが、格上相手でも十分対応できますよ」",
@@ -495,11 +540,23 @@ const PERSONA_VOICES = {
       "「よく効く薬湯じゃない。ありがとう、これで万全よ」",
     ],
     hints: {
+      lone_wolf_duo: [
+        "「……二人組ね。本当は一人で動いたほうが気楽なんだけど」",
+        "「誰かにペースを合わせるの、あまり得意じゃないのよね……」",
+      ],
       lone_wolf_solo: ["「単独でいいの？ ありがと、そのほうがのびのび動けるわ」"],
+      perfectionist_uninspected: [
+        "「……ちょっと、この控え本当に確認しなくて大丈夫なの？」",
+        "「未検分の紙を持たされるのは落ち着かないのよね……」",
+      ],
       perfectionist_inspected: ["「ちゃんと裏を取ってくれてるのね。それなら気持ちよく行けるわ」"],
       local_sense: [
         "「あら、私の地元じゃない。裏通りなら庭みたいなものよ」",
         "「この区画は昔から知ってるの。近道を使って手早く済ませるわ」",
+      ],
+      local_tired: [
+        "「ちょっと疲れは残ってるけど……地元なら目を瞑ってても動けるわ。任せなさい」",
+        "「連勤明けだけど、慣れた土地なら平気よ。普段どおり仕上げてくるわ」",
       ],
       hidden_ace: [
         "「格上でも肩慣らしにもならないわ。ランク表記なんて飾りよ」",
@@ -573,11 +630,23 @@ const PERSONA_VOICES = {
       "「お薬湯、ありがとうございます。体がずいぶん軽くなりました」",
     ],
     hints: {
+      lone_wolf_duo: [
+        "「……どなたかと組むのは、実はあまり得意ではなくて……」",
+        "「お気を悪くされないでくださいね。一人で動くほうが落ち着くのです」",
+      ],
       lone_wolf_solo: ["「一人での任務ですね。自分の呼吸で進められるので助かりますわ」"],
+      perfectionist_uninspected: [
+        "「あの……こちらの控え、見落としがないか少し気になってしまいまして」",
+        "「未検分のままですと、どうしても胸騒ぎがいたしますわ……」",
+      ],
       perfectionist_inspected: ["「きちんと検分が済んでおりますのね。安心して向かえますわ」"],
       local_sense: [
         "「そちらは私の育った区画ですわ。裏道までよく存じておりますの」",
         "「馴染みのある土地ですから、きっと手早く進められますわ」",
+      ],
+      local_tired: [
+        "「少し疲れは残っておりますが……馴染みの区画ですので、普段どおり務められますわ」",
+        "「本調子には少し及びませんが、勝手知ったる土地ですからどうぞご安心くださいませ」",
       ],
       hidden_ace: [
         "「格上でも大丈夫ですわ。見た目の等級より少しだけ心得がありますので」",
@@ -651,11 +720,23 @@ const PERSONA_VOICES = {
       "「にがーい！ でも一気にラクになったよ、ありがとう！」",
     ],
     hints: {
+      lone_wolf_duo: [
+        "「うーん、二人組かぁ……あたし一人で動くほうが気楽なんだけどな」",
+        "「誰かに合わせるのってちょっと苦手なんだよね……まあ頑張るけど」",
+      ],
       lone_wolf_solo: ["「やった、一人で行っていいんだ！ マイペースでいけるから楽ちんだよ」"],
+      perfectionist_uninspected: [
+        "「ねえ、この控えまだ確認してないよね？ ちょっとモヤモヤするなぁ」",
+        "「細かいところ見落としてないかな……ちゃんと調べてある？」",
+      ],
       perfectionist_inspected: ["「ちゃんと検分してくれてるんだね！ それなら安心して行けるよ！」"],
       local_sense: [
         "「あ、そこあたしの地元だよ！ 抜け道ならぜんぶ知ってるんだから！」",
         "「庭みたいな場所だよ！ 誰より早く済ませてきちゃうね！」",
+      ],
+      local_tired: [
+        "「今日はちょっと疲れが残ってるけど……地元なら抜け道ぜんぶ知ってるから平気だよ！」",
+        "「少し眠いけど、庭みたいな場所だもん。バッチリ普段どおり動けるよ！」",
       ],
       hidden_ace: [
         "「えへへ、格上でも余裕だよ！ ランクの数字ほど弱くないからね！」",
@@ -729,11 +810,23 @@ const PERSONA_VOICES = {
       "「よく効く薬湯ですね。おかげで万全です」",
     ],
     hints: {
+      lone_wolf_duo: [
+        "「二人組ですか……本来は単独のほうが動きやすいのですが」",
+        "「他人に合わせるのは少し苦手でして……まあ、従います」",
+      ],
       lone_wolf_solo: ["「単独での手配ですね。自分の段取りで動けるので助かります」"],
+      perfectionist_uninspected: [
+        "「……この控え、本当に見落としはないでしょうか」",
+        "「未検分の書類だと、どうしても細かい点が気になってしまいますね」",
+      ],
       perfectionist_inspected: ["「検分済みですね。裏が取れているなら迷わず動けます」"],
       local_sense: [
         "「その区画は土地勘があります。裏道を使って手早く済ませましょう」",
         "「馴染みのある現場ですね。地形は把握しています」",
+      ],
+      local_tired: [
+        "「少し疲労は残っていますが、土地勘のある区画です。普段どおり動けますよ」",
+        "「連日の疲れはありますが、慣れた現場なら支障はありません。お任せください」",
       ],
       hidden_ace: [
         "「格上でも問題ありません。表記のランクほど手間取りませんよ」",
@@ -861,7 +954,6 @@ export function buildCampaignCast(moleCount = 1) {
       traitRevealed: false,
       moleChecked: false,
       moleStatus: "unknown", // "unknown" | "suspect" | "confirmed" | "clear"
-      tavernInvitedToday: false,
       status: "fresh",
       trust: 0,
       guardianUsed: false,
@@ -909,7 +1001,6 @@ export function createAceAdventurer(usedNamesSet) {
     traitRevealed: true,
     moleChecked: true,
     moleStatus: "clear",
-    tavernInvitedToday: false,
     status: "fresh",
     trust: 1,
     guardianUsed: false,
@@ -946,9 +1037,14 @@ export function getAdvMemoryLine(adv, partner, quest = null, ctx = {}) {
     const advRankV = rankVal(adv.rank);
     const h = adv.hidden;
 
-    // 1. 得意区域一致のひと言
-    if (adv.home && adv.home === quest.area && voice.hints?.local_sense?.length && detRoll(`${seedBase}:homeRoll`) < 0.55) {
-      return detPick(voice.hints.local_sense, `${seedBase}:home`);
+    // 1. 得意区域一致のひと言（疲労中なら「疲れているけど地元なら平気」を優先表示）
+    if (adv.home && adv.home === quest.area) {
+      if (adv.status === "tired" && voice.hints?.local_tired?.length) {
+        return detPick(voice.hints.local_tired, `${seedBase}:homeTired`);
+      }
+      if (voice.hints?.local_sense?.length && detRoll(`${seedBase}:homeRoll`) < 0.55) {
+        return detPick(voice.hints.local_sense, `${seedBase}:home`);
+      }
     }
 
     // 2. 隠れ特性ヒント（条件一致時にさりげなく匂わせる）
@@ -956,12 +1052,22 @@ export function getAdvMemoryLine(adv, partner, quest = null, ctx = {}) {
       let hintKey = null;
       let chance = 0.55;
 
-      if (h === "lone_wolf" && !partner && qRankV >= 2) {
-        hintKey = "lone_wolf_solo";
-        chance = 0.5;
-      } else if (h === "perfectionist" && quest.inspected) {
-        hintKey = "perfectionist_inspected";
-        chance = 0.5;
+      if (h === "lone_wolf") {
+        if (partner) {
+          hintKey = "lone_wolf_duo";
+          chance = 0.72;
+        } else if (qRankV >= 2) {
+          hintKey = "lone_wolf_solo";
+          chance = 0.5;
+        }
+      } else if (h === "perfectionist") {
+        if (!quest.inspected) {
+          hintKey = "perfectionist_uninspected";
+          chance = 0.68;
+        } else {
+          hintKey = "perfectionist_inspected";
+          chance = 0.5;
+        }
       } else if (h === "hidden_ace" && qRankV > advRankV) {
         hintKey = "hidden_ace";
         chance = 0.65;
@@ -1031,13 +1137,34 @@ export function getAdvMemoryLine(adv, partner, quest = null, ctx = {}) {
 export function evaluateParty(q, advs, relics, eye = 0) {
   if (!advs.length) return null;
   const activeTags = q.tags.filter((t) => t !== q.preppedTag);
+  const revealedSet = new Set(q.revealedTags || []);
   const unhandled = activeTags.filter((t) => !advs.some((a) => a.traits.includes(DANGER_TAGS[t].trait)));
   const qRankEff = q.isBait && q.baitType === "boost" && q.trueBaitRank ? q.trueBaitRank : q.rank;
   const qRankV = rankVal(qRankEff);
+  const hasLocalExpert = Boolean(q?.area && advs.some((a) => a.home && a.home === q.area));
 
+  // 得意区域一致（現地対応型）：未確認の危険タグ1つ分のペナルティを土地勘で現地回避
+  let localAvoidedTag = null;
+  let effectiveUnhandledCount = unhandled.length;
+  if (hasLocalExpert && unhandled.length > 0) {
+    const hiddenUnhandled = unhandled.find((t) => !revealedSet.has(t));
+    if (hiddenUnhandled) {
+      localAvoidedTag = hiddenUnhandled;
+      effectiveUnhandledCount = Math.max(0, unhandled.length - 1);
+    }
+  }
+
+  let localFatigueSaved = false;
   const effRanks = advs.map((a) => {
     let r = rankVal(a.rank);
-    if (a.status === "tired") r = Math.max(1, r - 1);
+    const localMatch = Boolean(q?.area && a.home && a.home === q.area);
+    if (a.status === "tired") {
+      if (localMatch) {
+        localFatigueSaved = true;
+      } else {
+        r = Math.max(1, r - 1);
+      }
+    }
     return r;
   });
   const mainR = Math.max(...effRanks);
@@ -1049,10 +1176,12 @@ export function evaluateParty(q, advs, relics, eye = 0) {
   if (isBondedPair) synergy += 1;
 
   let bonus = advs.length === 1 && relics.includes("compass") ? 1 : 0;
+  let pen = 0;
   let collusion = false;
   let connected = false;
   let proFinisher = false;
-  let trust5Count = 0;
+  const hasTrust5 = advs.some((a) => (a.trust || 0) >= 5);
+  if (hasTrust5) bonus += 1;
 
   advs.forEach((a) => {
     if (a.hidden === "hidden_ace" && qRankV > rankVal(a.rank)) bonus += 2;
@@ -1060,11 +1189,13 @@ export function evaluateParty(q, advs, relics, eye = 0) {
       if ((a.trust || 0) >= 5) bonus += 2;
       else if ((a.trust || 0) >= 3) bonus += 1;
     }
-    if (a.hidden === "lone_wolf" && advs.length === 1) bonus += 1;
-    if (a.hidden === "perfectionist" && q.inspected) bonus += 1;
-    if ((a.trust || 0) >= 5) {
-      bonus += 1;
-      trust5Count += 1;
+    if (a.hidden === "lone_wolf") {
+      if (advs.length === 1) bonus += 1;
+      else pen += 1;
+    }
+    if (a.hidden === "perfectionist") {
+      if (q.inspected) bonus += 1;
+      else pen += 1;
     }
     if (a.hidden === "pro_finisher") proFinisher = true;
     if (a.hidden === "connected") connected = true;
@@ -1075,18 +1206,20 @@ export function evaluateParty(q, advs, relics, eye = 0) {
   const tonic = q.supplies.includes("tonic_buff") ? 1 : 0;
   const eyePressure = eye >= 4 && q.isShady ? 1 : 0;
   const V = mainR + partnerBonus + synergy + bonus + gear + tonic;
-  const T = qRankV + unhandled.length * 2 + eyePressure;
+  const T = questRankTarget(qRankEff) + effectiveUnhandledCount * 2 + pen + eyePressure;
   const margin = collusion ? -9 : V - T;
 
   return {
     margin,
-    upsetChance: collusion ? 0 : calcPartyUpsetChance(margin, advs),
-    trust5Count,
+    upsetChance: collusion ? 0 : calcPartyUpsetChance(margin, advs, q),
+    hasTrust5,
     eyePressure,
     collusion,
     connected,
     proFinisher,
     isBondedPair,
+    localAvoidedTag,
+    localFatigueSaved,
     hasHush: q.supplies.includes("hush"),
     hasGuardian: advs.some((a) => a.hidden === "guardian" && !a.guardianUsed),
     caringIds: advs.filter((a) => a.hidden === "caring").map((a) => a.id),
@@ -1110,7 +1243,8 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
 
   const effRanks = advs.map((a) => {
     let r = rankVal(a.rank);
-    if (a.status === "tired") r = Math.max(1, r - 1);
+    const localMatch = Boolean(q?.area && a.home && a.home === q.area);
+    if (a.status === "tired" && !localMatch) r = Math.max(1, r - 1);
     return r;
   });
 
@@ -1122,17 +1256,24 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
   if (isBondedPair) synergy += 1;
 
   let bonus = advs.length === 1 && relics.includes("compass") ? 1 : 0;
+  let pen = 0;
+  if (advs.some((a) => (a.trust || 0) >= 5)) bonus += 1;
 
   advs.forEach((a) => {
-    if ((a.trust || 0) >= 5) bonus += 1;
     if (!a.traitRevealed) return;
     if (a.hidden === "hidden_ace" && qRankV > rankVal(a.rank)) bonus += 2;
     if (a.hidden === "late_bloom") {
       if ((a.trust || 0) >= 5) bonus += 2;
       else if ((a.trust || 0) >= 3) bonus += 1;
     }
-    if (a.hidden === "lone_wolf" && advs.length === 1) bonus += 1;
-    if (a.hidden === "perfectionist" && q.inspected) bonus += 1;
+    if (a.hidden === "lone_wolf") {
+      if (advs.length === 1) bonus += 1;
+      else pen += 1;
+    }
+    if (a.hidden === "perfectionist") {
+      if (q.inspected) bonus += 1;
+      else pen += 1;
+    }
   });
 
   const gear = (q.supplies || []).includes("gear") ? 2 : 0;
@@ -1140,9 +1281,9 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
   const eyePressure = eye >= 4 && (q.shadyRevealed || q.baitRevealed) ? 1 : 0;
 
   const V = mainR + partnerBonus + synergy + bonus + gear + tonic;
-  const T = qRankV + unhandled.length * 2 + eyePressure;
+  const T = questRankTarget(shownRank) + unhandled.length * 2 + pen + eyePressure;
   const margin = V - T;
-  const upsetChance = calcPartyUpsetChance(margin, advs);
+  const upsetChance = calcPartyUpsetChance(margin, advs, q);
   const hasUnknowns = !q.inspected || advs.some((a) => !a.traitRevealed || a.moleStatus === "unknown" || a.moleStatus === "suspect");
   const knownCollusionRisk =
     (q.shadyRevealed || q.baitRevealed) &&
