@@ -793,6 +793,7 @@ function GameApp() {
   const [reportAnimNet, setReportAnimNet] = useState(0);
   const [reportAnimDone, setReportAnimDone] = useState(false);
   const reportSkippedRef = useRef(false);
+  const reportPointerDownRef = useRef(null);
   const [activeEnding, setActiveEnding] = useState(null);
   const [finalResult, setFinalResult] = useState(null);
   const [codexCat, setCodexCat] = useState("ALL");
@@ -4025,7 +4026,29 @@ function GameApp() {
             window.matchMedia &&
             window.matchMedia("(prefers-reduced-motion: reduce)").matches;
           return (
-          <div className="flex-1 flex flex-col p-4 overflow-y-auto relative" onClick={!reportAnimDone ? skipReportAnim : undefined}>
+          <div
+            className="flex-1 flex flex-col p-4 overflow-y-auto relative cursor-pointer"
+            onPointerDown={(e) => {
+              reportPointerDownRef.current = { x: e.clientX, y: e.clientY };
+            }}
+            onClick={(e) => {
+              const start = reportPointerDownRef.current;
+              reportPointerDownRef.current = null;
+              if (start) {
+                const dx = Math.abs(e.clientX - start.x);
+                const dy = Math.abs(e.clientY - start.y);
+                if (dx > 10 || dy > 10) return;
+              }
+              if (typeof window !== "undefined" && window.getSelection && window.getSelection().toString()) {
+                return;
+              }
+              if (!reportAnimDone) {
+                skipReportAnim();
+              } else {
+                afterReport();
+              }
+            }}
+          >
             <style>{`
               @keyframes repCardIn {
                 0% { transform: translateY(14px) scale(0.95); opacity: 0; }
@@ -4069,9 +4092,9 @@ function GameApp() {
             <div className="flex items-center justify-between gap-2 border-b border-[#3f3126] pb-2 mb-2 shrink-0">
               <div className="min-w-0">
                 <h2 className="font-serif font-black text-lg text-[#b88a3b] leading-tight">第{day}日・業務報告（収支控え）</h2>
-                {!reportAnimDone && (
-                  <div className="text-[9px] text-[#a69278] mt-0.5">タップで演出スキップ</div>
-                )}
+                <div className="text-[9px] text-[#a69278] mt-0.5">
+                  {!reportAnimDone ? "タップで演出スキップ" : "画面タップで次へ進む"}
+                </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 {daySummary?.isPerfect && reportBonusCount > 0 && (
