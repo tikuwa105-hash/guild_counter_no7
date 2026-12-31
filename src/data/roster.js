@@ -1008,24 +1008,90 @@ export function buildCampaignCast(moleCount = 1) {
   };
 }
 
-export function createAceAdventurer(usedNamesSet) {
-  const { name, persona } = generateUniqueAdvIdentity(usedNamesSet, ["m_cool", "m_bold", "f_ane"]);
+export function createAceAdventurer(usedNamesSet, opts = {}) {
+  const { remainingRoster = [], oustedAdv = null } = opts || {};
+  const { name, persona } = generateUniqueAdvIdentity(usedNamesSet, ["m_cool", "m_bold", "f_ane", "f_polite"]);
   const voice = PERSONA_VOICES[persona] || PERSONA_VOICES.m_cool;
+
+  // 1. 対応特性（2つ）：残存メンバーで手薄になった特性・内通者が担っていた特性を優先して穴埋め
+  const allBaseTraits = ["毒耐", "暗視", "浄化", "対強"];
+  const traitCounts = {};
+  allBaseTraits.forEach((t) => { traitCounts[t] = 0; });
+  remainingRoster.forEach((a) => {
+    (a.traits || []).forEach((t) => {
+      if (traitCounts[t] !== undefined) traitCounts[t] += 1;
+    });
+  });
+  const oustedTraits = Array.isArray(oustedAdv?.traits) ? oustedAdv.traits : [];
+  const rankedTraits = [...allBaseTraits]
+    .map((t) => ({
+      t,
+      count: traitCounts[t] ?? 0,
+      wasOusted: oustedTraits.includes(t) ? 1 : 0,
+      tie: Math.random(),
+    }))
+    .sort((a, b) => a.count - b.count || b.wasOusted - a.wasOusted || a.tie - b.tie);
+  const pickedTraits = [rankedTraits[0].t, rankedTraits[1].t];
+  if (oustedTraits[0] && pickedTraits.includes(oustedTraits[0]) && pickedTraits[0] !== oustedTraits[0]) {
+    pickedTraits.reverse();
+  }
+
+  // 2. 役割：内通者の役割が助っ人の対応特性と一致すればそのまま引き継ぎ、不一致なら主特性から選出
+  const validRolesForPicked = new Set(pickedTraits.flatMap((t) => ROLE_BY_TRAIT[t] || []));
+  const role =
+    oustedAdv?.role && validRolesForPicked.has(oustedAdv.role)
+      ? oustedAdv.role
+      : pick(ROLE_BY_TRAIT[pickedTraits[0]] || ["剣"]);
+
+  // 3. 得意区域：残存メンバーで空白になった区域を最優先しつつ、内通者の担当区画を引き継ぐ
+  const areaIds = AREAS.map((a) => a.id);
+  const areaCounts = {};
+  areaIds.forEach((id) => { areaCounts[id] = 0; });
+  remainingRoster.forEach((a) => {
+    if (a.home && areaCounts[a.home] !== undefined) areaCounts[a.home] += 1;
+  });
+  const minAreaCount = Math.min(...areaIds.map((id) => areaCounts[id]));
+  const minAreas = areaIds.filter((id) => areaCounts[id] === minAreaCount);
+  const home =
+    oustedAdv?.home && minAreas.includes(oustedAdv.home)
+      ? oustedAdv.home
+      : pick(minAreas);
+
+  // 4. 隠れ特性（案A）：残存メンバーと重複しない即戦力8特性から抽選（hidden_ace / late_bloom は除外）
+  const ACE_HIDDEN_POOL = [
+    "pro_finisher",
+    "iron_lungs",
+    "perfectionist",
+    "lone_wolf",
+    "caring",
+    "thrifty",
+    "connected",
+    "guardian",
+  ];
+  const usedHidden = new Set(remainingRoster.map((a) => a.hidden).filter(Boolean));
+  const availableHidden = ACE_HIDDEN_POOL.filter((k) => !usedHidden.has(k));
+  const freshHidden = availableHidden.filter((k) => k !== oustedAdv?.hidden);
+  const hidden = freshHidden.length
+    ? pick(freshHidden)
+    : availableHidden.length
+    ? pick(availableHidden)
+    : "pro_finisher";
+
   return {
     id: `ace_${Date.now().toString(36)}`,
     name,
     persona,
-    role: "剣",
+    role,
     rank: "A",
     rankExp: 0,
     fee: 34,
-    traits: ["対強", "暗視"],
-    home: "北坑道",
+    traits: pickedTraits,
+    home,
     pair: null,
     pairLabel: null,
-    line: voice.base[0],
-    duoLine: voice.duo[0],
-    hidden: "pro_finisher",
+    line: pick(voice.base),
+    duoLine: pick(voice.duo),
+    hidden,
     isMole: false,
     traitRevealed: true,
     moleChecked: true,
