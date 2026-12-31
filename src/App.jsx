@@ -390,15 +390,98 @@ function ParticleBurst({ x, y, color = "#8e2a2b", count = 10 }) {
   );
 }
 
+const TUT_TOTAL_STEPS = 18;
 const TUT_STEPS = {
-  1: { target: "tab1", text: "【依頼2】を開いて、控番号のコードや封蝋の押し具合を見比べましょう。" },
-  2: { target: "header_stamp", text: "港湾(P)なのに控番号が「K-104」と不一致！受付印をタップで見抜きましょう。" },
-  3: { target: "tab2", text: "続いて【依頼3】を開き、本文に隠れた「危険の匂わせ」を読んでみましょう。" },
-  4: { target: "body", text: "「鏡を背にして作業せよ」＝呪いの匂わせ！本文をタップして危険を察知しましょう。" },
-  5: { target: "adv_iris", text: "呪い対策ができる「イリス」を【依頼3】に編成しましょう。" },
-  6: { target: "inspect", text: "【酒場に誘う】を押し、常連を1人タップして特性・身元確認と信頼アップ（疲労中なら回復）を行いましょう。" },
-  7: { target: "decline", text: "不審な【依頼2】は「断る」で却下し、斜めの却下印を確かめましょう。" },
-  8: { target: "assign_q4", text: "【依頼4】を開いて誰かを編成し（受注3件・却下1件）、【受付を締める】を押しましょう！" },
+  1: {
+    target: "tab1",
+    text: "① 光っている【依頼2】タブをタップして開きましょう。",
+    chloe: "毎朝4件届くけど、受けられるのは3件までよ。まずは【依頼2】を開いて、書類の検分手順を覚えなさい。",
+  },
+  2: {
+    target: "rules_btn",
+    text: "② 右上の【？ 基準】を押して、港湾のコード（P）や印の基準を確認しましょう。",
+    chloe: "最初は基準表を見るのが近道よ。港湾は「P」、番号帯は「100番台」――【？ 基準】をタップして確認しなさい。",
+  },
+  3: {
+    target: "rules_close",
+    text: "③ 基準表の【×】を押して書類へ戻りましょう。",
+    chloe: "基準は頭に入ったわね。右上の×で基準表を閉じて、実際の書類を見比べましょ。",
+  },
+  4: {
+    target: "header_stamp",
+    text: "④ 右上の【受付印・控番号】をタップして偽造を見抜きましょう（PなのにK-104）。",
+    chloe: "現場は港湾（P）なのに控番号が「K-104」よ！ 怪しい箇所を直接タップすれば、APを使わずに見抜けるわ。",
+  },
+  5: {
+    target: "seal",
+    text: "⑤ 右下の【封蝋】をタップして、逆さまの押し跡も見抜きましょう。",
+    chloe: "封蝋も怪しいわね。紋章が上下逆さまになってるでしょ？ 複数箇所に偽造が隠れていることもあるからタップして押さえなさい。",
+  },
+  6: {
+    target: "decline",
+    text: "⑥ 不審な【依頼2】は【断る】を押して、安全に却下しましょう。",
+    chloe: "偽造を見抜いたまま通すと本部の目が厳しくなるわ。ここは【断る】で却下印を押して、安全に見送りなさい。",
+  },
+  7: {
+    target: "tab2",
+    text: "⑦ 次は【依頼3】タブをタップして、危険タグの読み方を学びましょう。",
+    chloe: "却下完了ね。次は【依頼3】を開いて、本文に隠れた「危険の匂わせ」を読む練習よ。",
+  },
+  8: {
+    target: "body",
+    text: "⑧ 【本文】をタップして、隠れた危険【呪い】を察知しましょう。",
+    chloe: "「鏡を背にして作業」――これが【呪い】の匂わせよ。本文をタップして、危険タグを表に出しなさい。",
+  },
+  9: {
+    target: "adv_iris",
+    text: "⑨ 呪い対策（浄化）を持つ【イリス】をタップし、「際どい」見立てを確認しましょう。",
+    chloe: "まずは【イリス（浄化）】を編成してね。ランクや対策がギリギリだと見立ては「際どい」になるわ――上振れはあるけど油断禁物よ。",
+  },
+  10: {
+    target: "adv_gareth_duo",
+    text: "⑩ 二人組にするため【ガレス】も足し、見立てが「余裕」へ変わるのを確かめましょう。",
+    chloe: "二人組にすると相方ランクに応じた戦力が足され、連携や縁も効くの。見立てが「際どい→余裕」に変わったでしょ？ 戦力・対策・疲労・信頼・備品が全部影響するわ。",
+  },
+  11: {
+    target: "tavern_btn",
+    text: "⑪ 【酒場に誘う】ボタンを押して、常連の素性確認モードに入りましょう。",
+    chloe: "次は酒場よ。【酒場に誘う】は1日1回（AP1＋10G）で、隠れ特性・内通の有無・信頼+1（疲労なら回復）を調べる手段よ。",
+  },
+  12: {
+    target: "tavern_pick",
+    text: "⑫ 光っている常連を1人タップして、酒場へ誘いましょう。",
+    chloe: "気をつけなさい、今回たまたま「潔白」でも、本編では【潔白の常連と組んでいた相手が内通者】というケースもあるわ。消去法と5日目査問も忘れずにね！",
+  },
+  13: {
+    target: "tab3",
+    text: "⑬ 続いて【依頼4】タブをタップして開きましょう。",
+    chloe: "酒場の仕組みも分かったわね。次は【依頼4】を開いて、APを使う調査と支給品を体験しましょ。",
+  },
+  14: {
+    target: "investigate_btn",
+    text: "⑭ 【調べる◆】を押して、AP1で確実に全調査しましょう。",
+    chloe: "直接検分で見誤ったときや、一気に裏を取りたいときは【調べる◆】よ。APを1つ使って「危険なし」を確定させなさい。",
+  },
+  15: {
+    target: "supply_btn",
+    text: "⑮ 【支給品】を押して、資金で戦力を底上げする画面を開きましょう。",
+    chloe: "次は資金の使い道よ。苦しい現場では【支給品】で特注装備や保険を買えるの。ボタンを押して一覧を開きなさい。",
+  },
+  16: {
+    target: "supply_gear",
+    text: "⑯ 【特注装備】を選んで購入し、この依頼を盤石にしましょう。",
+    chloe: "特注装備は戦力を大きく底上げする切り札よ（気付け薬湯は回復・補強、口止め茶菓子は保険＆信頼▲）。購入して備えなさい。",
+  },
+  17: {
+    target: "adv_q4",
+    text: "⑰ 空いている【セシル】をタップして【依頼4】に編成しましょう（受注3件・却下1件）。",
+    chloe: "これで3件目の枠を埋めれば本日の決済が揃うわ。光っている「セシル」をタップして編成しなさい。",
+  },
+  18: {
+    target: "close",
+    text: "⑱ 【受付を締める】を押して、1日の流れ（業務報告・収支控え）を確認しましょう！",
+    chloe: "完璧ね！ 【受付を締める】を押すと、そのまま業務報告（収支控え）へ進んで1日のループが繋がるわ。最後まで見届けて研修修了よ！",
+  },
 };
 
 const TAVERN_COST = 10;
@@ -1192,7 +1275,7 @@ function GameApp() {
       },
     ]);
     setSelIdx(0);
-    updateMsg("クロエ", "smug", "まずは【依頼2】を開いて、控番号と承認印・封蝋の違和感を探してみなさい。", false);
+    updateMsg("クロエ", "smug", TUT_STEPS[1].chloe, false);
     setScreen("DESK");
   };
 
@@ -1200,18 +1283,31 @@ function GameApp() {
 
   const activeTut = isTut ? TUT_STEPS[tutStep] : null;
   const tutGuideRing = "ring-2 ring-[#2dd4bf] shadow-[0_0_14px_rgba(45,212,191,0.75)] bg-[#2dd4bf]/15";
+  const advanceTutStep = useCallback((nextStep, mood = "smug") => {
+    setTutStep(nextStep);
+    const nextInfo = TUT_STEPS[nextStep];
+    if (nextInfo?.chloe) {
+      updateMsg("クロエ", mood, nextInfo.chloe, false);
+    }
+  }, [updateMsg]);
   const blockTutOffTarget = useCallback((hintText) => {
     foley.spotMiss();
-    updateMsg("クロエ", "warn", hintText || (activeTut ? `研修中はまずここよ：${activeTut.text}` : "研修の案内に従いなさい。"), false);
+    updateMsg("クロエ", "warn", hintText || (activeTut ? `今は光っている場所だけよ！ ${activeTut.text}` : "研修の案内に従いなさい。"), false);
   }, [activeTut, updateMsg]);
 
   const tapDocumentZone = (zoneKey, e) => {
     if (e && e.currentTarget && typeof e.currentTarget.blur === "function") e.currentTarget.blur();
     if (!activeQuest || activeQuest.inspected || activeQuest.declined) return;
     if (isTut && activeTut) {
-      if (activeTut.target === "header_stamp" && zoneKey !== "header_stamp") return blockTutOffTarget("今は【受付印・控番号】をタップして、港湾(P)とK-104の不一致を見抜きなさい。");
-      if (activeTut.target === "body" && zoneKey !== "body") return blockTutOffTarget("今は【本文】をタップして、「鏡を背にして作業せよ」の匂わせを察知しなさい。");
-      if (activeTut.target !== "header_stamp" && activeTut.target !== "body") return blockTutOffTarget();
+      if (activeTut.target === "header_stamp") {
+        if (selIdx !== 1 || zoneKey !== "header_stamp") return blockTutOffTarget("今は右上の光っている【受付印・控番号】をタップしなさい。");
+      } else if (activeTut.target === "seal") {
+        if (selIdx !== 1 || zoneKey !== "seal") return blockTutOffTarget("今は右下の光っている【封蝋】をタップして、逆さまの押し跡を見抜きなさい。");
+      } else if (activeTut.target === "body") {
+        if (selIdx !== 2 || zoneKey !== "body") return blockTutOffTarget("今は光っている【本文】をタップして、危険の匂わせを察知しなさい。");
+      } else {
+        return blockTutOffTarget();
+      }
     }
     if ((activeQuest.missCount || 0) >= 1) return;
     if (activeQuest.foundZones.includes(zoneKey)) return;
@@ -1391,8 +1487,9 @@ function GameApp() {
       } else {
         sayLine("think", `悪くない。${anom.memo}。……まだ別の箇所にも引っかかりがあるな。`, `目が利くじゃない。${anom.memo}。……まだ別の箇所にも気になるところがありそうね。`, "smug", false);
       }
-      if (isTut && tutStep === 2 && selIdx === 1 && (zoneKey === "header_stamp" || zoneKey === "seal" || zoneKey === "client")) setTutStep(3);
-      if (isTut && tutStep === 4 && selIdx === 2 && zoneKey === "body") setTutStep(5);
+      if (isTut && tutStep === 4 && selIdx === 1 && zoneKey === "header_stamp") advanceTutStep(5, "smug");
+      if (isTut && tutStep === 5 && selIdx === 1 && zoneKey === "seal") advanceTutStep(6, "soft");
+      if (isTut && tutStep === 8 && selIdx === 2 && zoneKey === "body") advanceTutStep(9, "smug");
     } else {
       if (relics.includes("blotter") && !blotterUsedRef.current) {
         blotterUsedRef.current = true;
@@ -1420,7 +1517,11 @@ function GameApp() {
   const actInvestigate = (e) => {
     if (e && e.currentTarget && typeof e.currentTarget.blur === "function") e.currentTarget.blur();
     if (!activeQuest || activeQuest.inspected || activeQuest.declined) return;
-    if (isTut && activeTut && activeTut.target !== "header_stamp" && activeTut.target !== "body") return blockTutOffTarget();
+    if (isTut && activeTut) {
+      if (activeTut.target !== "investigate_btn" || selIdx !== 3) {
+        return blockTutOffTarget("今は光っている手順を進めなさい。【調べる◆】は【依頼4】で使うわよ。");
+      }
+    }
     setApHoverPreview(false);
     if (!spendAp()) return;
     foley.quillScratch();
@@ -1440,8 +1541,10 @@ function GameApp() {
       reqRevealed: Boolean(activeQuest.dispatchReq),
     };
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? updatedQuest : q)));
-    if (isTut && tutStep === 2 && selIdx === 1) setTutStep(3);
-    if (isTut && tutStep === 4 && selIdx === 2) setTutStep(5);
+    if (isTut && tutStep === 14 && selIdx === 3) {
+      advanceTutStep(15, "smug");
+      return;
+    }
     if (activeQuest.isFinal) {
       sayFinalQuestReaction(updatedQuest);
       return;
@@ -1499,6 +1602,7 @@ function GameApp() {
   }, []);
 
   const actPrep = () => {
+    if (isTut && activeTut) return blockTutOffTarget("事前手配は本編で使ってね。今は光っている手順を進めなさい。");
     if (!activeQuest || activeQuest.preppedTag || activeQuest.declined || !activeQuest.revealedTags.length) return;
     const assignedNow = activeQuest.assignedIds.map((id) => rosterMap[id]).filter(Boolean);
     const tag = pickPrepTargetTag(activeQuest, assignedNow, visibleAdvs, quests, selIdx);
@@ -1703,6 +1807,12 @@ function GameApp() {
   };
 
   const buySupply = (s) => {
+    if (isTut && activeTut) {
+      if (activeTut.target !== "supply_gear" || selIdx !== 3 || s.id !== "gear") {
+        blockTutOffTarget("研修中は光っている【特注装備】を選んで購入しなさい。");
+        return;
+      }
+    }
     const cost = getSupplyCost(s);
     if (!activeQuest || activeQuest.declined || !canBuySupply(s.id) || gold < cost) return;
     if (s.id === "tonic") {
@@ -1713,6 +1823,9 @@ function GameApp() {
     setGold((g) => g - cost); setNetRevenue((r) => r - cost); setSuppliesToday((p) => [...p, s.id]);
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, supplies: [...q.supplies, s.id === "tonic" ? "tonic_buff" : s.id] } : q)));
     showFloat(s.float, "#b88a3b"); setSupplyOpen(false);
+    if (isTut && tutStep === 16 && s.id === "gear") {
+      advanceTutStep(17, "smug");
+    }
   };
 
   const applyTonicTo = (id) => {
@@ -1737,12 +1850,18 @@ function GameApp() {
 
   const toggleDecline = () => {
     if (!activeQuest) return;
-    if (isTut && activeTut && activeTut.target !== "decline") return blockTutOffTarget();
+    if (isTut && activeTut) {
+      if (activeTut.target !== "decline" || selIdx !== 1 || activeQuest.declined) return blockTutOffTarget();
+    }
     const next = !activeQuest.declined;
-    if (next) { foley.stampThud(); triggerCardShake(); fireBurst("#8e2a2b", "75%", "25%"); if (isTut && tutStep === 7 && selIdx === 1) setTutStep(8); }
+    if (next) { foley.stampThud(); triggerCardShake(); fireBurst("#8e2a2b", "75%", "25%"); }
     else foley.paperFlip();
     const updatedQuest = { ...activeQuest, declined: next, reported: false, assignedIds: next ? [] : activeQuest.assignedIds };
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? updatedQuest : q)));
+    if (isTut && tutStep === 6 && selIdx === 1 && next) {
+      advanceTutStep(7, "soft");
+      return;
+    }
     if (activeQuest.isFinal) {
       sayFinalQuestReaction(updatedQuest);
     }
@@ -1800,8 +1919,23 @@ function GameApp() {
 
   const tapAdv = (adv) => {
     if (isTut && activeTut) {
-      if (inspectMode && activeTut.target !== "inspect") return blockTutOffTarget();
-      if (!inspectMode && activeTut.target === "adv_iris" && (selIdx !== 2 || adv.id !== "t_iris")) return blockTutOffTarget("研修では呪い対策ができる「イリス」を【依頼3】に編成しなさい。");
+      if (activeTut.target === "tavern_pick") {
+        if (!inspectMode) return blockTutOffTarget();
+      } else if (activeTut.target === "adv_iris") {
+        if (inspectMode || selIdx !== 2 || adv.id !== "t_iris") {
+          return blockTutOffTarget("今は光っている「イリス（浄化）」をタップして【依頼3】に編成しなさい。");
+        }
+      } else if (activeTut.target === "adv_gareth_duo") {
+        if (inspectMode || selIdx !== 2 || adv.id !== "t_gareth") {
+          return blockTutOffTarget("二人組にするため、光っている「ガレス」をタップして【依頼3】に追加しなさい。");
+        }
+      } else if (activeTut.target === "adv_q4") {
+        if (inspectMode || selIdx !== 3 || adv.id !== "t_cecil") {
+          return blockTutOffTarget("今は光っている「セシル」をタップして【依頼4】に編成しなさい。");
+        }
+      } else {
+        return blockTutOffTarget();
+      }
     }
     if (inspectMode) {
       if (tavernUsedToday) {
@@ -1950,7 +2084,7 @@ function GameApp() {
           : `${adv.name}を酒場に誘ったわ。商会の影はないし、潔白で間違いないわね。${newTraitPart}${fatigueNote}${perkTag}。${deducedSuffix}`;
         updateMsg(hostSpeaker, deducedNames.length > 0 ? "warn" : isPrequel ? "soft" : "smug", cleanLead, false);
       }
-      if (isTut && tutStep === 6) setTutStep(7);
+      if (isTut && tutStep === 12) advanceTutStep(13, "soft");
       return;
     }
     if (adv.status === "injured") { foley.paperFlip(); updateMsg(adv.name, "warn", getAdvMemoryLine(adv, null, activeQuest, { day, isTut }), false); return; }
@@ -1968,13 +2102,56 @@ function GameApp() {
     const partner = activeQuest.assignedIds.length === 1 ? rosterMap[activeQuest.assignedIds[0]] : null;
     updateMsg(adv.name, "normal", getAdvMemoryLine(adv, partner, activeQuest, { day, isTut }), false);
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, assignedIds: [...q.assignedIds, adv.id] } : q)));
-    if (isTut && tutStep === 5) setTutStep(6);
+    if (isTut && tutStep === 9 && selIdx === 2 && adv.id === "t_iris") advanceTutStep(10, "smug");
+    if (isTut && tutStep === 10 && selIdx === 2 && adv.id === "t_gareth") advanceTutStep(11, "soft");
+    if (isTut && tutStep === 17 && selIdx === 3 && adv.id === "t_cecil") advanceTutStep(18, "smug");
   };
 
   const closeDesk = () => {
+    if (isTut && activeTut && activeTut.target !== "close") return blockTutOffTarget();
     if (!allDecided) return;
     foley.waxPress(); clearCardEffects();
-    if (isTut) { foley.fanfare(); setIsTut(false); setTutStep(0); setScreen("TITLE"); return; }
+    if (isTut) {
+      foley.fanfare();
+      setTutStep(0);
+      const tutRows = quests.map((q) => {
+        if (q.declined) {
+          return {
+            q, advs: [], stamp: "却下",
+            payLine: "報酬 0G（偽造阻止）", feeLine: null, net: 0,
+            note: "控番号と封蝋の偽造を見抜き、安全に却下した（研修課題）。",
+          };
+        }
+        const advs = q.assignedIds.map((id) => rosterMap[id]).filter(Boolean);
+        const totalFee = advs.reduce((sum, a) => sum + a.fee, 0);
+        const gross = q.reward + (q.supplies?.includes("gear") ? 15 : 0);
+        return {
+          q, advs, stamp: q.supplies?.includes("gear") ? "大成功" : "成功",
+          payLine: `依頼報酬 +${gross}G`,
+          feeLine: `雇い代: ${advs.map((a) => `${a.name}(-${a.fee}G)`).join("・")}`,
+          net: gross - totalFee,
+          note: q.id === "tq3"
+            ? "呪い対策（浄化）と二人組の連携で「際どい→余裕」へ引き上げて完遂！"
+            : q.id === "tq4"
+            ? "検分・特注装備・編成の三拍子で完遂！"
+            : "初期編成で手堅く完遂した。",
+        };
+      });
+      const tutNet = tutRows.reduce((sum, r) => sum + r.net, 0);
+      setEyeBefore(0); setEye(0); setEyeLog([]);
+      setDayBonuses(["研修課題クリア（検分・編成・酒場・支給品）"]);
+      setDaySummary({ upkeep: 0, dayNet: tutNet, startGold: gold, endGold: gold + tutNet, shortfall: 0, isPerfect: true, greatToday: 1 });
+      setEveningStory({ speaker: "クロエ", mood: "smug", text: "お疲れさま！ これが1日の終わりの業務報告（収支控え）よ。本編ではここに納付金や本部の目の変動も刻まれるわ。下のボタンからタイトルへ戻って、いよいよ本番よ！" });
+      setReportRows(tutRows);
+      setRevealedCount(0);
+      setReportBonusCount(0);
+      setReportSummaryReady(false);
+      setReportAnimGold(gold);
+      setReportAnimNet(0);
+      setReportAnimDone(false);
+      setScreen("REPORT");
+      return;
+    }
 
     const prevEye = eye;
     let nextEye = eye;
@@ -2690,6 +2867,12 @@ function GameApp() {
   };
 
   const afterReport = () => {
+    if (isTut) {
+      setIsTut(false);
+      setTutStep(0);
+      setScreen("TITLE");
+      return;
+    }
     if (credit <= 0) return triggerEnding(stats.earlyCause || "X01", false);
     if (day >= maxDays) return resolveFinal();
     if ((modeId === "main" && (day === 2 || day === 4)) || (modeId !== "main" && day === 2)) {
@@ -2966,7 +3149,7 @@ function GameApp() {
             {activeTut && (
               <div className="bg-[#1e4a50] border-b border-[#2dd4bf]/50 px-3 py-1 flex items-center justify-between text-[10px] font-bold shrink-0">
                 <span>{activeTut.text}</span>
-                <span className="text-[#2dd4bf] shrink-0 ml-2">{tutStep}/8</span>
+                <span className="text-[#2dd4bf] shrink-0 ml-2">{tutStep}/{TUT_TOTAL_STEPS}</span>
               </div>
             )}
 
@@ -2993,12 +3176,12 @@ function GameApp() {
                   const active = i === selIdx;
                   const autoSkip = isQuestAutoSkipped(q);
                   const assigned = q.assignedIds.length > 0;
-                  const isTutTabTarget = (activeTut?.target === "tab1" && i === 1) || (activeTut?.target === "tab2" && i === 2) || (activeTut?.target === "decline" && i === 1 && selIdx !== 1) || (activeTut?.target === "assign_q4" && acceptedCount < 3 && i === 3 && selIdx !== 3);
+                  const isTutTabTarget = (activeTut?.target === "tab1" && i === 1) || (activeTut?.target === "tab2" && i === 2) || (activeTut?.target === "tab3" && i === 3);
                   return (
                     <button
                       key={q.id}
                       onClick={() => {
-                        if (isTut && activeTut && i !== selIdx && !isTutTabTarget && activeTut.target !== "close") return blockTutOffTarget();
+                        if (isTut && activeTut && !isTutTabTarget) return blockTutOffTarget();
                         foley.paperFlip(); clearCardEffects(); setSelIdx(i);
                         if (!isTut && quests[i]) {
                           const qSel = quests[i];
@@ -3028,8 +3211,9 @@ function GameApp() {
                             updateMsg("クロエ", chloeMood, buildChloeNuance(qSel, { day, allQuests: quests }), false);
                           }
                         }
-                        if (isTut && tutStep === 1 && i === 1) setTutStep(2);
-                        if (isTut && tutStep === 3 && i === 2) setTutStep(4);
+                        if (isTut && tutStep === 1 && i === 1) advanceTutStep(2, "smug");
+                        if (isTut && tutStep === 7 && i === 2) advanceTutStep(8, "think");
+                        if (isTut && tutStep === 13 && i === 3) advanceTutStep(14, "smug");
                       }}
                       className={`p-1 rounded-lg border text-left transition flex flex-col justify-between ${isTutTabTarget ? tutGuideRing : ""} ${active ? "bg-[#f5ecd7] text-[#2e231c] border-[#b88a3b]" : "bg-[#2b2019] text-[#cbb899] border-[#3f3126]"}`}
                     >
@@ -3116,7 +3300,7 @@ function GameApp() {
                         : "検分完了 ✓"}
                     </span>
                     <div className="flex items-center gap-1 shrink-0">
-                      <button type="button" onClick={() => { foley.paperFlip(); setRulesOpen((v) => !v); }} className="px-1.5 py-0.5 rounded bg-[#efe3c6] border border-[#c8b89b] text-[#1e4a50] text-[8.5px] font-black">？ 基準</button>
+                      <button type="button" onClick={() => { if (isTut && activeTut && activeTut.target !== "rules_btn") return blockTutOffTarget(); foley.paperFlip(); setRulesOpen(true); if (isTut && tutStep === 2) advanceTutStep(3, "normal"); }} className={`px-1.5 py-0.5 rounded bg-[#efe3c6] border border-[#c8b89b] text-[#1e4a50] text-[8.5px] font-black ${activeTut?.target === "rules_btn" ? tutGuideRing : ""}`}>？ 基準</button>
                       {(() => {
                         const dispRank = activeQuest.baitRevealed ? activeQuest.trueBaitRank : activeQuest.rank;
                         const rStyle = RANK_STYLES[dispRank] || RANK_STYLES.E;
@@ -3229,7 +3413,7 @@ function GameApp() {
                       {renderRewardDisplay(activeQuest)}
                     </button>
 
-                    <button type="button" onClick={(e) => tapDocumentZone("seal", e)} disabled={!canInspectDirectly} title="封蝋を検分" className="seal-well-btn border-0 bg-transparent p-0 shrink-0 outline-none rounded-full active:scale-95 transition">
+                    <button type="button" onClick={(e) => tapDocumentZone("seal", e)} disabled={!canInspectDirectly} title="封蝋を検分" className={`seal-well-btn border-0 bg-transparent p-0 shrink-0 outline-none rounded-full active:scale-95 transition ${activeTut?.target === "seal" ? tutGuideRing : ""}`}>
                       <DocumentWaxSeal variant={activeQuest.sealVariant} highlighted={activeQuest.foundZones.includes("seal")} />
                     </button>
                   </div>
@@ -3322,7 +3506,7 @@ function GameApp() {
                   )}
 
                   <div className="grid grid-cols-4 gap-1">
-                    <button onClick={actInvestigate} onMouseEnter={() => ap > 0 && !activeQuest.inspected && setApHoverPreview(true)} onMouseLeave={() => setApHoverPreview(false)} disabled={ap <= 0 || activeQuest.inspected || activeQuest.declined} className="py-1 rounded-lg bg-[#1e4a50] text-[#f5ecd7] disabled:opacity-40 text-center transition">
+                    <button onClick={actInvestigate} onMouseEnter={() => ap > 0 && !activeQuest.inspected && setApHoverPreview(true)} onMouseLeave={() => setApHoverPreview(false)} disabled={ap <= 0 || activeQuest.inspected || activeQuest.declined || (isTut && activeTut?.target !== "investigate_btn")} className={`py-1 rounded-lg bg-[#1e4a50] text-[#f5ecd7] disabled:opacity-40 text-center transition ${activeTut?.target === "investigate_btn" ? tutGuideRing : ""}`}>
                       <div className="text-[10px] font-black flex items-center justify-center gap-0.5"><span>{activeQuest.inspected ? "検分済" : "調べる"}</span>{!activeQuest.inspected && <Icon name={ap > 0 ? "apDiamond" : "apDiamondHollow"} className="w-2.5 h-2.5 text-[#5eead4]" />}</div>
                       <div className="text-[7.5px] opacity-85">確実に全調査</div>
                     </button>
@@ -3331,13 +3515,13 @@ function GameApp() {
                       title={nextPrepTag ? `「${DANGER_TAGS[nextPrepTag]?.label}」を優先消去（編成の未対応タグを優先）` : "開示済みの危険タグを1つ消去"}
                       onMouseEnter={() => ap > 0 && !activeQuest.preppedTag && activeQuest.revealedTags.length > 0 && setApHoverPreview(true)}
                       onMouseLeave={() => setApHoverPreview(false)}
-                      disabled={ap <= 0 || !!activeQuest.preppedTag || !activeQuest.revealedTags.length || activeQuest.declined}
+                      disabled={ap <= 0 || !!activeQuest.preppedTag || !activeQuest.revealedTags.length || activeQuest.declined || (isTut && !!activeTut)}
                       className="py-1 rounded-lg bg-[#3d2f24] text-[#f5ecd7] disabled:opacity-40 text-center transition"
                     >
                       <div className="text-[10px] font-black flex items-center justify-center gap-0.5"><span>{activeQuest.preppedTag ? "手配済" : "事前手配"}</span>{!activeQuest.preppedTag && <Icon name={ap > 0 ? "apDiamond" : "apDiamondHollow"} className="w-2.5 h-2.5 text-[#5eead4]" />}</div>
                       <div className="text-[7.5px] opacity-80">{activeQuest.preppedTag ? `${DANGER_TAGS[activeQuest.preppedTag]?.label}を消去済` : nextPrepTag ? `「${DANGER_TAGS[nextPrepTag]?.label}」消去` : "危険1つ消去"}</div>
                     </button>
-                    <button onClick={() => { foley.paperFlip(); setSupplyOpen(true); setTonicOpen(false); }} disabled={activeQuest.declined || (isTut && !!activeTut)} className="py-1 rounded-lg bg-[#efe3c6] text-[#2e231c] border border-[#b88a3b] disabled:opacity-40 text-center transition">
+                    <button onClick={() => { if (isTut && activeTut && activeTut.target !== "supply_btn") return blockTutOffTarget(); foley.paperFlip(); setSupplyOpen(true); setTonicOpen(false); if (isTut && tutStep === 15) advanceTutStep(16, "smug"); }} disabled={activeQuest.declined || (isTut && activeTut?.target !== "supply_btn")} className={`py-1 rounded-lg bg-[#efe3c6] text-[#2e231c] border border-[#b88a3b] disabled:opacity-40 text-center transition ${activeTut?.target === "supply_btn" ? tutGuideRing : ""}`}>
                       <div className="text-[10px] font-black flex items-center justify-center gap-1"><Icon name="coin" className="w-[14px] h-[14px] text-[#b88a3b] shrink-0" /><span>支給品 {suppliesToday.length}/{maxSuppliesPerDay}</span></div>
                       <div className="text-[7.5px] opacity-80">資金で備える</div>
                     </button>
@@ -3352,10 +3536,20 @@ function GameApp() {
               <div className="flex items-center justify-between gap-1 bg-[#281e17] border border-[#3f3126] rounded-xl px-2 py-1 shrink-0">
                 <div className="flex items-center gap-1">
                   <button
-                    onClick={() => { if (isTut && activeTut && activeTut.target !== "inspect") return blockTutOffTarget(); foley.paperFlip(); setInspectMode((v) => !v); }}
-                    disabled={ap <= 0 || tavernUsedToday || gold < TAVERN_COST}
+                    onClick={() => {
+                      if (isTut && activeTut) {
+                        if (activeTut.target !== "tavern_btn") return blockTutOffTarget();
+                        foley.paperFlip();
+                        setInspectMode(true);
+                        advanceTutStep(8, "smug");
+                        return;
+                      }
+                      foley.paperFlip();
+                      setInspectMode((v) => !v);
+                    }}
+                    disabled={ap <= 0 || tavernUsedToday || gold < TAVERN_COST || (isTut && activeTut && activeTut.target !== "tavern_btn")}
                     title={`1日1回・AP1＋${TAVERN_COST}Gで常連1名を酒場に誘う：特性開示＆身元確認（潔白／内通）＋信頼+1＋疲労回復`}
-                    className={`px-2 py-1 rounded-lg border text-[10px] font-black disabled:opacity-40 flex items-center gap-0.5 transition ${activeTut?.target === "inspect" ? tutGuideRing : ""} ${inspectMode ? "bg-[#14b8a6] text-[#111918] border-[#ccfbf1]" : "bg-[#181310] border-[#5a4637]"}`}
+                    className={`px-2 py-1 rounded-lg border text-[10px] font-black disabled:opacity-40 flex items-center gap-0.5 transition ${activeTut?.target === "tavern_btn" ? tutGuideRing : ""} ${inspectMode ? "bg-[#14b8a6] text-[#111918] border-[#ccfbf1]" : "bg-[#181310] border-[#5a4637]"}`}
                   >
                     <span>{tavernUsedToday ? "酒場済" : "酒場に誘う"}</span>
                     {!tavernUsedToday && (
@@ -3369,7 +3563,7 @@ function GameApp() {
                     <span>控え</span><Icon name="coin" className="w-3 h-3 text-[#d4a64a]" /><span className="text-[9px] text-[#d4a64a]">{backupUnlockCost}G</span><span className="text-[9px] opacity-80">({callableReserves.length})</span>
                   </button>
                 </div>
-                <button onClick={closeDesk} disabled={!allDecided} className={`relative overflow-hidden px-2.5 py-1.5 rounded-lg text-[9.5px] font-serif font-black border transition ${allDecided ? "bg-[#8e2a2b] border-[#b88a3b] text-[#f5ecd7] shadow-[0_0_12px_rgba(184,138,59,0.4)] active:scale-95" : "bg-[#1e1712] border-[#3d2f24] text-[#7a6855] opacity-75 cursor-not-allowed"}`}>
+                <button onClick={closeDesk} disabled={!allDecided || (isTut && activeTut && activeTut.target !== "close")} className={`relative overflow-hidden px-2.5 py-1.5 rounded-lg text-[9.5px] font-serif font-black border transition ${activeTut?.target === "close" ? tutGuideRing : ""} ${allDecided && (!isTut || activeTut?.target === "close") ? "bg-[#8e2a2b] border-[#b88a3b] text-[#f5ecd7] shadow-[0_0_12px_rgba(184,138,59,0.4)] active:scale-95" : "bg-[#1e1712] border-[#3d2f24] text-[#7a6855] opacity-75 cursor-not-allowed"}`}>
                   <span className="relative z-10">受付を締める (決済 {decidedCount}/4 ・ 受注 {acceptedCount}/3)</span>
                 </button>
               </div>
@@ -3399,11 +3593,16 @@ function GameApp() {
                       ? "守り手(済)"
                       : hInfo.label
                     : "特性？";
+                  const isTutAdvTarget =
+                    (activeTut?.target === "adv_iris" && adv.id === "t_iris") ||
+                    (activeTut?.target === "adv_gareth_duo" && adv.id === "t_gareth") ||
+                    activeTut?.target === "tavern_pick" ||
+                    (activeTut?.target === "adv_q4" && adv.id === "t_cecil");
                   return (
                     <div
                       key={adv.id}
                       onClick={() => tapAdv(adv)}
-                      className={`p-1.5 rounded-xl border-2 relative transition min-h-[70px] flex flex-col justify-between ${
+                      className={`p-1.5 rounded-xl border-2 relative transition min-h-[70px] flex flex-col justify-between ${isTutAdvTarget ? tutGuideRing : ""} ${
                         inspectMode && !tavernUsedToday
                           ? "bg-[#33261d] border-[#2dd4bf] cursor-pointer"
                           : injured
@@ -3503,7 +3702,7 @@ function GameApp() {
                 <div className="w-full max-w-[380px] paper-grain text-[#2e231c] rounded-2xl border-2 border-[#b88a3b] p-3.5 shadow-2xl max-h-[82dvh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-between border-b border-[#d4c4a6] pb-1.5 mb-2">
                     <span className="font-serif font-black text-sm text-[#1e4a50]">第七窓口・受付検分基準表</span>
-                    <button onClick={() => setRulesOpen(false)} className="w-6 h-6 rounded bg-[#2e231c] text-[#f5ecd7] flex items-center justify-center"><Icon name="x" className="w-3.5 h-3.5" /></button>
+                    <button onClick={() => { if (isTut && activeTut && activeTut.target !== "rules_close") return blockTutOffTarget(); setRulesOpen(false); if (isTut && tutStep === 3) advanceTutStep(4, "smug"); }} className={`w-6 h-6 rounded bg-[#2e231c] text-[#f5ecd7] flex items-center justify-center ${activeTut?.target === "rules_close" ? tutGuideRing : ""}`}><Icon name="x" className="w-3.5 h-3.5" /></button>
                   </div>
                   <div className="space-y-1.5 text-[11px] leading-snug">
                     <div><span className="font-black text-[#8e2a2b]">・正規窓口：</span>第7窓口（第2・3・9などは偽造・混入）</div>
@@ -3563,7 +3762,7 @@ function GameApp() {
                         ? `（残り${tonicRemaining}回）`
                         : "";
                       return (
-                        <button key={s.id} disabled={!canBuySupply(s.id) || blockedBySameQuestBuff || gold < cost} onClick={() => buySupply(s)} className="w-full p-2.5 rounded-xl bg-[#efe3c6] border border-[#c8b89b] disabled:opacity-40 flex items-center justify-between text-left">
+                        <button key={s.id} disabled={!canBuySupply(s.id) || blockedBySameQuestBuff || gold < cost} onClick={() => buySupply(s)} className={`w-full p-2.5 rounded-xl bg-[#efe3c6] border border-[#c8b89b] disabled:opacity-40 flex items-center justify-between text-left ${activeTut?.target === "supply_gear" && s.id === "gear" ? tutGuideRing : ""}`}>
                           <div><div className="text-xs font-black">{s.name}{badgeText}</div><div className="text-[10px] text-[#5a4232]">{s.desc}</div></div>
                           <span className="text-xs font-black text-[#8e2a2b] shrink-0 flex items-center gap-0.5"><Icon name="coin" className="w-3.5 h-3.5" />{cost}G</span>
                         </button>
@@ -4018,7 +4217,7 @@ function GameApp() {
                 reportAnimDone ? "shadow-[0_0_14px_rgba(184,138,59,0.45)] active:scale-98" : "opacity-80"
               }`}
             >
-              {credit <= 0 ? "結果を見る" : day >= maxDays ? "総合査定へ進む" : "次の日へ進む"}
+              {isTut ? "研修を終えてタイトルへ" : credit <= 0 ? "結果を見る" : day >= maxDays ? "総合査定へ進む" : "次の日へ進む"}
             </button>
           </div>
           );
