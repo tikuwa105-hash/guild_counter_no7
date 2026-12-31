@@ -1885,7 +1885,13 @@ function GameApp() {
       foley.fanfare();
       const isBondedMole = Boolean(formerPartner);
       const bonusGold = isBondedMole ? 60 : 30;
-      const aceAdv = createAceAdventurer(new Set(roster.map((a) => a.name)));
+      const remainingBeforeAce = roster.filter((a) => a.id !== target.id);
+      const aceAdv = createAceAdventurer(new Set(roster.map((a) => a.name)), {
+        remainingRoster: remainingBeforeAce,
+        oustedAdv: target,
+      });
+      const aceTraitLabel = aceAdv.hidden && HIDDEN_TRAITS[aceAdv.hidden] ? HIDDEN_TRAITS[aceAdv.hidden].label : "";
+      const aceSummary = `[${aceAdv.role}] ${aceAdv.name}（A・${aceAdv.fee}G・${aceAdv.traits.join("／")}・${aceAdv.home}${aceTraitLabel ? `・${aceTraitLabel}` : ""}）`;
       const nextPairs = suspectPairs.filter(([aId, bId]) => aId !== target.id && bId !== target.id);
       const stillSuspectIds = new Set(nextPairs.flat());
 
@@ -1947,7 +1953,7 @@ function GameApp() {
         setAccusationResult({
           kind: "success",
           title: `★ ${formerPartner.name}の${relLabel}が内通者だった（${target.name}摘発）`,
-          body: `つらい決断をやり切った特別功労！ 摘発報奨 +${bonusGold}G（特別+30G込）・${extraPerk}・余罪資料（証拠+1）。${formerPartner.name}は言葉を失いながらも、真実を伏せず決着をつけた窓口へ静かに信頼を寄せた（信頼+1）。助っ人「${aceAdv.name}（A・${aceAdv.fee}G）」が加入！`,
+          body: `つらい決断をやり切った特別功労！ 摘発報奨 +${bonusGold}G（特別+30G込）・${extraPerk}・余罪資料（証拠+1）。${formerPartner.name}は言葉を失いながらも、真実を伏せず決着をつけた窓口へ静かに信頼を寄せた（信頼+1）。後任の助っ人「${aceSummary}」が加入！`,
         });
         updateMsg(
           hostSpeaker,
@@ -1961,7 +1967,7 @@ function GameApp() {
         setAccusationResult({
           kind: "success",
           title: `告発成功！ ${target.name}は内通者だった`,
-          body: `摘発報奨 +${bonusGold}G・本部の目 -1。助っ人「${aceAdv.name}（A・${aceAdv.fee}G）」が加入！`,
+          body: `摘発報奨 +${bonusGold}G・本部の目 -1。後任の助っ人「${aceSummary}」が加入！`,
         });
         updateMsg(
           hostSpeaker,
