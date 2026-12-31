@@ -524,6 +524,7 @@ const CAMPAIGN_TITLES = [
   { id: "v_conqueror", name: "筆頭査定の覇者", tier: "legend", desc: "通常業務・査定Vを完走した", cond: (c) => c.modeId === "main" && c.diffRank === 5 && c.cleared },
   { id: "flawless", name: "完全無欠の差配", tier: "legend", desc: "失敗0・負傷者0で7日間を完走した", cond: (c) => c.fails === 0 && c.injuredTotal === 0 && c.cleared },
   { id: "truth_shaker", name: "王都を揺るがす真実", tier: "legend", desc: "最終案件を突破し証拠を5件以上揃えた", cond: (c) => c.finalCleared && c.recordsCount >= 5 },
+  { id: "s_rank_maker", name: "規格外の生みの親", tier: "legend", desc: "A級常連でSランク依頼を制し、S級冒険者を誕生させた", cond: (c) => c.sRankCount >= 1 },
   { id: "golden_ledger", name: "黄金の帳簿番", tier: "legend", desc: "最終所持金400G以上、または純利益420G以上を達成", cond: (c) => c.gold >= 400 || c.netRevenue >= 420 },
   { id: "undefeated", name: "無敗の窓口", tier: "gold", desc: "7日間一度も依頼に失敗しなかった", cond: (c) => c.fails === 0 && c.cleared },
   { id: "great_master", name: "大成功の請負人", tier: "gold", desc: "大成功を8回以上叩き出した", cond: (c) => c.greatWins >= 8 },
@@ -802,18 +803,12 @@ function GameApp() {
   const sayFinalQuestReaction = useCallback((qSel, allQuestsList = quests) => {
     if (!qSel?.isFinal) return;
     if (isPrequel) {
-      const cedricText = qSel.reported
-        ? "……これを査察局へ突き出すのか？ 連中の手へ名簿ごと渡すようなもんだぞ。締める前にもう一度考え直せ。"
-        : qSel.declined
+      const cedricText = qSel.declined
         ? "……そうか、第3縦坑の回収は見送るんだな。無理に命を張らせないのも手だが……今夜封鎖されたら、消された名前は二度と陽の下へ出ないぞ。"
-        : qSel.inspected
-        ? "封蝋の二重押しも、奥の暗闇と毒気も全部見抜いたな。……暗視と毒耐、備えを惜しまず送り込め。俺たちがここにいた証を、クロエの机に残すぞ！"
-        : "……ついに来たな、第3縦坑の封鎖通達だ。今夜蓋をされたら、消された坑夫たちの名簿は永遠に闇の中になる。封蝋も文面も隅まで見極めろ――ここが俺たちの正念場だ。";
+        : "……ついに来たな、第3縦坑の封鎖通達だ。書類に不備はない――奥に潜む暗闇と毒気も最初から分かっている。暗視と毒耐、備えを惜しまず送り込め。俺たちがここにいた証を、クロエの机に残すぞ！";
       updateMsg("セドリック", "warn", cedricText, false);
     } else {
-      const chloeMood = qSel.declined || qSel.reported || qSel.inspected ? "warn" : "shock";
-      const chloeShock = Boolean(!qSel.declined && !qSel.reported && !qSel.inspected);
-      updateMsg("クロエ", chloeMood, buildChloeNuance(qSel, { day, allQuests: allQuestsList }), chloeShock);
+      updateMsg("クロエ", "warn", buildChloeNuance(qSel, { day, allQuests: allQuestsList }), false);
     }
   }, [isPrequel, day, quests, updateMsg]);
 
@@ -882,7 +877,9 @@ function GameApp() {
           foley.stampThud();
           if (row.net > 0) scheduleTimer(() => foley.coinClink(), 85);
         }
-        if ((row.promotions && row.promotions.length > 0) || row.rareNewlyCleared) {
+        if (row.promotions?.some((p) => p.isLegend)) {
+          scheduleTimer(() => foley.fanfare(), 140);
+        } else if ((row.promotions && row.promotions.length > 0) || row.rareNewlyCleared) {
           scheduleTimer(() => foley.contradictionDing(), 140);
         }
       }
@@ -1973,10 +1970,15 @@ function GameApp() {
           if (tLabel) newlyRevealedTraits.push({ name: a.name, label: tLabel });
         }
         const expGain = calcRankExpGain(a, q);
-        const rankRes = applyAdvRankUp(a, expGain);
+        const rankRes = applyAdvRankUp(a, expGain, q);
         if (rankRes.promoted) {
           promotionsToday += 1;
-          promotions.push({ name: a.name, fromRank: rankRes.fromRank, toRank: rankRes.toRank });
+          promotions.push({
+            name: a.name,
+            fromRank: rankRes.fromRank,
+            toRank: rankRes.toRank,
+            isLegend: Boolean(rankRes.isLegendPromotion),
+          });
         }
         patchAdv(a.id, {
           status: stayFresh ? "fresh" : "tired",
@@ -2130,13 +2132,13 @@ function GameApp() {
             note: ev.collusion ? collusionNote : blocked ? "備えで負傷と信用割れを防いだ。" : "隠れ報奨に挑んだが戦力が足りず撤退した。",
           };
         }
-        const hasAce = advs.some((a) => a.rank === "B" || a.rank === "A");
+        const hasAce = advs.some((a) => a.rank === "B" || a.rank === "A" || a.rank === "S");
         const net = q.trueBaitReward - totalFee;
         dGold += net; dNet += net;
         if (hasAce) {
           pushEye("陽動工作に巻き込まれる", 1);
           advs.forEach((a) => patchAdv(a.id, { status: "tired", trust: clamp((a.trust || 0) - 1, 0, 5), lastOutcome: "baited", treatedByPotion: false }));
-          return { q, advs, stamp: "空振り", payLine: `表示 ${q.reward}G → 実額 +${q.trueBaitReward}G`, feeLine, net, note: "派手な釣りに主力（B/A）を釘付けにされ疲労・信頼-1＋本部の目▲。" };
+          return { q, advs, stamp: "空振り", payLine: `表示 ${q.reward}G → 実額 +${q.trueBaitReward}G`, feeLine, net, note: "派手な釣りに主力（B以上）を釘付けにされ疲労・信頼-1＋本部の目▲。" };
         }
         solvedToday++;
         baitsBlockedToday += 1;
@@ -2180,6 +2182,8 @@ function GameApp() {
           if (auditCreditLoss) {
             nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock();
           }
+        } else if (q.isFinal) {
+          nextRecords.push(`証拠：${q.title}`);
         }
         const { promotions, newlyRevealedTraits } = applySuccessGrowth(advs, q, ev, true, trustGain);
         const isNewRare = Boolean(q.isRare && q.rareId && !prevClearedRareSet.has(q.rareId));
@@ -2222,6 +2226,8 @@ function GameApp() {
           if (auditCreditLoss) {
             nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock();
           }
+        } else if (q.isFinal) {
+          nextRecords.push(`証拠：${q.title}`);
         }
         const { promotions, newlyRevealedTraits } = applySuccessGrowth(advs, q, ev, false, trustGain);
         const isNewRare = Boolean(q.isRare && q.rareId && !prevClearedRareSet.has(q.rareId));
@@ -2434,6 +2440,7 @@ function GameApp() {
     const activeMembers = visibleAdvs.length > 0 ? visibleAdvs : roster;
     const totalTrust = activeMembers.reduce((sum, a) => sum + (a.trust || 0), 0);
     const trustMaxCount = activeMembers.filter((a) => (a.trust || 0) >= 5).length;
+    const sRankCount = activeMembers.filter((a) => a.rank === "S").length;
 
     const ptsGold = gold * 8 + Math.max(0, netRevenue) * 6;
     const ptsWork = stats.solved * 120 + stats.greatWins * 280 + (stats.perfectDays || 0) * 300;
@@ -2442,7 +2449,7 @@ function GameApp() {
       records.length * 450 +
       (stats.accusationSucceeded ? 1200 : 0) +
       (stats.finalCleared ? 1500 : 0);
-    const ptsGrowth = (stats.promotionsTotal || 0) * 350 + totalTrust * 120 + trustMaxCount * 400;
+    const ptsGrowth = (stats.promotionsTotal || 0) * 350 + totalTrust * 120 + trustMaxCount * 400 + sRankCount * 800;
     const ptsBonus =
       credit * 400 +
       (stats.fails === 0 && cleared ? 1200 : 0) +
@@ -2481,6 +2488,7 @@ function GameApp() {
       eye,
       totalTrust,
       trustMaxCount,
+      sRankCount,
     };
 
     const prevUnlockedTitles = new Set(recordsSave.unlockedTitles || []);
@@ -2534,7 +2542,7 @@ function GameApp() {
         { label: "資金実績", detail: `所持${gold}G / 純利益${netRevenue >= 0 ? `+${netRevenue}` : netRevenue}G`, pts: ptsGold },
         { label: "業務成果", detail: `成功${stats.solved} / 大成功${stats.greatWins} / 満点${stats.perfectDays || 0}日`, pts: ptsWork },
         { label: "検分推理", detail: `慧眼${stats.keenTotal} / 証拠${records.length}${stats.accusationSucceeded ? " / 摘発" : ""}${stats.finalCleared ? " / 最終突破" : ""}`, pts: ptsInspect },
-        { label: "育成信頼", detail: `昇格${stats.promotionsTotal || 0} / 信頼計${totalTrust} / MAX${trustMaxCount}名`, pts: ptsGrowth },
+        { label: "育成信頼", detail: `昇格${stats.promotionsTotal || 0} / 信頼計${totalTrust} / MAX${trustMaxCount}名${sRankCount > 0 ? ` / S級${sRankCount}名` : ""}`, pts: ptsGrowth },
         { label: "信用特別", detail: `残信用${credit}${stats.fails === 0 && cleared ? " / 無敗" : ""}${stats.injuredTotal === 0 && cleared ? " / 無傷" : ""}`, pts: ptsBonus },
       ],
       metrics: {
@@ -3301,6 +3309,8 @@ function GameApp() {
                           ? "bg-[#2b2019] border-[#2dd4bf]/75 cursor-pointer"
                           : tired
                           ? "bg-[#241b15] border-[#6e5232] cursor-pointer"
+                          : adv.rank === "S"
+                          ? "bg-gradient-to-br from-[#2e1e18] to-[#3a2618] border-[#d4a64a] shadow-[0_0_10px_rgba(212,166,74,0.28)] cursor-pointer"
                           : "bg-[#2b2019] border-[#3f3126] cursor-pointer"
                       }`}
                     >
@@ -3314,7 +3324,7 @@ function GameApp() {
                         {!locked && (
                           <div className="flex items-center gap-0.5 shrink-0">
                             <span className="px-1 rounded bg-[#181310] text-[#d4a64a] text-[8px] font-bold">{adv.fee}G</span>
-                            <span className={`px-1 rounded text-[9px] font-black ${rStyle.dark}`}>{adv.rank}</span>
+                            <span title={adv.rank === "A" ? "Aランク（Sランク依頼の達成で規格外Sへ昇格）" : adv.rank === "S" ? "規格外Sランク（最高位の戦力）" : undefined} className={`px-1 rounded text-[9px] font-black ${rStyle.dark}`}>{adv.rank}</span>
                           </div>
                         )}
                       </div>
@@ -3846,14 +3856,18 @@ function GameApp() {
                       {(r.promotions || []).map((p, pi) => (
                         <span
                           key={`promo-${pi}`}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gradient-to-r from-[#2e231c] to-[#4a3525] border border-[#facc15] text-[#fde68a] text-[9.5px] font-black shadow-[0_0_10px_rgba(250,204,21,0.38)]"
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[9.5px] font-black ${
+                            p.isLegend
+                              ? "bg-gradient-to-r from-[#7c1d20] via-[#a65c1b] to-[#b88a3b] border-[#fef08a] text-[#fffbeb] shadow-[0_0_14px_rgba(250,204,21,0.65)]"
+                              : "bg-gradient-to-r from-[#2e231c] to-[#4a3525] border-[#facc15] text-[#fde68a] shadow-[0_0_10px_rgba(250,204,21,0.38)]"
+                          }`}
                           style={{ animation: `repPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) ${0.15 + pi * 0.08}s both` }}
                         >
-                          <span>★ 昇格！ {p.name}</span>
+                          <span>{p.isLegend ? `★ 規格外昇格！ ${p.name}` : `★ 昇格！ ${p.name}`}</span>
                           <span className={`px-1 rounded text-[8.5px] ${(RANK_STYLES[p.fromRank] || RANK_STYLES.E).paper}`}>{p.fromRank}</span>
                           <span>→</span>
                           <span className={`px-1 rounded text-[8.5px] ${(RANK_STYLES[p.toRank] || RANK_STYLES.E).paper}`}>{p.toRank}</span>
-                          <span className="text-[8px] text-[#e6c786] opacity-90">(+4G)</span>
+                          <span className="text-[8px] text-[#fde68a] opacity-90">(+4G)</span>
                         </span>
                       ))}
                       {(r.newlyRevealedTraits || []).map((nt, ti) => (
