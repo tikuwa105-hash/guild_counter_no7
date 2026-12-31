@@ -390,6 +390,103 @@ function ParticleBurst({ x, y, color = "#8e2a2b", count = 10 }) {
   );
 }
 
+function PencilMarkRing({ kind = "shady", shape = "box", animate = true }) {
+  const color = kind === "hazard" ? "#1e4a50" : kind === "bait" || kind === "contradiction" ? "#b45309" : "#9f1d20";
+  const pathCls = animate ? "red-pencil-path" : "red-pencil-static";
+  if (shape === "circle") {
+    return (
+      <svg viewBox="0 0 72 72" className="pointer-events-none absolute -inset-1 w-[calc(100%+8px)] h-[calc(100%+8px)] z-10 overflow-visible" aria-hidden="true">
+        <path
+          d="M36 5 C55 4 68 18 67 37 C66 56 51 68 33 67 C14 66 4 51 6 33 C8 14 22 4 41 6"
+          fill="none"
+          stroke={color}
+          strokeWidth="2.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={pathCls}
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 120 44" preserveAspectRatio="none" className="pointer-events-none absolute -inset-[2px] w-[calc(100%+4px)] h-[calc(100%+4px)] z-10 overflow-visible" aria-hidden="true">
+      <path
+        d="M14 5 C45 1 92 2 110 7 C119 11 119 33 108 38 C86 43 32 43 12 37 C2 33 2 11 15 6 C26 2 48 3 64 3"
+        fill="none"
+        stroke={color}
+        strokeWidth="2.3"
+        vectorEffect="non-scaling-stroke"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className={pathCls}
+      />
+    </svg>
+  );
+}
+
+function getPaperAreaClass(area, isSpecial = false) {
+  const areaCls =
+    area === "北坑道"
+      ? "paper-area-north"
+      : area === "港湾"
+      ? "paper-area-port"
+      : area === "旧市街"
+      ? "paper-area-old"
+      : area === "教会区"
+      ? "paper-area-church"
+      : area === "王都郊外"
+      ? "paper-area-suburb"
+      : "";
+  return `${areaCls}${isSpecial ? " paper-tier-special" : ""}`.trim();
+}
+
+const PaperAreaDecor = React.memo(function PaperAreaDecor({ area, isSpecial = false }) {
+  return (
+    <svg className="pointer-events-none absolute inset-0 w-full h-full z-0" preserveAspectRatio="none" viewBox="0 0 400 260" aria-hidden="true">
+      {area === "港湾" && (
+        <g opacity="0.16" stroke="#2b546c" fill="none">
+          <circle cx="48" cy="222" r="24" strokeWidth="2.2" />
+          <circle cx="48" cy="222" r="21" strokeWidth="0.8" strokeDasharray="5 4" />
+        </g>
+      )}
+      {area === "北坑道" && (
+        <g opacity="0.1" fill="#3a3028">
+          <ellipse cx="32" cy="236" rx="22" ry="12" transform="rotate(-14 32 236)" />
+          <ellipse cx="56" cy="244" rx="11" ry="6" transform="rotate(8 56 244)" />
+          <circle cx="372" cy="36" r="7" />
+        </g>
+      )}
+      {area === "旧市街" && (
+        <g opacity="0.14" stroke="#7a5630" fill="none">
+          <line x1="0" y1="68" x2="72" y2="0" strokeWidth="1.2" />
+          <line x1="0" y1="70" x2="74" y2="0" stroke="#fff8e8" strokeWidth="1" />
+        </g>
+      )}
+      {area === "教会区" && (
+        <g opacity="0.22" stroke="#b88a3b" fill="none" strokeWidth="1">
+          <rect x="6" y="6" width="388" height="248" rx="8" />
+          <path d="M12 18 L18 12 M382 12 L388 18 M12 242 L18 248 M382 248 L388 242" strokeWidth="1.2" />
+        </g>
+      )}
+      {area === "王都郊外" && (
+        <g opacity="0.16" stroke="#2d6044" fill="none" strokeWidth="1.3" strokeLinecap="round">
+          <path d="M358 246 Q374 226 388 206" />
+          <path d="M370 232 Q362 222 369 216 Q378 220 370 232 Z" />
+          <path d="M379 220 Q388 218 389 226 Q381 228 379 220 Z" />
+        </g>
+      )}
+      {isSpecial && (
+        <g opacity="0.45" stroke="#8e2a2b" fill="none" strokeWidth="2.2" strokeLinecap="round">
+          <path d="M8 22 L8 8 L22 8" />
+          <path d="M378 8 L392 8 L392 22" />
+          <path d="M8 238 L8 252 L22 252" />
+          <path d="M378 252 L392 252 L392 238" />
+        </g>
+      )}
+    </svg>
+  );
+});
+
 const TUT_TOTAL_STEPS = 18;
 const TUT_STEPS = {
   1: {
@@ -692,7 +789,10 @@ function GameApp() {
   const [maxAp, setMaxAp] = useState(3);
   const [suppliesToday, setSuppliesToday] = useState([]);
   const [keenHitsToday, setKeenHitsToday] = useState(0);
+  const [keenChain, setKeenChain] = useState(0);
   const [missCountToday, setMissCountToday] = useState(0);
+  const [freshMark, setFreshMark] = useState(null);
+  const [paperPulse, setPaperPulse] = useState(false);
   const magnifierHitsRef = useRef(0);
   const blotterUsedRef = useRef(false);
   const usedRareIdsRef = useRef(new Set());
@@ -888,6 +988,7 @@ function GameApp() {
   const floatTimerRef = useRef(null);
   const scanTimerRef = useRef(null);
   const shakeCardTimerRef = useRef(null);
+  const paperPulseTimerRef = useRef(null);
   const fxSeqRef = useRef(0);
 
   const isPrequel = modeId === "prequel";
@@ -919,11 +1020,19 @@ function GameApp() {
     if (floatTimerRef.current) { clearTimeout(floatTimerRef.current); floatTimerRef.current = null; }
     if (scanTimerRef.current) { clearTimeout(scanTimerRef.current); scanTimerRef.current = null; }
     if (shakeCardTimerRef.current) { clearTimeout(shakeCardTimerRef.current); shakeCardTimerRef.current = null; }
+    if (paperPulseTimerRef.current) { clearTimeout(paperPulseTimerRef.current); paperPulseTimerRef.current = null; }
     setBurst(null);
     setFloatTxt(null);
     setScanFx(null);
     setShakeCard(false);
+    setPaperPulse(false);
   }, []);
+
+  const triggerPaperPulse = () => {
+    if (paperPulseTimerRef.current) clearTimeout(paperPulseTimerRef.current);
+    setPaperPulse(true);
+    paperPulseTimerRef.current = setTimeout(() => { setPaperPulse(false); paperPulseTimerRef.current = null; }, 170);
+  };
 
   const triggerCardShake = () => {
     if (shakeCardTimerRef.current) clearTimeout(shakeCardTimerRef.current);
@@ -1144,7 +1253,9 @@ function GameApp() {
     setModal(null);
     clearCardEffects();
     setKeenHitsToday(0);
+    setKeenChain(0);
     setMissCountToday(0);
+    setFreshMark(null);
     magnifierHitsRef.current = 0; blotterUsedRef.current = false;
     setQuests(qs);
     setSelIdx(0);
@@ -1221,7 +1332,7 @@ function GameApp() {
     ];
     setIsTut(true); setTutStep(1); setModeId("main"); setDiffRank(1);
     setDay(1); setMaxDays(7); setGold(140); setCredit(4); setMaxCredit(4); setEye(0); setMaxAp(3); setAp(3);
-    setSuppliesToday([]); setRelics([]); setRecords([]); setKeenHitsToday(0); setMissCountToday(0); magnifierHitsRef.current = 0; blotterUsedRef.current = false; usedRareIdsRef.current = new Set(); accusationPendingRef.current = false;
+    setSuppliesToday([]); setRelics([]); setRecords([]); setKeenHitsToday(0); setKeenChain(0); setMissCountToday(0); setFreshMark(null); magnifierHitsRef.current = 0; blotterUsedRef.current = false; usedRareIdsRef.current = new Set(); accusationPendingRef.current = false;
     setSceneModal(null); setEveningStory(null);
     setInspectMode(false); setTavernUsedToday(false); setSupplyOpen(false); setTonicOpen(false); setRulesOpen(false); setModal(null);
     clearCardEffects();
@@ -1321,11 +1432,16 @@ function GameApp() {
         sayLine("think", fakeIdx >= 0 ? `この票の控番号は正規だ。重複していた【依頼${fakeIdx + 1}】のほうを洗うぞ。` : "この票の控番号は正規だ。重複していた別票のほうを洗うぞ。", fakeIdx >= 0 ? `この票の控番号は正規よ。重複していた【依頼${fakeIdx + 1}】のほうを確認しなさい。` : "この票の控番号は正規よ。重複していた別票のほうを確認しなさい。", "normal", false);
         return;
       }
+      const nextChain = keenChain + 1;
+      setKeenChain(nextChain);
+      const chainTag = nextChain >= 5 ? ` ★${nextChain}連！` : nextChain >= 2 ? `（${nextChain}連）` : "";
       const magBonus = relics.includes("magnifier") && magnifierHitsRef.current < 3;
       if (magBonus) magnifierHitsRef.current += 1;
-      foley.contradictionDing();
+      foley.contradictionDing(nextChain);
+      triggerPaperPulse();
+      setFreshMark({ questId: activeQuest.id, zone: "header_stamp", stamp: false });
       fireBurst("#b88a3b", "50%", "40%");
-      showFloat(magBonus ? "重複発覚！ +20G（拡大鏡込）" : "重複発覚！ +10G", "#f59e0b");
+      showFloat(magBonus ? `重複発覚！ +20G（拡大鏡込）${chainTag}` : `重複発覚！ +10G${chainTag}`, "#f59e0b");
       setGold((g) => g + 10 + (magBonus ? 10 : 0));
       setNetRevenue((r) => r + 10 + (magBonus ? 10 : 0));
       if (magBonus) foley.coinClink();
@@ -1398,33 +1514,40 @@ function GameApp() {
       const isBaitZoneHit = anom.kind === "bait";
       const isBoost = activeQuest.baitType === "boost";
 
+      const nextChain = keenChain + 1;
+      setKeenChain(nextChain);
+      const chainTag = nextChain >= 5 ? ` ★${nextChain}連！` : nextChain >= 2 ? `（${nextChain}連）` : "";
       const magBonus = relics.includes("magnifier") && magnifierHitsRef.current < 3;
       if (magBonus) magnifierHitsRef.current += 1;
       const magSuffix = magBonus ? "（拡大鏡+10G）" : "";
 
+      triggerPaperPulse();
+
       if (isBaitZoneHit && !activeQuest.baitRevealed) {
         if (isBoost) {
+          foley.pencilCircle();
           foley.matchChime();
           fireBurst("#1e4a50", "50%", "40%");
-          showFloat(`隠れ報奨を見抜いた！${magSuffix}`, "#5eead4");
+          showFloat(`隠れ報奨を見抜いた！${magSuffix}${chainTag}`, "#5eead4");
         } else {
-          foley.baitReveal();
+          foley.baitReveal(nextChain);
           fireBurst("#b88a3b", "50%", "40%");
-          showFloat(`陽動を見抜いた！${magSuffix}`, "#f59e0b");
+          showFloat(`陽動を見抜いた！${magSuffix}${chainTag}`, "#f59e0b");
         }
       } else if (isContra) {
-        foley.contradictionDing(); fireBurst("#b88a3b", "50%", "40%");
-        showFloat(magBonus ? "矛盾見破り！ +20G（拡大鏡込）" : "矛盾見破り！ +10G", "#f59e0b");
+        foley.contradictionDing(nextChain); fireBurst("#b88a3b", "50%", "40%");
+        showFloat(magBonus ? `矛盾見破り！ +20G（拡大鏡込）${chainTag}` : `矛盾見破り！ +10G${chainTag}`, "#f59e0b");
         setGold((g) => g + 10); setNetRevenue((r) => r + 10);
       } else if (isHazardOnly) {
-        foley.spotHit(); fireBurst("#1e4a50", "50%", "45%"); showFloat(`危険を察知！${magSuffix}`, "#5eead4");
+        foley.spotHit(nextChain); fireBurst("#1e4a50", "50%", "45%"); showFloat(`危険を察知！${magSuffix}${chainTag}`, "#5eead4");
       } else {
-        foley.spotHit(); fireBurst("#8e2a2b", "50%", "45%"); showFloat(`不審を見抜いた！${magSuffix}`, "#f59e0b");
+        foley.spotHit(nextChain); fireBurst("#8e2a2b", "50%", "45%"); showFloat(`不審を見抜いた！${magSuffix}${chainTag}`, "#f59e0b");
       }
 
       const nextFound = [...activeQuest.foundZones, zoneKey];
       const allKeys = Object.keys(activeQuest.anomalies || {});
       const allFound = allKeys.every((k) => nextFound.includes(k));
+      setFreshMark({ questId: activeQuest.id, zone: zoneKey, stamp: allFound });
       const nextTags = isHazardOnly ? Array.from(new Set([...activeQuest.revealedTags, ...anom.tags])) : activeQuest.revealedTags;
       const nextShady = activeQuest.shadyRevealed || anom.kind === "shady" || isContra || isBaitZoneHit;
       const nextMemo = anom.kind === "shady" || isContra || isBaitZoneHit ? anom.memo : activeQuest.shadyMemo;
@@ -1506,6 +1629,7 @@ function GameApp() {
         );
         return;
       }
+      setKeenChain(0);
       foley.spotMiss(); triggerCardShake(); showFloat("見誤り・直接検分終了", "#f87171");
       setMissCountToday((m) => m + 1);
       setQuests((prev) => prev.map((q, i) => (i === selIdx ? {
@@ -1513,6 +1637,123 @@ function GameApp() {
         missedZones: (q.missedZones || []).includes(zoneKey) ? q.missedZones : [...(q.missedZones || []), zoneKey],
       } : q)));
       sayLine("think", ap > 0 ? "そこは外れだ。直接の検分はここまでにして、裏を取るなら【調べる◆】を使え。" : "そこは外れだ。余力もない、今ある材料で判断しよう。", ap > 0 ? "そこは問題なさそうね。この依頼の直接検分はここまでよ。続きが気になるなら【調べる◆】で裏を取りなさい。" : "そこは問題なさそうね。今日はもう調査の余力がないから、今ある材料で決めなさい。", "warn", false);
+    }
+  };
+
+  const actDeclareClean = (e) => {
+    if (e && e.currentTarget && typeof e.currentTarget.blur === "function") e.currentTarget.blur();
+    if (isTut || !activeQuest || activeQuest.inspected || activeQuest.declined) return;
+    if ((activeQuest.missCount || 0) >= 1) return;
+    if (activeQuest.foundZones.length > 0) return;
+
+    const anomKeys = Object.keys(activeQuest.anomalies || {});
+    const isTrulyClean =
+      anomKeys.length === 0 &&
+      !activeQuest.isShady &&
+      !activeQuest.isBait &&
+      !(activeQuest.tags && activeQuest.tags.length > 0);
+
+    if (isTrulyClean) {
+      const nextChain = keenChain + 1;
+      setKeenChain(nextChain);
+      const chainTag = nextChain >= 5 ? ` ★${nextChain}連！` : nextChain >= 2 ? `（${nextChain}連）` : "";
+      const magBonus = relics.includes("magnifier") && magnifierHitsRef.current < 3;
+      if (magBonus) magnifierHitsRef.current += 1;
+      const magSuffix = magBonus ? "（拡大鏡+10G）" : "";
+
+      foley.cleanApprove(nextChain);
+      triggerPaperPulse();
+      fireBurst("#1e4a50", "32%", "72%");
+      showFloat(`異常なし確定！${magSuffix}${chainTag}`, "#5eead4");
+
+      const updatedQuest = {
+        ...activeQuest,
+        inspected: true,
+        inspectedStamp: "clean",
+        cleanDeclared: true,
+        reqRevealed: Boolean(activeQuest.dispatchReq),
+      };
+      setQuests((prev) => prev.map((q, i) => (i === selIdx ? updatedQuest : q)));
+      setFreshMark({ questId: activeQuest.id, zone: null, stamp: true });
+      setKeenHitsToday((c) => c + 1);
+      setStats((s) => ({ ...s, keenTotal: s.keenTotal + 1 }));
+      if (magBonus) {
+        setGold((g) => g + 10);
+        setNetRevenue((r) => r + 10);
+        foley.coinClink();
+      }
+
+      if (activeQuest.isFinal) {
+        sayFinalQuestReaction(updatedQuest);
+      } else if (activeQuest.dispatchReq) {
+        sayLine(
+          "soft",
+          `確かに白票だ、見事な確認だな。ただ「${activeQuest.dispatchReq.label}」の指定条件は落とすなよ。`,
+          `確かに綺麗な白票ね、お見事！ ただ「${activeQuest.dispatchReq.label}」の指定条件だけは忘れないでよ。`,
+          "smug",
+          false
+        );
+      } else {
+        sayLine(
+          "soft",
+          "よし、隅々まで確認済みの白票だな。APを温存できたのは大きいぞ。",
+          "確かに異常なし、綺麗な白票ね！ APを使わずに見極められるなんて頼もしいじゃない。",
+          "smug",
+          false
+        );
+      }
+      return;
+    }
+
+    // 見落としがあった場合
+    if (relics.includes("blotter") && !blotterUsedRef.current) {
+      blotterUsedRef.current = true;
+      foley.paperFlip();
+      showFloat("吸取紙で見誤り無効！（本日分消費）", "#5eead4");
+      sayLine(
+        "think",
+        "待て、その票はまだ見落としがあるぞ！ 吸取紙で判子を拭っておいたから、もう一度隅まで見直せ。",
+        "ちょっと待って、まだ見落としがあるわよ！ 吸取紙で判子を拭っておいたから、もう一度よく見直しなさい。",
+        "warn",
+        false
+      );
+      return;
+    }
+
+    setKeenChain(0);
+    foley.spotMiss();
+    triggerCardShake();
+    showFloat("見落としあり・直接検分終了", "#f87171");
+    setMissCountToday((m) => m + 1);
+    setQuests((prev) =>
+      prev.map((q, i) => (i === selIdx ? { ...q, missCount: (q.missCount || 0) + 1 } : q))
+    );
+
+    const hasShadyOrBait = Boolean(activeQuest.isShady || activeQuest.isBait);
+    if (hasShadyOrBait) {
+      sayLine(
+        "warn",
+        ap > 0
+          ? "待て、判を押すな！ この票は偽造か不審な点を見落としているぞ。裏を取るなら【調べる◆】を使え。"
+          : "待て、判を押すな！ この票は偽造か不審な点を見落としているぞ。無理に通すか断るか慎重に決めろ。",
+        ap > 0
+          ? "ちょっと待った！ この票、偽造か不審な点を見落としてるわよ！ 続きを確認するなら【調べる◆】を使いなさい。"
+          : "ちょっと待った！ この票、偽造か不審な点を見落としてるわよ！ 今日は調査の余力がないから慎重に判断しなさい。",
+        "warn",
+        false
+      );
+    } else {
+      sayLine(
+        "warn",
+        ap > 0
+          ? "待て、白票じゃない！ 本文に危険の匂わせが隠れているぞ。対策を取るなら【調べる◆】で確かめろ。"
+          : "待て、白票じゃない！ 本文に危険の匂わせが隠れているぞ。よく読み返して備えろ。",
+        ap > 0
+          ? "待って！ 白票じゃないわよ、本文に隠れた危険を見落としてるわ！ 対策を取るなら【調べる◆】で確かめなさい。"
+          : "待って！ 白票じゃないわよ、本文に隠れた危険を見落としてるわ！ よく読み返して編成しなさい。",
+        "warn",
+        false
+      );
     }
   };
 
@@ -1543,6 +1784,7 @@ function GameApp() {
       reqRevealed: Boolean(activeQuest.dispatchReq),
     };
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? updatedQuest : q)));
+    setFreshMark({ questId: activeQuest.id, zone: null, stamp: true });
     if (isTut && tutStep === 14 && selIdx === 3) {
       advanceTutStep(15, "smug");
       return;
@@ -3204,7 +3446,12 @@ function GameApp() {
               </span>
               <div className="flex items-center gap-1.5">
                 {!isTut && todayUpkeep > 0 && <span title="営業終了時に差し引かれる本部納付金（窓口運営費）。精算後に資金がマイナスになると納付未達で信用印 -1（残高は0Gで再出発）" className="px-1.5 py-0.5 rounded bg-[#2b2019] border border-[#5a4637] text-[#e6c786] text-[9px]">納付 -{todayUpkeep}G</span>}
-                {keenHitsToday > 0 && <span className="px-1.5 py-0.5 rounded bg-[#1e4a50] text-[#f5ecd7] text-[9px]">慧眼 {keenHitsToday}</span>}
+                {keenHitsToday > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-[#1e4a50] text-[#f5ecd7] text-[9px] inline-flex items-center gap-1">
+                    <span>慧眼 {keenHitsToday}</span>
+                    {keenChain >= 2 && <span className="text-[#fde047] font-black">{keenChain}連</span>}
+                  </span>
+                )}
                 {relics.length > 0 && <button onClick={() => setModal("relics")} className="px-1.5 py-0.5 rounded bg-[#b88a3b]/20 border border-[#b88a3b]/50 text-[#f2d086] text-[9px]">備品 {relics.length}</button>}
                 <button onClick={() => setModal("records")} className="px-1.5 py-0.5 rounded bg-[#2b2019] border border-[#4a372a] text-[#cbb899] text-[9px]">証拠 {records.length}</button>
                 {isTut && <button onClick={() => { setIsTut(false); setScreen("TITLE"); }} className="px-1.5 py-0.5 rounded bg-[#2b2019] border border-[#5a4637] text-[9px]">終了</button>}
@@ -3315,12 +3562,16 @@ function GameApp() {
                 })}
               </div>
 
-              {activeQuest && (
+              {activeQuest && (() => {
+                const isSpecialPaper = Boolean(activeQuest.isFinal || (activeQuest.baitRevealed ? activeQuest.trueBaitRank : activeQuest.rank) === "S");
+                const areaPaperCls = getPaperAreaClass(activeQuest.area, isSpecialPaper);
+                return (
                 <article
                   key={activeQuest.id}
-                  className="paper-grain text-[#2e231c] rounded-xl border border-[#c8b89b] p-2 relative overflow-hidden shrink-0 shadow-md"
+                  className={`paper-grain ${areaPaperCls} ${paperPulse ? "paper-pulse-hit" : ""} text-[#2e231c] rounded-xl border border-[#c8b89b] p-2 relative overflow-hidden shrink-0 shadow-md`}
                   style={{ ...(shakeCard ? { animation: "microShake 0.26s ease-out" } : {}), ...(scanPalette ? { boxShadow: scanPalette.glow } : {}) }}
                 >
+                  <PaperAreaDecor area={activeQuest.area} isSpecial={isSpecialPaper} />
                   {scanFx && scanPalette && (
                     <div key={scanFx.id} className="scan-fx-layer pointer-events-none absolute inset-0 overflow-hidden z-20">
                       <div className="scan-veil absolute inset-0" style={{ backgroundColor: scanPalette.veil, animation: "scanVeil 0.72s ease-out forwards" }} />
@@ -3350,7 +3601,7 @@ function GameApp() {
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between text-[9px] font-bold mb-1 pb-1 border-b border-[#d4c4a6]">
+                  <div className="relative z-10 flex items-center justify-between text-[9px] font-bold mb-1 pb-1 border-b border-[#d4c4a6]">
                     <span className={activeQuest.baitRevealed || hasMissed || activeQuest.inspectedStamp === "found" ? (activeQuest.baitType === "boost" ? "text-[#1e4a50] font-black" : "text-[#8e2a2b] font-black") : canInspectDirectly ? "text-[#5c4832]" : "text-[#1e4a50] font-black"}>
                       {activeQuest.baitRevealed
                         ? activeQuest.baitType === "boost"
@@ -3378,8 +3629,11 @@ function GameApp() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-1 mb-1 pb-1 border-b border-[#d4c4a6]/75">
-                    <button type="button" onClick={(e) => tapDocumentZone("client", e)} disabled={!canInspectDirectly} className={`text-left px-1 py-0.5 rounded outline-none flex items-center gap-1.5 min-w-0 ${activeQuest.foundZones.includes("client") ? "doc-zone-found" : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
+                  <div className="relative z-10 grid grid-cols-2 gap-1 mb-1 pb-1 border-b border-[#d4c4a6]/75">
+                    <button type="button" onClick={(e) => tapDocumentZone("client", e)} disabled={!canInspectDirectly} className={`relative text-left px-1 py-0.5 rounded outline-none flex items-center gap-1.5 min-w-0 ${activeQuest.foundZones.includes("client") ? "doc-zone-found" : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
+                      {activeQuest.foundZones.includes("client") && (
+                        <PencilMarkRing kind={activeQuest.anomalies?.client?.kind || "shady"} animate={freshMark?.questId === activeQuest.id && freshMark?.zone === "client"} />
+                      )}
                       <div className="min-w-0">
                         <div className="text-[7.5px] text-[#7a644e] font-bold">依頼人・承認印</div>
                         <div className="flex items-center gap-1 min-w-0">
@@ -3389,15 +3643,21 @@ function GameApp() {
                       </div>
                     </button>
 
-                    <button type="button" onClick={(e) => tapDocumentZone("header_stamp", e)} disabled={!canInspectDirectly} className={`text-right px-1 py-0.5 rounded relative outline-none ${activeTut?.target === "header_stamp" ? tutGuideRing : activeQuest.foundZones.includes("header_stamp") ? "doc-zone-found" : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
+                    <button type="button" onClick={(e) => tapDocumentZone("header_stamp", e)} disabled={!canInspectDirectly} className={`relative text-right px-1 py-0.5 rounded outline-none ${activeTut?.target === "header_stamp" ? tutGuideRing : activeQuest.foundZones.includes("header_stamp") ? "doc-zone-found" : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
+                      {activeQuest.foundZones.includes("header_stamp") && (
+                        <PencilMarkRing kind={activeQuest.anomalies?.header_stamp?.kind || "shady"} animate={freshMark?.questId === activeQuest.id && freshMark?.zone === "header_stamp"} />
+                      )}
                       <div className="text-[7.5px] text-[#7a644e] font-bold">受付印・控番号</div>
                       <div className="text-[9.5px] font-mono font-black truncate text-[#2e231c]">{renderSerialWithTamper(activeQuest)}</div>
                     </button>
                   </div>
 
-                  <div className="flex items-center justify-between gap-1 mb-1">
+                  <div className="relative z-10 flex items-center justify-between gap-1 mb-1">
                     <h2 className="font-serif font-black text-[12px] leading-tight truncate">{activeQuest.title}</h2>
-                    <button type="button" onClick={(e) => tapDocumentZone("date_area", e)} disabled={!canInspectDirectly} className={`shrink-0 px-1 py-0.5 rounded text-[8.5px] font-bold outline-none ${activeQuest.foundZones.includes("date_area") ? "doc-zone-found text-[#8e2a2b]" : canInspectDirectly ? "doc-zone-clean text-[#5c4832]" : "doc-zone-idle text-[#5c4832]"}`}>
+                    <button type="button" onClick={(e) => tapDocumentZone("date_area", e)} disabled={!canInspectDirectly} className={`relative shrink-0 px-1 py-0.5 rounded text-[8.5px] font-bold outline-none ${activeQuest.foundZones.includes("date_area") ? "doc-zone-found text-[#8e2a2b]" : canInspectDirectly ? "doc-zone-clean text-[#5c4832]" : "doc-zone-idle text-[#5c4832]"}`}>
+                      {activeQuest.foundZones.includes("date_area") && (
+                        <PencilMarkRing kind={activeQuest.anomalies?.date_area?.kind || "shady"} animate={freshMark?.questId === activeQuest.id && freshMark?.zone === "date_area"} />
+                      )}
                       {activeQuest.dateDisplay}・{activeQuest.areaDisplay}
                     </button>
                   </div>
@@ -3423,12 +3683,38 @@ function GameApp() {
                     </div>
                   )}
 
-                  <button type="button" onClick={(e) => tapDocumentZone("body", e)} disabled={!canInspectDirectly} className={`block w-full text-left text-[10.5px] leading-[1.45] max-h-[96px] overflow-y-auto px-2.5 py-2 rounded-lg mb-1.5 appearance-none select-none outline-none ${activeQuest.foundZones.includes("body") ? (activeQuest.anomalies?.body?.kind === "hazard" ? "doc-zone-hazard" : "doc-zone-found") : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"} ${activeTut?.target === "body" ? `relative z-10 border-2 border-[#2dd4bf] ${tutGuideRing}` : "bg-[#efe3c6]"}`}>
-                    <p className="m-0 p-0 text-left break-words whitespace-normal">{activeQuest.text}</p>
-                  </button>
+                  <div className="relative z-10 mb-1.5">
+                    <button type="button" onClick={(e) => tapDocumentZone("body", e)} disabled={!canInspectDirectly} className={`block w-full text-left text-[10.5px] leading-[1.45] max-h-[96px] overflow-y-auto px-2.5 py-2 rounded-lg appearance-none select-none outline-none ${activeQuest.foundZones.includes("body") ? (activeQuest.anomalies?.body?.kind === "hazard" ? "doc-zone-hazard" : "doc-zone-found") : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"} ${activeTut?.target === "body" ? `relative z-10 border-2 border-[#2dd4bf] ${tutGuideRing}` : "bg-[#efe3c6]"}`}>
+                      <p className="m-0 p-0 text-left break-words whitespace-normal">{activeQuest.text}</p>
+                    </button>
+                    {activeQuest.foundZones.includes("body") && (
+                      <PencilMarkRing kind={activeQuest.anomalies?.body?.kind || "shady"} animate={freshMark?.questId === activeQuest.id && freshMark?.zone === "body"} />
+                    )}
+                  </div>
 
-                  <div className="flex items-center justify-between gap-2 mb-1.5 min-h-[58px]">
+                  <div className="relative z-10 flex items-center justify-between gap-2 mb-1.5 min-h-[58px]">
                     <div className="flex flex-wrap gap-1.5 items-center flex-1 min-w-0">
+                      {activeQuest.inspected && !activeQuest.declined && !activeAutoSkipped && (() => {
+                        const st = activeQuest.inspectedStamp || (activeQuest.isShady ? "found" : activeQuest.tags?.length ? "hazard" : "clean");
+                        const stampMeta =
+                          st === "found"
+                            ? { label: "不審確認", cls: "border-[#8e2a2b] text-[#8e2a2b] bg-[#8e2a2b]/10" }
+                            : st === "hazard"
+                            ? { label: "危険察知", cls: "border-[#1e4a50] text-[#1e4a50] bg-[#1e4a50]/10" }
+                            : st === "bait"
+                            ? { label: "陽動看破", cls: "border-[#92400e] text-[#92400e] bg-[#b88a3b]/15" }
+                            : st === "boost"
+                            ? { label: "報奨確認", cls: "border-[#1e4a50] text-[#1e4a50] bg-[#14b8a6]/15" }
+                            : { label: "異常なし", cls: "border-[#1e4a50] text-[#1e4a50] bg-[#1e4a50]/10" };
+                        const popNow = freshMark?.questId === activeQuest.id && freshMark?.stamp;
+                        return (
+                          <span
+                            className={`px-2 py-0.5 rounded border-2 border-double font-serif font-black text-[10.5px] leading-tight tracking-wider select-none shrink-0 ${stampMeta.cls} ${popNow ? "mini-stamp-pop" : "-rotate-[7deg]"}`}
+                          >
+                            {stampMeta.label}
+                          </span>
+                        );
+                      })()}
                       {activeQuest.baitRevealed && (
                         <span className={`px-2.5 py-1 rounded-md text-[11px] leading-tight font-black shadow-sm ${
                           activeQuest.baitType === "boost"
@@ -3439,9 +3725,23 @@ function GameApp() {
                         </span>
                       )}
                       {!activeQuest.inspected && activeQuest.revealedTags.length === 0 ? (
-                        <span className="px-2.5 py-1 rounded-md text-[11px] leading-tight font-bold bg-[#efe3c6] border border-[#d4c4a6] text-[#6e5844]">？ 未検分</span>
+                        <>
+                          <span className="px-2 py-1 rounded-md text-[10.5px] leading-tight font-bold bg-[#efe3c6] border border-[#d4c4a6] text-[#6e5844]">？ 未検分</span>
+                          {!isTut && canInspectDirectly && activeQuest.foundZones.length === 0 && (
+                            <button
+                              type="button"
+                              onClick={actDeclareClean}
+                              title="隅々まで確認して異常がなければ押す（白票ならAP0で検分完了＆慧眼+1／見落としがあれば直接検分終了）"
+                              className="px-2 py-1 rounded-md border-[1.5px] border-[#1e4a50] bg-[#f5ecd7] hover:bg-[#1e4a50] hover:text-[#f5ecd7] text-[#1e4a50] text-[10.5px] leading-tight font-black shadow-sm active:scale-95 transition"
+                            >
+                              異常なし印
+                            </button>
+                          )}
+                        </>
                       ) : activeQuest.revealedTags.length === 0 && !activeQuest.baitRevealed ? (
-                        <span className="px-2.5 py-1 rounded-md text-[11px] leading-tight font-black bg-[#1e4a50] text-[#f5ecd7] shadow-sm">危険なし</span>
+                        activeQuest.inspectedStamp === "clean" ? null : (
+                          <span className="px-2.5 py-1 rounded-md text-[11px] leading-tight font-black bg-[#1e4a50] text-[#f5ecd7] shadow-sm">危険なし</span>
+                        )
                       ) : (
                         activeQuest.revealedTags.map((tk) => {
                           const d = DANGER_TAGS[tk];
@@ -3487,11 +3787,17 @@ function GameApp() {
                       })}
                     </div>
 
-                    <button type="button" onClick={(e) => tapDocumentZone("reward", e)} disabled={!canInspectDirectly} className={`shrink-0 px-1.5 py-1 rounded outline-none ${activeQuest.foundZones.includes("reward") ? "doc-zone-found" : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
+                    <button type="button" onClick={(e) => tapDocumentZone("reward", e)} disabled={!canInspectDirectly} className={`relative shrink-0 px-1.5 py-1 rounded outline-none ${activeQuest.foundZones.includes("reward") ? "doc-zone-found" : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
+                      {activeQuest.foundZones.includes("reward") && (
+                        <PencilMarkRing kind={activeQuest.anomalies?.reward?.kind || "shady"} animate={freshMark?.questId === activeQuest.id && freshMark?.zone === "reward"} />
+                      )}
                       {renderRewardDisplay(activeQuest)}
                     </button>
 
-                    <button type="button" onClick={(e) => tapDocumentZone("seal", e)} disabled={!canInspectDirectly} title="封蝋を検分" className={`seal-well-btn border-0 bg-transparent p-0 shrink-0 outline-none rounded-full active:scale-95 transition ${activeTut?.target === "seal" ? tutGuideRing : ""}`}>
+                    <button type="button" onClick={(e) => tapDocumentZone("seal", e)} disabled={!canInspectDirectly} title="封蝋を検分" className={`relative seal-well-btn border-0 bg-transparent p-0 shrink-0 outline-none rounded-full active:scale-95 transition ${activeTut?.target === "seal" ? tutGuideRing : ""}`}>
+                      {activeQuest.foundZones.includes("seal") && (
+                        <PencilMarkRing shape="circle" kind={activeQuest.anomalies?.seal?.kind || "shady"} animate={freshMark?.questId === activeQuest.id && freshMark?.zone === "seal"} />
+                      )}
                       <DocumentWaxSeal variant={activeQuest.sealVariant} highlighted={activeQuest.foundZones.includes("seal")} />
                     </button>
                   </div>
@@ -3609,7 +3915,8 @@ function GameApp() {
                     </button>
                   </div>
                 </article>
-              )}
+                );
+              })()}
 
               <div className="flex items-center justify-between gap-1 bg-[#281e17] border border-[#3f3126] rounded-xl px-2 py-1 shrink-0">
                 <div className="flex items-center gap-1">
