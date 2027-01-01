@@ -950,6 +950,11 @@ function GameApp() {
 
   const rankCfg = useMemo(() => ASSESSMENT_RANKS.find((r) => r.rank === diffRank) || ASSESSMENT_RANKS[0], [diffRank]);
   const todayUpkeep = useMemo(() => (isTut ? 0 : getDailyUpkeep(day, modeId, rankCfg)), [isTut, day, modeId, rankCfg]);
+  const campaignMoleCount = useMemo(() => {
+    if (isTut) return 0;
+    const op = SPECIAL_OPS.find((s) => s.id === modeId);
+    return op ? (op.moleCount ?? 1) : (rankCfg.moleCount ?? 1);
+  }, [isTut, modeId, rankCfg]);
   const rosterMap = useMemo(() => { const m = {}; roster.forEach((a) => { m[a.id] = a; }); return m; }, [roster]);
   const activeQuest = quests[selIdx] || null;
   const visibleAdvs = useMemo(() => coreIds.map((id) => rosterMap[id]).filter(Boolean), [coreIds, rosterMap]);
@@ -1330,9 +1335,9 @@ function GameApp() {
     foley.waxPress();
     const cfg = ASSESSMENT_RANKS.find((r) => r.rank === dRank) || ASSESSMENT_RANKS[0];
     const op = SPECIAL_OPS.find((s) => s.id === mId);
-    const { roster: initRoster, coreIds: cIds } = buildCampaignCast(op ? op.moleCount : 1);
+    const { roster: initRoster, coreIds: cIds } = buildCampaignCast(op ? op.moleCount : (cfg.moleCount ?? 1));
     const initCredit = op ? op.stamps : cfg.stamps;
-    const initEye = op ? op.startEye : 0;
+    const initEye = op ? op.startEye : (cfg.startEye ?? 0);
 
     setIsTut(false); setTutStep(0);
     setModeId(mId); setDiffRank(dRank);
@@ -1948,6 +1953,8 @@ function GameApp() {
       const isBondedMole = Boolean(formerPartner);
       const bonusGold = isBondedMole ? 60 : 30;
       const remainingBeforeAce = roster.filter((a) => a.id !== target.id);
+      const stillHasOtherMole = remainingBeforeAce.some((a) => a.isMole);
+      const otherMoleWarn = stillHasOtherMole ? " ※なお筆頭査定では、もう1名の内通者がまだ潜んでいる。終盤まで警戒を解くな！" : "";
       const aceAdv = createAceAdventurer(new Set(roster.map((a) => a.name)), {
         remainingRoster: remainingBeforeAce,
         oustedAdv: target,
@@ -2015,7 +2022,7 @@ function GameApp() {
         setAccusationResult({
           kind: "success",
           title: `★ ${formerPartner.name}の${relLabel}が内通者だった（${target.name}摘発）`,
-          body: `つらい決断をやり切った特別功労！ 摘発報奨 +${bonusGold}G（特別+30G込）・${extraPerk}・余罪資料（証拠+1）。${formerPartner.name}は言葉を失いながらも、真実を伏せず決着をつけた窓口へ静かに信頼を寄せた（信頼+1）。後任の助っ人「${aceSummary}」が加入！`,
+          body: `つらい決断をやり切った特別功労！ 摘発報奨 +${bonusGold}G（特別+30G込）・${extraPerk}・余罪資料（証拠+1）。${formerPartner.name}は言葉を失いながらも、真実を伏せず決着をつけた窓口へ静かに信頼を寄せた（信頼+1）。後任の助っ人「${aceSummary}」が加入！${otherMoleWarn}`,
         });
         updateMsg(
           hostSpeaker,
@@ -2029,12 +2036,16 @@ function GameApp() {
         setAccusationResult({
           kind: "success",
           title: `告発成功！ ${target.name}は内通者だった`,
-          body: `摘発報奨 +${bonusGold}G・本部の目 -1。後任の助っ人「${aceSummary}」が加入！`,
+          body: `摘発報奨 +${bonusGold}G・本部の目 -1。後任の助っ人「${aceSummary}」が加入！${otherMoleWarn}`,
         });
         updateMsg(
           hostSpeaker,
           "soft",
-          isPrequel ? `仕留めたな。${target.name}が商会の内通者だったぞ。` : `やったわね！ ${target.name}が商会の内通者だったわ。`,
+          isPrequel
+            ? `仕留めたな。${target.name}が商会の内通者だったぞ。`
+            : stillHasOtherMole
+            ? `やったわね！ ${target.name}が内通者の1人だったわ。……ただ筆頭査定はもう1人潜んでるはずよ、最後まで気を抜かないで！`
+            : `やったわね！ ${target.name}が商会の内通者だったわ。`,
           false
         );
       }
@@ -3211,7 +3222,7 @@ function GameApp() {
     const sRankCount = activeMembers.filter((a) => a.rank === "S").length;
 
     const upkeepPaid = stats.upkeepPaidTotal || 0;
-    const ptsGold = gold * 8 + Math.max(0, netRevenue) * 6 + upkeepPaid * 5;
+    const ptsGold = gold * 8 + Math.max(0, netRevenue) * 6 + upkeepPaid * 10;
     const ptsWork = stats.solved * 120 + stats.greatWins * 280 + (stats.perfectDays || 0) * 300;
     const ptsInspect =
       stats.keenTotal * 180 +
@@ -3508,6 +3519,16 @@ function GameApp() {
               </div>
               <div className="bg-[#efe3c6] rounded-xl p-2.5 border border-[#d4c4a6] mb-3 text-xs">
                 <div className="font-black text-[#8e2a2b]">査定 {rankCfg.roman}：{rankCfg.name}（信用{rankCfg.stamps}・初期{rankCfg.startGold}G・納付{rankCfg.upkeep}G〜）</div>
+                <div className="flex flex-wrap gap-1 mt-1 mb-1 text-[9.5px] font-black">
+                  <span className="px-1.5 py-0.5 rounded bg-[#2e231c]/10 text-[#4a3525]">不審最大{rankCfg.maxShadyCap}件</span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#2e231c]/10 text-[#4a3525]">最終案件 {rankCfg.rank >= 3 ? "S" : "A"}</span>
+                  {(rankCfg.startEye || 0) > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-[#8e2a2b]/15 text-[#8e2a2b] border border-[#8e2a2b]/35">本部の目 {rankCfg.startEye} 開始</span>
+                  )}
+                  {(rankCfg.moleCount || 1) >= 2 && (
+                    <span className="px-1.5 py-0.5 rounded bg-[#8e2a2b] text-[#fde68a]">内通者 {rankCfg.moleCount}名潜伏</span>
+                  )}
+                </div>
                 <p className="mt-0.5 leading-snug">{rankCfg.desc}</p>
               </div>
               <button onClick={() => startCampaign("main", diffRank)} className="w-full min-h-[44px] rounded-xl bg-[#8e2a2b] border-2 border-[#b88a3b] text-[#f5ecd7] font-serif font-black text-sm">通常業務・査定{rankCfg.roman}を始める</button>
@@ -4580,6 +4601,9 @@ function GameApp() {
                     <div><span className="font-black text-[#8e2a2b]">・内通者を放置すると：</span>不審案件へ送った際に工作で<strong>強制大失敗</strong>（負傷・信用-1・本部の目+1）。</div>
                     <div><span className="font-black text-[#1e4a50]">・告発的中：</span>報奨+30G・本部の目-1・A級助っ人加入（<strong>縁持ちの摘発なら特別報奨+30G・余罪資料で証拠+1・信用回復</strong>）。</div>
                     <div><span className="font-black text-[#7a644e]">・冤罪／見送り：</span>無実なら離脱＆信用-1・目+1 ／ 見送りならペナルティなし（内通者は残留）。</div>
+                    {campaignMoleCount >= 2 && (
+                      <div className="text-[#8e2a2b] font-black">・※筆頭査定は内通者が2名潜伏中（ここで1名摘発しても、もう1名は残り続けます）。</div>
+                    )}
                   </div>
                   <div className="space-y-1.5 overflow-y-auto flex-1 pr-0.5 mb-2.5">
                     {visibleAdvs.map((adv) => {
