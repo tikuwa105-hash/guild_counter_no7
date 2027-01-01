@@ -239,36 +239,38 @@ export const DESK_RELICS = [
 ];
 
 export const SUPPLIES = [
-  { id: "tonic", name: "気付け薬湯", baseCost: 30, float: "+回復", desc: "負傷・疲労を全快（万全なら本日補強＆疲労予防）" },
-  { id: "gear", name: "特注装備", baseCost: 45, float: "+武装", desc: "この依頼の成功率と大成功の見込みを大きく底上げ" },
-  { id: "hush", name: "口止め茶菓子", baseCost: 35, float: "+保険", desc: "失敗時の負傷・信用割れ防止＆賠償半減（成功時は全員の信頼+1）" },
+  { id: "tonic", name: "気付け薬湯", baseCost: 20, float: "+薬湯補強", desc: "負傷・疲労の常連1名を全快＋信頼+1 ／ またはこの依頼に戦力+1＆疲労無効" },
+  { id: "gear", name: "特注装備", baseCost: 25, float: "+特注装備(戦力+2)", desc: "この依頼の戦力を +2 底上げする（格上突破・大成功狙い）" },
+  { id: "treat", name: "極上の差し入れ", baseCost: 30, float: "+差し入れ(育成▲)", desc: "この依頼を成功すると参加者全員の信頼 +2・昇格進捗 +1" },
+  { id: "scout", name: "先遣の案内状", baseCost: 35, float: "+先遣案内", desc: "AP0でこの依頼の開示済み危険タグを1つ消去（対象タグがなければ戦力 +1）" },
+  { id: "training", name: "実務特訓の推薦状", baseCost: 50, float: "+実務特訓", desc: "常連1名（A未満）の昇格進捗を即時 +2（必要値到達でその場で昇格）" },
 ];
 
 export const ASSESSMENT_RANKS = [
   {
-    rank: 1, roman: "I", name: "標準査定", stamps: 4, startGold: 110, upkeep: 30, upkeepStep: 8,
-    shady: 0.36, extraTag: 0.2, baitScale: 0.6, mismatchChance: 0.22, contraCleanBonus: 0.32, maxShadyCap: 2,
-    desc: "不審票は1〜2件中心で平穏営業も狙いやすい入門査定。雇い代と納付金のやりくりを掴め。",
+    rank: 1, roman: "I", name: "標準査定", stamps: 4, startGold: 110, upkeep: 35, upkeepStep: 8,
+    shady: 0.36, extraTag: 0.2, baitScale: 0.55, mismatchChance: 0.22, contraCleanBonus: 0.32, maxShadyCap: 2,
+    desc: "信用4・不審最大2件で平穏営業も狙いやすい入門査定。検分・育成・納付金のやりくりを掴め。",
   },
   {
     rank: 2, roman: "II", name: "実務査定", stamps: 4, startGold: 105, upkeep: 40, upkeepStep: 10,
-    shady: 0.48, extraTag: 0.32, baitScale: 0.78, mismatchChance: 0.32, contraCleanBonus: 0.18, maxShadyCap: 3,
-    desc: "不審票・食い違い・陽動が増加。3件不審の日も混ざるため、通報と却下の見極めが効く。",
+    shady: 0.46, extraTag: 0.3, baitScale: 0.68, mismatchChance: 0.3, contraCleanBonus: 0.2, maxShadyCap: 3,
+    desc: "不審最大3件・食い違いや陽動も増加。査察通報と却下の見極めが効いてくる実務査定。",
   },
   {
-    rank: 3, roman: "III", name: "厳格査定", stamps: 3, startGold: 95, upkeep: 50, upkeepStep: 12,
-    shady: 0.6, extraTag: 0.45, baitScale: 0.95, mismatchChance: 0.42, contraCleanBonus: 0.08, maxShadyCap: 3,
-    desc: "信用3開始＆納付増額。複合危険タグや陽動が増え、疲労管理と支給品の判断が勝敗を分ける。",
+    rank: 3, roman: "III", name: "厳格査定", stamps: 4, startGold: 100, upkeep: 45, upkeepStep: 12,
+    shady: 0.56, extraTag: 0.42, baitScale: 0.78, mismatchChance: 0.38, contraCleanBonus: 0.1, maxShadyCap: 3,
+    desc: "最終案件が規格外Sへ昇格＆複合危険タグ増加。信用4の猶予を活かし、昇格と支給品で押し切れ。",
   },
   {
-    rank: 4, roman: "IV", name: "特務査定", stamps: 3, startGold: 90, upkeep: 60, upkeepStep: 14,
-    shady: 0.72, extraTag: 0.58, baitScale: 1.08, mismatchChance: 0.52, contraCleanBonus: 0, maxShadyCap: 4,
-    desc: "全件不審の日も発生する高圧査定。本部の目の調整と固定6名のローテーションが生命線。",
+    rank: 4, roman: "IV", name: "特務査定", stamps: 3, startGold: 95, upkeep: 50, upkeepStep: 14,
+    shady: 0.66, extraTag: 0.54, baitScale: 0.86, mismatchChance: 0.46, contraCleanBonus: 0.04, maxShadyCap: 3,
+    desc: "ここから信用3開始＆重い納付金。不審は最大3件に収まるため、平穏営業と通報の判断が生命線。",
   },
   {
-    rank: 5, roman: "V", name: "筆頭査定", stamps: 3, startGold: 85, upkeep: 70, upkeepStep: 15,
-    shady: 0.84, extraTag: 0.7, baitScale: 1.18, mismatchChance: 0.62, contraCleanBonus: 0, maxShadyCap: 4,
-    desc: "最高難度。高い納付金と偽装ラッシュを突破すれば専用の筆頭結末を解放。",
+    rank: 5, roman: "V", name: "筆頭査定", stamps: 3, startGold: 95, upkeep: 55, upkeepStep: 16,
+    shady: 0.76, extraTag: 0.65, baitScale: 0.94, mismatchChance: 0.54, contraCleanBonus: 0, maxShadyCap: 4,
+    desc: "最高難度。後半には全件不審の日も混ざる偽装ラッシュと重納付を突破し、筆頭結末を掴め。",
   },
 ];
 
@@ -1272,11 +1274,15 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
   const tendency = DAY_QUEST_TENDENCIES[day] || {};
   const shadyChance = Math.min(0.95, (rankCfg.shady ?? 0.5) + (tendency.shadyBoost || 0));
   const isFinalDay = (modeId === "main" || modeId === "prequel") && day === 7;
+  const baseShadyCap = rankCfg.maxShadyCap ?? 3;
+  // 1〜4日目（5日目査問前）は通常業務での全件不審を抑制し、内通者未特定時の理不尽な事故を防ぐ
   const maxShadyCap = modeId === "forgery"
     ? 4
     : isFinalDay
-    ? Math.max(rankCfg.maxShadyCap ?? 3, 3)
-    : (rankCfg.maxShadyCap ?? 3);
+    ? Math.min(3, baseShadyCap)
+    : modeId === "main" && day <= 4
+    ? Math.min(3, baseShadyCap)
+    : baseShadyCap;
   const contradictionPool = tendency.contradictionBias || ["area", "serial", "client", "none_same_area"];
   let contradictionType = pick(contradictionPool);
   if (
@@ -1403,6 +1409,84 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     return chosen;
   };
 
+  // 日別の4枠ランク配分を事前設計（後半でもB以上は最大2件・D〜Cを最低2件保証し、断り続けるストレスを防止）
+  const highAssessment = (rankCfg.rank || 1) >= 4;
+  const allowRandomS = day >= 6;
+  const isHeavyRank = (r) => r === "B" || r === "A" || r === "S";
+  const slotRanks = [null, null, null, null];
+
+  // 1. 目玉枠（slot 2）：最終案件 / 陽動 / 通常高難度
+  if (modeId === "prequel" && day === 7) {
+    slotRanks[2] = "A";
+  } else if (modeId === "main" && day === 7) {
+    slotRanks[2] = (rankCfg.rank || 1) >= 3 ? "S" : "A";
+  } else if (spawnBait) {
+    slotRanks[2] = day <= 2
+      ? pick(["C", "B"])
+      : allowRandomS
+      ? pick(["B", "A", "S"])
+      : pick(["B", "C", "A"]);
+  } else if (day <= 2) {
+    slotRanks[2] = "C";
+  } else if (day <= 4) {
+    slotRanks[2] = "B";
+  } else if (day === 5) {
+    slotRanks[2] = Math.random() < (highAssessment ? 0.6 : 0.4) ? "A" : "B";
+  } else {
+    slotRanks[2] = Math.random() < (highAssessment ? 0.45 : 0.3) ? "S" : "A";
+  }
+
+  // 2. レア枠（slot 3）が確定している場合はそのランクを尊重
+  if (chosenRare) {
+    slotRanks[3] = chosenRare.rank;
+  }
+
+  // 3. 残りの通常枠（slot 0, 1, および非レア時の slot 3）をバランス配分
+  const openSlots = [0, 1, 3].filter((s) => slotRanks[s] === null);
+  const heavyAlready = [slotRanks[2], slotRanks[3]].filter(isHeavyRank).length;
+
+  if (day <= 2) {
+    openSlots.forEach((s) => {
+      slotRanks[s] = pick(["E", "D"]);
+    });
+  } else if (day <= 4) {
+    // 3〜4日目：D〜C中心（B以上は最大2件まで。4日目の高査定でまだ1件以下なら1枠だけB可）
+    const shuffledOpen = [...openSlots].sort(() => Math.random() - 0.5);
+    shuffledOpen.forEach((s, idx) => {
+      if (idx === 0 && day === 4 && heavyAlready < 2 && Math.random() < (highAssessment ? 0.35 : 0.15)) {
+        slotRanks[s] = "B";
+      } else {
+        slotRanks[s] = pick(["D", "C"]);
+      }
+    });
+  } else {
+    // 5〜7日目：最低2枠は必ずD〜C（単独・中堅育成で消化可能）、B以上は1日合計最大2件まで
+    const shuffledOpen = [...openSlots].sort(() => Math.random() - 0.5);
+    let heavyCount = heavyAlready;
+    const heavySlotsLeft = Math.max(0, 2 - heavyCount);
+    const maxExtraHeavy = Math.min(heavySlotsLeft, Math.max(0, shuffledOpen.length - 2));
+    let addedHeavy = 0;
+
+    shuffledOpen.forEach((s, idx) => {
+      if (addedHeavy < maxExtraHeavy) {
+        const wantHeavyProb = day === 5 ? (highAssessment ? 0.65 : 0.5) : (highAssessment ? 0.85 : 0.7);
+        if (Math.random() < wantHeavyProb) {
+          slotRanks[s] = day >= 6 && Math.random() < (highAssessment ? 0.22 : 0.1) ? "A" : "B";
+          addedHeavy += 1;
+          heavyCount += 1;
+          return;
+        }
+      }
+      // 軽中量級枠（C主体＋Dを適度に混ぜてローテ＆単独処理しやすくする）
+      const dChance = day === 5 ? 0.42 : (highAssessment ? 0.28 : 0.38);
+      slotRanks[s] = idx === shuffledOpen.length - 1 && Math.random() < dChance
+        ? "D"
+        : Math.random() < dChance * 0.7
+        ? "D"
+        : "C";
+    });
+  }
+
   const rawQuests = [0, 1, 2, 3].map((slot) => {
     const isMainFinal = modeId === "main" && day === 7 && slot === 2;
     const isPrequelFinal = modeId === "prequel" && day === 7 && slot === 2;
@@ -1430,28 +1514,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
       ? pick(areaObj.subs.filter((s) => s !== areaClosure.sub))
       : pick(areaObj.subs);
 
-    const highAssessment = (rankCfg.rank || 1) >= 4;
-    const allowRandomS = day >= 6;
-    const slot2NormalRank = day <= 2
-      ? "C"
-      : day <= 4
-      ? "B"
-      : day === 5
-      ? (highAssessment ? "A" : Math.random() < 0.5 ? "A" : "B")
-      : (Math.random() < (highAssessment ? 0.52 : 0.35) ? "S" : "A");
-    const normalSlotRank = day <= 2
-      ? pick(["E", "D"])
-      : day <= 4
-      ? pick(["D", "C"])
-      : day === 5
-      ? pick(["C", "B"])
-      : (Math.random() < (highAssessment ? 0.35 : 0.22) ? "A" : "B");
-    const rank = isPrequelFinal ? "A"
-      : isMainFinal ? ((rankCfg.rank || 1) >= 3 ? "S" : "A")
-      : isBaitSlot ? (allowRandomS ? pick(["B", "A", "S"]) : pick(["B", "C", "A"]))
-      : useRare ? chosenRare.rank
-      : slot === 2 ? slot2NormalRank
-      : normalSlotRank;
+    const rank = slotRanks[slot];
 
     const allTagKeys = Object.keys(DANGER_TAGS);
     let tags = [];
