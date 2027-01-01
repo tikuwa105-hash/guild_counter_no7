@@ -70,6 +70,57 @@ export function getAdvTrustFeeDiscount(trust = 0) {
   return getAdvTrustMeta(trust).feeDiscount;
 }
 
+/**
+ * 冒険者1名の実雇い代と割引内訳を算出する。
+ * visibleOnly=true のときは「開示済みの特性」のみ反映（受付画面のリアルタイム表示用）。
+ * visibleOnly=false のときは未開示特性も含めて精算計算する（業務報告用）。
+ */
+export function calcAdvFeeBreakdown(adv, quest = null, partyAdvs = [], relics = [], opts = {}) {
+  const { visibleOnly = false } = opts || {};
+  if (!adv) return { baseFee: 0, finalFee: 0, discount: 0, parts: [] };
+  const baseFee = adv.fee || 0;
+  let f = baseFee;
+  const parts = [];
+  const hasTeaSet = Array.isArray(relics) && relics.includes("tea_set");
+
+  if (adv.hidden === "thrifty" && (!visibleOnly || adv.traitRevealed)) {
+    f = Math.max(3, f - 6);
+    parts.push("倹約家-6G");
+  }
+
+  const effectiveParty = Array.isArray(partyAdvs) && partyAdvs.length > 0 ? partyAdvs : [adv];
+  const hasConnectedInParty = effectiveParty.some(
+    (m) => m.hidden === "connected" && (!visibleOnly || m.traitRevealed)
+  );
+  if (hasConnectedInParty && effectiveParty.length >= 2) {
+    f = Math.max(3, f - 4);
+    parts.push("顔利き-4G");
+  }
+
+  if (quest?.area && adv.home && adv.home === quest.area) {
+    f = Math.max(3, f - 2);
+    parts.push("地元-2G");
+  }
+
+  const trustDisc = getAdvTrustFeeDiscount(adv.trust || 0);
+  if (trustDisc > 0) {
+    f = Math.max(3, f - trustDisc);
+    parts.push(`信頼-${trustDisc}G`);
+  }
+
+  if (hasTeaSet && (adv.trust || 0) >= 3) {
+    f = Math.max(3, f - 3);
+    parts.push("茶器-3G");
+  }
+
+  return {
+    baseFee,
+    finalFee: f,
+    discount: Math.max(0, baseFee - f),
+    parts,
+  };
+}
+
 export function getAdvTrustUpsetRate(trust = 0) {
   return getAdvTrustMeta(trust).upsetRate;
 }
@@ -90,8 +141,8 @@ export function calcRankExpGain(adv, q, isGreat = false, partySize = 1) {
   const qRank = q?.isBait && q?.baitType === "boost" && q?.trueBaitRank ? q.trueBaitRank : q?.rank;
   const isHigherRank = Boolean(qRank && rankVal(qRank) > rankVal(adv.rank));
   // 格上ボーナス(+2pt)は大成功または単独突破時のみ（通常成功の相乗りキャリーは+1pt）
-  if (isHigherRank && (isGreat || partySize === 1)) return 2;
-  return 1;
+  const base = isHigherRank && (isGreat || partySize === 1) ? 2 : 1;
+  return base + (adv.hidden === "fast_learner" ? 1 : 0);
 }
 
 export function applyAdvRankUp(adv, expGain = 0, q = null) {
@@ -145,7 +196,7 @@ export const HIDDEN_TRAITS = {
   hidden_ace: { label: "隠れ実力者", kind: "good", desc: "格上案件（依頼ランク＞自分）に挑むとき戦力+2" },
   caring: { label: "仲間思い", kind: "good", desc: "二人組で連携+1＆大成功時は相方の疲労を防ぐ" },
   late_bloom: { label: "大器晩成", kind: "good", desc: "信頼3で戦力+1、信頼5でさらに+1（最大+2）" },
-  guardian: { label: "守り手", kind: "good", desc: "失敗時の負傷と信用割れを1度だけ防ぐ（内通工作は不可）" },
+  fast_learner: { label: "早熟", kind: "good", desc: "依頼成功時の昇格進捗が常に+1される（素早く昇格）" },
   iron_lungs: { label: "タフ", kind: "good", desc: "大成功なら疲労せず、成功でも疲れにくい" },
   pro_finisher: { label: "仕事人", kind: "good", desc: "大成功時に報奨金+20Gが上乗せされる" },
   thrifty: { label: "倹約家", kind: "good", desc: "雇い代が一律6G引きになる（下限3G）" },
@@ -321,7 +372,7 @@ const PERSONA_VOICES = {
         "「へっ、格上だろうと肩慣らしにもならねえな。任せとけ」",
         "「表のランクほどヤワじゃねえよ。きっちり片付けてくるぜ」",
       ],
-      guardian: ["「万が一ヤバくなったら俺が前に出る。誰にも怪我はさせねえよ」"],
+      fast_learner: ["「場数を踏むほどコツが掴めてくるぜ。すぐ一回りデカくなってやるよ！」"],
       caring: ["「隣に無理はさせねえよ。ペースはこっちで合わせてやるさ」"],
       thrifty: ["「雇い代は色をつけなくていいぜ。俺は安月給で十分だ」"],
       pro_finisher: ["「やるからには文句なしの満点仕上げで持ち帰ってやるぜ」"],
@@ -411,7 +462,7 @@ const PERSONA_VOICES = {
         "「格上の難度でも問題ない。表の査定ほど手間取らないさ」",
         "「見た目のランクよりはやれるつもりだ。安心していい」",
       ],
-      guardian: ["「もし想定外が起きても、俺が殿を務める。信用は割らせない」"],
+      fast_learner: ["「現場の勘所はすぐ覚えるほうだ。次の等級もそう遠くないさ」"],
       caring: ["「相方がバテないように段取りを組むさ。任せておけ」"],
       thrifty: ["「雇い代は控えめで構わない。余計な贅沢はしない主義なんでな」"],
       pro_finisher: ["「仕事は美しく終えるのが流儀だ。満額狙いでいくさ」"],
@@ -501,7 +552,7 @@ const PERSONA_VOICES = {
         "「ランク表記は控えめですが、格上相手でも十分対応できますよ」",
         "「見た目の査定以上に鍛えてありますので、どうぞご安心ください」",
       ],
-      guardian: ["「万が一危ない目に遭っても、自分が必ず盾になって守ります」"],
+      fast_learner: ["「毎回の依頼が本当に勉強になります！ どんどん成長してみせますよ！」"],
       caring: ["「ご一緒する方が疲れないよう、力仕事は自分が引き受けますね」"],
       thrifty: ["「雇い代は安く抑えてありますので、遠慮なく使ってやってください」"],
       pro_finisher: ["「せっかく任せていただいたので、最高評価を目指して仕上げます！」"],
@@ -591,7 +642,7 @@ const PERSONA_VOICES = {
         "「格上でも肩慣らしにもならないわ。ランク表記なんて飾りよ」",
         "「見た目ほどヤワじゃないわよ。綺麗に片付けてみせるわ」",
       ],
-      guardian: ["「もし危なくなったら私が前に出るわ。怪我も信用割れもさせない」"],
+      fast_learner: ["「飲み込みの早さには自信があるの。あっという間に格を上げてみせるわ」"],
       caring: ["「隣の子が無理しないように見ておくわ。任せておきなさい」"],
       thrifty: ["「雇い代は色をつけなくていいわよ。安く済むほうがいいでしょ？」"],
       pro_finisher: ["「どうせやるなら最高評価で仕上げてあげるわ。期待してて」"],
@@ -681,7 +732,7 @@ const PERSONA_VOICES = {
         "「格上でも大丈夫ですわ。見た目の等級より少しだけ心得がありますので」",
         "「どうぞご安心くださいませ。静かに、確実に片付けてまいりますわ」",
       ],
-      guardian: ["「万が一のことがあっても、私が必ずお守りいたしますから」"],
+      fast_learner: ["「経験を重ねるほど視界が開けてまいりますわ。早く上の等級へ進みたいです」"],
       caring: ["「ご一緒する方がお疲れにならないよう、私が気を配りますわね」"],
       thrifty: ["「雇い代は控えめにしておりますので、どうぞ気兼ねなくお呼びください」"],
       pro_finisher: ["「お任せいただいたからには、完璧な仕上がりでお届けいたしますわ」"],
@@ -771,7 +822,7 @@ const PERSONA_VOICES = {
         "「えへへ、格上でも余裕だよ！ ランクの数字ほど弱くないからね！」",
         "「見た目に騙されちゃダメだよ？ サクッと片付けてきちゃうから！」",
       ],
-      guardian: ["「もし危なくなったらあたしが守るからね！ 絶対けがさせないよ！」"],
+      fast_learner: ["「あたし覚えるのだけは早いんだよね！ すぐランクアップしてみせるから！」"],
       caring: ["「隣の子がバテないように、あたしが多めに動くからね！」"],
       thrifty: ["「あたしの雇い代、お安くしといたからね！ どんどん使ってよ！」"],
       pro_finisher: ["「やるなら大成功狙いだよ！ キラッと仕上げてくるからね！」"],
@@ -861,7 +912,7 @@ const PERSONA_VOICES = {
         "「格上でも問題ありません。表記のランクほど手間取りませんよ」",
         "「査定以上に動ける自負はあります。安心して任せてください」",
       ],
-      guardian: ["「万が一のときは私が盾になります。負傷はさせません」"],
+      fast_learner: ["「実戦の吸収には自信があります。すぐに上位の依頼も任せてもらえますよ」"],
       caring: ["「相方が無理をしないよう、こちらの負担を増やして調整します」"],
       thrifty: ["「雇い代は控えめで構いません。質素な性分ですので」"],
       pro_finisher: ["「やるからには満点の出来を目指しましょう」"],
@@ -984,7 +1035,6 @@ export function buildCampaignCast(moleCount = 1) {
       moleStatus: "unknown", // "unknown" | "suspect" | "confirmed" | "clear"
       status: "fresh",
       trust: 0,
-      guardianUsed: false,
       lastOutcome: null,
       treatedByPotion: false,
     };
@@ -1057,7 +1107,7 @@ export function createAceAdventurer(usedNamesSet, opts = {}) {
       ? oustedAdv.home
       : pick(minAreas);
 
-  // 4. 隠れ特性（案A）：残存メンバーと重複しない即戦力8特性から抽選（hidden_ace / late_bloom は除外）
+  // 4. 隠れ特性（案A）：残存メンバーと重複しない即戦力7特性から抽選（hidden_ace / late_bloom / fast_learner は除外）
   const ACE_HIDDEN_POOL = [
     "pro_finisher",
     "iron_lungs",
@@ -1066,7 +1116,6 @@ export function createAceAdventurer(usedNamesSet, opts = {}) {
     "caring",
     "thrifty",
     "connected",
-    "guardian",
   ];
   const usedHidden = new Set(remainingRoster.map((a) => a.hidden).filter(Boolean));
   const availableHidden = ACE_HIDDEN_POOL.filter((k) => !usedHidden.has(k));
@@ -1098,7 +1147,6 @@ export function createAceAdventurer(usedNamesSet, opts = {}) {
     moleStatus: "clear",
     status: "fresh",
     trust: 1,
-    guardianUsed: false,
     lastOutcome: "great",
     treatedByPotion: false,
   };
@@ -1127,7 +1175,7 @@ export function getAdvMemoryLine(adv, partner, quest = null, ctx = {}) {
   }
 
   if (quest && !ctx.isTut) {
-    const activeTags = (quest.tags || []).filter((t) => t !== quest.preppedTag);
+    const activeTags = (quest.tags || []).filter((t) => t !== quest.preppedTag && t !== quest.scoutTag);
     const qRankV = rankVal(quest.rank);
     const advRankV = rankVal(adv.rank);
     const h = adv.hidden;
@@ -1160,9 +1208,9 @@ export function getAdvMemoryLine(adv, partner, quest = null, ctx = {}) {
       } else if (h === "hidden_ace" && qRankV > advRankV) {
         hintKey = "hidden_ace";
         chance = 0.65;
-      } else if (h === "guardian" && !adv.guardianUsed && (activeTags.length >= 1 || qRankV >= 3)) {
-        hintKey = "guardian";
-        chance = 0.55;
+      } else if (h === "fast_learner" && adv.rank !== "A" && adv.rank !== "S" && qRankV >= 1) {
+        hintKey = "fast_learner";
+        chance = 0.5;
       } else if (h === "caring" && partner) {
         hintKey = "caring";
         chance = 0.55;
@@ -1225,7 +1273,7 @@ export function getAdvMemoryLine(adv, partner, quest = null, ctx = {}) {
 
 export function evaluateParty(q, advs, relics, eye = 0) {
   if (!advs.length) return null;
-  const activeTags = q.tags.filter((t) => t !== q.preppedTag);
+  const activeTags = q.tags.filter((t) => t !== q.preppedTag && t !== q.scoutTag);
   const revealedSet = new Set(q.revealedTags || []);
   const unhandled = activeTags.filter((t) => !advs.some((a) => a.traits.includes(DANGER_TAGS[t].trait)));
   const qRankEff = q.isBait && q.baitType === "boost" && q.trueBaitRank ? q.trueBaitRank : q.rank;
@@ -1242,8 +1290,12 @@ export function evaluateParty(q, advs, relics, eye = 0) {
       effectiveUnhandledCount = Math.max(0, unhandled.length - 1);
     }
   }
+  const remainingUnhandled = unhandled.filter((t) => t !== localAvoidedTag);
+  const hiddenUnhandledTags = remainingUnhandled.filter((t) => !revealedSet.has(t));
+  const visibleUnhandledTags = remainingUnhandled.filter((t) => revealedSet.has(t));
 
   let localFatigueSaved = false;
+  const tiredPenaltyNames = [];
   const effRanks = advs.map((a) => {
     let r = rankVal(a.rank);
     const localMatch = Boolean(q?.area && a.home && a.home === q.area);
@@ -1252,6 +1304,7 @@ export function evaluateParty(q, advs, relics, eye = 0) {
         localFatigueSaved = true;
       } else {
         r = Math.max(1, r - 1);
+        tiredPenaltyNames.push(a.name);
       }
     }
     return r;
@@ -1287,9 +1340,14 @@ export function evaluateParty(q, advs, relics, eye = 0) {
 
   const gear = q.supplies.includes("gear") ? 2 : 0;
   const tonic = q.supplies.includes("tonic_buff") ? 1 : 0;
+  const scoutBuff = q.supplies.includes("scout_buff") ? 1 : 0;
   const eyePressure = eye >= 4 && q.isShady && !relics.includes("audit_mirror") ? 1 : 0;
+  const hiddenRankUp = Boolean(
+    q.isBait && q.baitType === "boost" && !q.baitRevealed && rankVal(qRankEff) > rankVal(q.rank)
+  );
+  const hiddenEyePressure = Boolean(eyePressure > 0 && !q.shadyRevealed && !q.baitRevealed);
   const passiveBonus = Math.min(MAX_PASSIVE_BONUS, synergy + bonus);
-  const V = mainR + partnerBonus + passiveBonus + gear + tonic;
+  const V = mainR + partnerBonus + passiveBonus + gear + tonic + scoutBuff;
   const T = questRankTarget(qRankEff) + effectiveUnhandledCount * 2 + pen + eyePressure;
   const margin = collusion ? -9 : V - T;
 
@@ -1298,17 +1356,78 @@ export function evaluateParty(q, advs, relics, eye = 0) {
     upsetChance: collusion ? 0 : calcPartyUpsetChance(margin, advs, q),
     hasTrust5,
     eyePressure,
+    hiddenEyePressure,
+    hiddenRankUp,
+    actualRank: qRankEff,
+    hiddenUnhandledTags,
+    visibleUnhandledTags,
+    tiredPenaltyNames,
     collusion,
     connected,
     proFinisher,
     isBondedPair,
     localAvoidedTag,
     localFatigueSaved,
-    hasHush: q.supplies.includes("hush"),
-    hasGuardian: advs.some((a) => a.hidden === "guardian" && !a.guardianUsed),
+    hasTreat: q.supplies.includes("treat"),
     caringIds: advs.filter((a) => a.hidden === "caring").map((a) => a.id),
     noSelfFatigue: q.supplies.includes("tonic_buff"),
   };
+}
+
+/**
+ * 失敗時に「なぜ失敗したか」をプレイヤーへ納得感高く伝える敗因文を生成する。
+ */
+export function formatFailureReason(q, ev) {
+  if (!ev) return "戦力不足により撤退を余儀なくされた。";
+  const prefix =
+    ev.localAvoidedTag && DANGER_TAGS[ev.localAvoidedTag]
+      ? `土地勘で未確認の【${DANGER_TAGS[ev.localAvoidedTag].label}】は躱したが、`
+      : "";
+  const reasons = [];
+
+  if (ev.hiddenRankUp) {
+    reasons.push(`表向き${q.rank}だが実態は${ev.actualRank}相当の現場`);
+  }
+  if (ev.hiddenUnhandledTags && ev.hiddenUnhandledTags.length > 0) {
+    const lbls = ev.hiddenUnhandledTags
+      .map((t) => DANGER_TAGS[t]?.label)
+      .filter(Boolean)
+      .join("・");
+    if (lbls) reasons.push(`未検分の【${lbls}】に対策なし`);
+  }
+  if (ev.visibleUnhandledTags && ev.visibleUnhandledTags.length > 0) {
+    const lbls = ev.visibleUnhandledTags
+      .map((t) => DANGER_TAGS[t]?.label)
+      .filter(Boolean)
+      .join("・");
+    if (lbls) reasons.push(`【${lbls}】への対策不足`);
+  }
+  if (ev.hiddenEyePressure) {
+    reasons.push("未検分の不審案件に厳戒態勢（難度+1）が重複");
+  } else if (ev.eyePressure) {
+    reasons.push("厳戒態勢（不審難度+1）の圧力");
+  }
+
+  if (reasons.length > 0) {
+    return `${prefix}敗因：${reasons.join("／")}により押し切れず撤退した。`;
+  }
+  if (ev.tiredPenaltyNames && ev.tiredPenaltyNames.length > 0) {
+    return `${prefix}敗因：${ev.tiredPenaltyNames.join("・")}の疲労による戦力低下が響き、必要戦力に届かず撤退した。`;
+  }
+  return `${prefix}敗因：必要戦力に届かず、撤退を余儀なくされた。`;
+}
+
+function calcGaugePct(margin) {
+  if (margin <= -5) return 10;
+  if (margin === -4) return 18;
+  if (margin === -3) return 27;
+  if (margin === -2) return 37;
+  if (margin === -1) return 47;
+  if (margin === 0) return 63;
+  if (margin === 1) return 74;
+  if (margin === 2) return 88;
+  if (margin === 3) return 95;
+  return 100;
 }
 
 /**
@@ -1318,7 +1437,7 @@ export function evaluateParty(q, advs, relics, eye = 0) {
 export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
   if (!q || !Array.isArray(advs) || advs.length === 0) return null;
 
-  const visibleTags = (q.revealedTags || []).filter((t) => t !== q.preppedTag);
+  const visibleTags = (q.revealedTags || []).filter((t) => t !== q.preppedTag && t !== q.scoutTag);
   const unhandled = visibleTags.filter(
     (t) => DANGER_TAGS[t] && !advs.some((a) => (a.traits || []).includes(DANGER_TAGS[t].trait))
   );
@@ -1356,10 +1475,11 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
 
   const gear = (q.supplies || []).includes("gear") ? 2 : 0;
   const tonic = (q.supplies || []).includes("tonic_buff") ? 1 : 0;
+  const scoutBuff = (q.supplies || []).includes("scout_buff") ? 1 : 0;
   const eyePressure = eye >= 4 && (q.shadyRevealed || q.baitRevealed) && !relics.includes("audit_mirror") ? 1 : 0;
 
   const passiveBonus = Math.min(MAX_PASSIVE_BONUS, synergy + bonus);
-  const V = mainR + partnerBonus + passiveBonus + gear + tonic;
+  const V = mainR + partnerBonus + passiveBonus + gear + tonic + scoutBuff;
   const T = questRankTarget(shownRank) + unhandled.length * 2 + pen + eyePressure;
   const margin = V - T;
   const upsetChance = calcPartyUpsetChance(margin, advs, q);
@@ -1369,11 +1489,14 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
     q.isShady &&
     advs.some((a) => a.moleStatus === "confirmed");
 
+  const gaugePct = calcGaugePct(margin);
+
   if (knownCollusionRisk) {
     return {
       tier: "collusion",
       label: "内通危険",
       margin: -9,
+      gaugePct: 100,
       upsetChance: 0,
       hasUnknowns: false,
       cls: "bg-[#8e2a2b] text-[#fde68a] border border-[#facc15]",
@@ -1385,6 +1508,7 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
       tier: "easy",
       label: "余裕",
       margin,
+      gaugePct,
       upsetChance: 0,
       hasUnknowns,
       cls: "bg-[#1e4a50] text-[#5eead4] border border-[#2dd4bf]/60",
@@ -1395,6 +1519,7 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
       tier: "solid",
       label: "堅実",
       margin,
+      gaugePct,
       upsetChance,
       hasUnknowns,
       cls: "bg-[#256d49] text-[#f5ecd7] border border-[#48a878]/60",
@@ -1405,6 +1530,7 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
       tier: "even",
       label: "際どい",
       margin,
+      gaugePct,
       upsetChance,
       hasUnknowns,
       cls: "bg-[#b88a3b]/30 text-[#5c3a0e] border border-[#b88a3b]",
@@ -1414,6 +1540,7 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
     tier: "reckless",
     label: "無謀",
     margin,
+    gaugePct,
     upsetChance: 0,
     hasUnknowns,
     cls: "bg-[#8e2a2b] text-[#f5ecd7] border border-[#f87171]/60",
