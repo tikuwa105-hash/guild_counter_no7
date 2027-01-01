@@ -248,29 +248,34 @@ export const SUPPLIES = [
 
 export const ASSESSMENT_RANKS = [
   {
-    rank: 1, roman: "I", name: "標準査定", stamps: 4, startGold: 110, upkeep: 35, upkeepStep: 8,
-    shady: 0.36, extraTag: 0.2, baitScale: 0.55, mismatchChance: 0.22, contraCleanBonus: 0.32, maxShadyCap: 2,
-    desc: "信用4・不審最大2件で平穏営業も狙いやすい入門査定。検分・育成・納付金のやりくりを掴め。",
+    rank: 1, roman: "I", name: "標準査定", stamps: 4, startGold: 115, upkeep: 30, upkeepStep: 8,
+    startEye: 0, moleCount: 1, reqChance: 0.35,
+    shady: 0.34, extraTag: 0.18, baitScale: 0.5, mismatchChance: 0.2, contraCleanBonus: 0.34, maxShadyCap: 2,
+    desc: "信用4・不審最大2件でサクサク進められる入門査定。検分・育成・支給品の気持ちよさを掴め。",
   },
   {
-    rank: 2, roman: "II", name: "実務査定", stamps: 4, startGold: 105, upkeep: 40, upkeepStep: 10,
-    shady: 0.46, extraTag: 0.3, baitScale: 0.68, mismatchChance: 0.3, contraCleanBonus: 0.2, maxShadyCap: 3,
-    desc: "不審最大3件・食い違いや陽動も増加。査察通報と却下の見極めが効いてくる実務査定。",
+    rank: 2, roman: "II", name: "実務査定", stamps: 4, startGold: 110, upkeep: 40, upkeepStep: 12,
+    startEye: 0, moleCount: 1, reqChance: 0.48,
+    shady: 0.46, extraTag: 0.3, baitScale: 0.65, mismatchChance: 0.3, contraCleanBonus: 0.2, maxShadyCap: 3,
+    desc: "不審最大3件・納付金も着実に増加。査察通報と却下の見極めが効いてくる実務査定。",
   },
   {
-    rank: 3, roman: "III", name: "厳格査定", stamps: 4, startGold: 100, upkeep: 45, upkeepStep: 12,
-    shady: 0.56, extraTag: 0.42, baitScale: 0.78, mismatchChance: 0.38, contraCleanBonus: 0.1, maxShadyCap: 3,
-    desc: "最終案件が規格外Sへ昇格＆複合危険タグ増加。信用4の猶予を活かし、昇格と支給品で押し切れ。",
+    rank: 3, roman: "III", name: "厳格査定", stamps: 4, startGold: 105, upkeep: 50, upkeepStep: 17,
+    startEye: 0, moleCount: 1, reqChance: 0.6,
+    shady: 0.56, extraTag: 0.44, baitScale: 0.76, mismatchChance: 0.4, contraCleanBonus: 0.1, maxShadyCap: 3,
+    desc: "最終案件が規格外Sへ昇格＆複合危険タグも増加。信用4の猶予を活かし、昇格と支給品でしっかり稼ぎ切れ。",
   },
   {
-    rank: 4, roman: "IV", name: "特務査定", stamps: 3, startGold: 95, upkeep: 50, upkeepStep: 14,
-    shady: 0.66, extraTag: 0.54, baitScale: 0.86, mismatchChance: 0.46, contraCleanBonus: 0.04, maxShadyCap: 3,
-    desc: "ここから信用3開始＆重い納付金。不審は最大3件に収まるため、平穏営業と通報の判断が生命線。",
+    rank: 4, roman: "IV", name: "特務査定", stamps: 3, startGold: 100, upkeep: 60, upkeepStep: 22,
+    startEye: 1, moleCount: 1, reqChance: 0.72,
+    shady: 0.68, extraTag: 0.58, baitScale: 0.85, mismatchChance: 0.5, contraCleanBonus: 0.04, maxShadyCap: 3,
+    desc: "信用3・本部の目1開始・後半に重くなる納付金の上級査定。3件フル稼働と監視管理の両立が生命線。",
   },
   {
-    rank: 5, roman: "V", name: "筆頭査定", stamps: 3, startGold: 95, upkeep: 55, upkeepStep: 16,
-    shady: 0.76, extraTag: 0.65, baitScale: 0.94, mismatchChance: 0.54, contraCleanBonus: 0, maxShadyCap: 4,
-    desc: "最高難度。後半には全件不審の日も混ざる偽装ラッシュと重納付を突破し、筆頭結末を掴め。",
+    rank: 5, roman: "V", name: "筆頭査定", stamps: 3, startGold: 100, upkeep: 65, upkeepStep: 30,
+    startEye: 2, moleCount: 2, reqChance: 0.84,
+    shady: 0.8, extraTag: 0.72, baitScale: 0.92, mismatchChance: 0.6, contraCleanBonus: 0, maxShadyCap: 4,
+    desc: "最高難度。本部の目2開始・内通者2名潜伏・後半に急騰する重納付を突破し筆頭結末を掴め。",
   },
 ];
 
@@ -1407,8 +1412,9 @@ function applyDispatchRequirement(day, dayQuests, ctxMeta = {}) {
   const availableAdvs = Array.isArray(ctxMeta.availableAdvs) ? ctxMeta.availableAdvs : [];
   if (availableAdvs.length === 0) return dayQuests;
 
-  // 2日目以降は55%の確率で1日1件まで指定条件付き依頼を混ぜる
-  if (Math.random() > 0.55) return dayQuests;
+  // 2日目以降は査定に応じた確率で1日1件まで指定条件付き依頼を混ぜる
+  const reqChance = ctxMeta.reqChance ?? 0.55;
+  if (Math.random() > reqChance) return dayQuests;
 
   const isEligible = (q) =>
     !q.isFinal &&
@@ -2043,7 +2049,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     mismatchChance: modeId === "main" ? (rankCfg.mismatchChance ?? 0.35) : 0.38,
     maxShadyCap,
   });
-  return applyDispatchRequirement(day, withMismatch, ctxMeta);
+  return applyDispatchRequirement(day, withMismatch, { ...ctxMeta, reqChance: modeId === "main" ? (rankCfg.reqChance ?? 0.55) : 0.55 });
 }
 
 const NUANCE_POOLS = {
