@@ -19,7 +19,6 @@ import {
   SEAL_ANOMALIES,
   SPECIAL_OPS,
   STAMP_LABELS,
-  SUPPLIES,
   TRAIT_TO_TAG,
   WATCHLIST_ORGS,
   clamp,
@@ -34,13 +33,14 @@ import {
   RANK_UP_NEED,
   applyAdvRankUp,
   buildCampaignCast,
+  calcAdvFeeBreakdown,
   calcRankExpGain,
   createAceAdventurer,
   estimatePartyVisible,
   evaluateParty,
+  formatFailureReason,
   getAdvMemoryLine,
   getAdvTonicLine,
-  getAdvTrustFeeDiscount,
   getAdvTrustMeta,
 } from "./data/roster";
 import TitleScreen from "./components/TitleScreen";
@@ -493,7 +493,7 @@ const TUT_STEPS = {
   16: {
     target: "supply_gear",
     text: "⑯ 【特注装備】を選んで購入し、この依頼を盤石にしましょう。",
-    chloe: "特注装備は戦力を大きく底上げする切り札よ（気付け薬湯は回復・補強、口止め茶菓子は保険＆信頼▲）。購入して備えなさい。",
+    chloe: "特注装備は戦力を大きく底上げする切り札よ（薬湯で回復・補強、差し入れや推薦状で育成、案内状で危険消去もできるわ）。購入して備えなさい。",
   },
   17: {
     target: "adv_q4",
@@ -538,7 +538,7 @@ const ACTIVE_RELICS = [
     id: "ledger_abacus",
     name: "商会の算盤",
     cat: "支給",
-    desc: "支給品の購入枠が1日3回になり、特注装備と口止め茶菓子が10G引き",
+    desc: "支給品の購入枠が1日4回になり、気付け薬湯以外の支給品がすべて10G引き",
   },
   {
     id: "medbox",
@@ -571,6 +571,60 @@ const ACTIVE_RELICS = [
     desc: "依頼成功時の信頼度 +1、信頼3以上で雇い代 -3G、酒場の費用が半額（5G）",
   },
 ];
+const ACTIVE_SUPPLIES = [
+  {
+    id: "tonic",
+    name: "気付け薬湯",
+    baseCost: 20,
+    desc: "負傷・疲労の常連1名を全快＋信頼+1 ／ またはこの依頼に戦力+1＆疲労無効",
+    float: "+薬湯補強",
+  },
+  {
+    id: "gear",
+    name: "特注装備",
+    baseCost: 25,
+    desc: "この依頼の戦力を +2 底上げする（格上突破・大成功狙い）",
+    float: "+特注装備(戦力+2)",
+  },
+  {
+    id: "treat",
+    name: "極上の差し入れ",
+    baseCost: 30,
+    desc: "この依頼を成功すると参加者全員の信頼 +2・昇格進捗 +1",
+    float: "+差し入れ(育成▲)",
+  },
+  {
+    id: "scout",
+    name: "先遣の案内状",
+    baseCost: 35,
+    desc: "AP0でこの依頼の開示済み危険タグを1つ消去（対象タグがなければ戦力 +1）",
+    float: "+先遣案内",
+  },
+  {
+    id: "training",
+    name: "実務特訓の推薦状",
+    baseCost: 50,
+    desc: "常連1名（A未満）の昇格進捗を即時 +2（必要値到達でその場で昇格）",
+    float: "+実務特訓",
+  },
+];
+
+const toBaseSupplyId = (sid) =>
+  sid === "tonic_buff" ? "tonic" : sid === "scout_buff" ? "scout" : sid;
+
+const getSupplyLabel = (sid, quest = null) => {
+  if (sid === "gear") return "特注装備";
+  if (sid === "treat") return "極上の差し入れ";
+  if (sid === "tonic_buff") return "薬湯補強";
+  if (sid === "scout") {
+    return quest?.scoutTag && DANGER_TAGS[quest.scoutTag]
+      ? `案内状(-${DANGER_TAGS[quest.scoutTag].label})`
+      : "先遣の案内状";
+  }
+  if (sid === "scout_buff") return "案内補強(+1)";
+  return sid;
+};
+
 const RARE_CODEX_KEY = "seventh_window_rare_codex_v1";
 const EMPTY_RARE_CODEX = { seen: [], cleared: [], great: [], counts: {} };
 
@@ -789,6 +843,7 @@ function GameApp() {
   const [tavernUsedToday, setTavernUsedToday] = useState(false);
   const [supplyOpen, setSupplyOpen] = useState(false);
   const [tonicOpen, setTonicOpen] = useState(false);
+  const [trainingOpen, setTrainingOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
 
   const [deskMsg, setDeskMsg] = useState({
@@ -909,15 +964,15 @@ function GameApp() {
   const hasRulebook = relics.includes("rulebook");
   const tavernCost = hasTeaSet ? 5 : TAVERN_COST;
   const reportRewardAmt = 10 + (hasAuditMirror ? 15 : 0) + (hasInkwell ? 20 : 0);
-  const maxSuppliesPerDay = hasAbacus ? 3 : 2;
+  const maxSuppliesPerDay = hasAbacus ? 4 : 3;
   const getSupplyCost = useCallback((supplyOrId) => {
     const id = typeof supplyOrId === "string" ? supplyOrId : supplyOrId?.id;
-    const def = SUPPLIES.find((x) => x.id === id);
+    const def = ACTIVE_SUPPLIES.find((x) => x.id === id);
     if (!def) return 0;
     if (id === "tonic" && hasMedbox) {
       return Math.floor(def.baseCost / 2);
     }
-    if ((id === "gear" || id === "hush") && hasAbacus) {
+    if (id !== "tonic" && hasAbacus) {
       return Math.max(10, def.baseCost - 10);
     }
     return def.baseCost;
@@ -1233,6 +1288,7 @@ function GameApp() {
     setInspectMode(false);
     setSupplyOpen(false);
     setTonicOpen(false);
+    setTrainingOpen(false);
     setRulesOpen(false);
     setAccusationOpen(false);
     setPendingEnding(null);
@@ -1311,16 +1367,16 @@ function GameApp() {
   const startTutorial = () => {
     foley.paperFlip();
     const tRoster = [
-      { id: "t_lina", name: "リナ", persona: "f_ane", role: "薬", rank: "D", rankExp: 0, fee: 9, traits: ["毒耐"], home: "王都郊外", hidden: "connected", isMole: false, traitRevealed: false, moleChecked: false, moleStatus: "unknown", status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「毒の匂いはすぐ分かるわ。任せて」" },
-      { id: "t_gareth", name: "ガレス", persona: "m_bold", role: "盾", rank: "B", rankExp: 0, fee: 22, traits: ["対強"], home: "北坑道", hidden: "guardian", isMole: false, traitRevealed: false, moleChecked: false, moleStatus: "unknown", status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「盾なら任せろ。若い連中に無理はさせん」" },
-      { id: "t_cecil", name: "セシル", persona: "m_cool", role: "斥", rank: "D", rankExp: 0, fee: 11, traits: ["暗視"], home: "港湾", hidden: "thrifty", isMole: false, traitRevealed: false, moleChecked: false, moleStatus: "unknown", status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「夜道と裏口なら、俺の庭みたいなもんだ」" },
-      { id: "t_iris", name: "イリス", persona: "f_polite", role: "祈", rank: "C", rankExp: 0, fee: 13, traits: ["浄化"], home: "教会区", hidden: "caring", isMole: false, traitRevealed: false, moleChecked: false, moleStatus: "unknown", status: "fresh", trust: 0, guardianUsed: false, lastOutcome: null, treatedByPotion: false, line: "「穢れを祓うのが私の務めですから」" },
+      { id: "t_lina", name: "リナ", persona: "f_ane", role: "薬", rank: "D", rankExp: 0, fee: 9, traits: ["毒耐"], home: "王都郊外", hidden: "connected", isMole: false, traitRevealed: false, moleChecked: false, moleStatus: "unknown", status: "fresh", trust: 0, lastOutcome: null, treatedByPotion: false, line: "「毒の匂いはすぐ分かるわ。任せて」" },
+      { id: "t_gareth", name: "ガレス", persona: "m_bold", role: "盾", rank: "B", rankExp: 0, fee: 22, traits: ["対強"], home: "北坑道", hidden: "fast_learner", isMole: false, traitRevealed: false, moleChecked: false, moleStatus: "unknown", status: "fresh", trust: 0, lastOutcome: null, treatedByPotion: false, line: "「盾なら任せろ。若い連中に無理はさせん」" },
+      { id: "t_cecil", name: "セシル", persona: "m_cool", role: "斥", rank: "D", rankExp: 0, fee: 11, traits: ["暗視"], home: "港湾", hidden: "thrifty", isMole: false, traitRevealed: false, moleChecked: false, moleStatus: "unknown", status: "fresh", trust: 0, lastOutcome: null, treatedByPotion: false, line: "「夜道と裏口なら、俺の庭みたいなもんだ」" },
+      { id: "t_iris", name: "イリス", persona: "f_polite", role: "祈", rank: "C", rankExp: 0, fee: 13, traits: ["浄化"], home: "教会区", hidden: "caring", isMole: false, traitRevealed: false, moleChecked: false, moleStatus: "unknown", status: "fresh", trust: 0, lastOutcome: null, treatedByPotion: false, line: "「穢れを祓うのが私の務めですから」" },
     ];
     setIsTut(true); setTutStep(1); setModeId("main"); setDiffRank(1);
     setDay(1); setMaxDays(7); setGold(140); setCredit(4); setMaxCredit(4); setEye(0); setMaxAp(3); setAp(3);
     setSuppliesToday([]); setRelics([]); setRecords([]); setKeenHitsToday(0); setKeenChain(0); setMissCountToday(0); setFreshMark(null); magnifierHitsRef.current = 0; usedRareIdsRef.current = new Set(); accusationPendingRef.current = false;
     setSceneModal(null); setEveningStory(null);
-    setInspectMode(false); setTavernUsedToday(false); setSupplyOpen(false); setTonicOpen(false); setRulesOpen(false); setModal(null);
+    setInspectMode(false); setTavernUsedToday(false); setSupplyOpen(false); setTonicOpen(false); setTrainingOpen(false); setRulesOpen(false); setModal(null);
     clearCardEffects();
     setRoster(tRoster); setCoreIds(["t_lina", "t_gareth", "t_cecil", "t_iris"]); setSuspectPairs([]);
     setAccusationDone(true); setAccusationOpen(false); setAccusationResult(null); setPendingEnding(null);
@@ -1829,9 +1885,10 @@ function GameApp() {
     );
   };
 
-  const pickPrepTargetTag = useCallback((quest, assigned, allVisible, allQuests, curIdx) => {
-    if (!quest || quest.preppedTag || !quest.revealedTags?.length) return null;
-    const revealed = quest.revealedTags;
+  const pickRemovableTag = useCallback((quest, assigned, allVisible, allQuests, curIdx) => {
+    if (!quest || !quest.revealedTags?.length) return null;
+    const revealed = quest.revealedTags.filter((tk) => tk !== quest.preppedTag && tk !== quest.scoutTag);
+    if (!revealed.length) return null;
     if (assigned.length > 0) {
       const unmatched = revealed.filter(
         (tk) => DANGER_TAGS[tk] && !assigned.some((a) => (a.traits || []).includes(DANGER_TAGS[tk].trait))
@@ -1854,6 +1911,11 @@ function GameApp() {
     });
     return bestTag;
   }, []);
+
+  const pickPrepTargetTag = useCallback((quest, assigned, allVisible, allQuests, curIdx) => {
+    if (!quest || quest.preppedTag) return null;
+    return pickRemovableTag(quest, assigned, allVisible, allQuests, curIdx);
+  }, [pickRemovableTag]);
 
   const actPrep = () => {
     if (isTut && activeTut) return blockTutOffTarget("事前手配は本編で使ってね。今は光っている手順を進めなさい。");
@@ -2029,7 +2091,7 @@ function GameApp() {
 
   const refundQuestSupplies = useCallback((supplyKeys = []) => {
     if (!Array.isArray(supplyKeys) || supplyKeys.length === 0) return 0;
-    const baseIds = supplyKeys.map((sid) => (sid === "tonic_buff" ? "tonic" : sid));
+    const baseIds = supplyKeys.map(toBaseSupplyId);
     const totalRefund = baseIds.reduce((sum, id) => sum + getSupplyCost(id), 0);
     if (totalRefund > 0) {
       setGold((g) => g + totalRefund);
@@ -2052,10 +2114,18 @@ function GameApp() {
       return;
     }
     if (!activeQuest || activeQuest.declined || !activeQuest.supplies.includes(sid)) return;
-    const label = sid === "gear" ? "特注装備" : sid === "hush" ? "口止め茶菓子" : "薬湯補強";
+    const label = getSupplyLabel(sid, activeQuest);
     const refund = refundQuestSupplies([sid]);
     foley.coinClink();
-    setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, supplies: q.supplies.filter((x) => x !== sid) } : q)));
+    setQuests((prev) => prev.map((q, i) => (
+      i === selIdx
+        ? {
+            ...q,
+            supplies: q.supplies.filter((x) => x !== sid),
+            scoutTag: sid === "scout" ? null : q.scoutTag,
+          }
+        : q
+    )));
     showFloat(`${label} 取消 +${refund}G`, "#5eead4");
   };
 
@@ -2064,7 +2134,48 @@ function GameApp() {
     if (!activeQuest || activeQuest.declined || activeQuest.supplies.includes("tonic_buff") || gold < cost || !canBuySupply("tonic")) return;
     foley.potionFizz(); setGold((g) => g - cost); setNetRevenue((r) => r - cost); setSuppliesToday((p) => [...p, "tonic"]);
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, supplies: [...q.supplies, "tonic_buff"] } : q)));
-    setTonicOpen(false); setSupplyOpen(false); showFloat("+補強", "#b88a3b");
+    setTonicOpen(false); setTrainingOpen(false); setSupplyOpen(false); showFloat("+薬湯補強", "#b88a3b");
+  };
+
+  const applyTrainingTo = (id) => {
+    const cost = getSupplyCost("training");
+    const target = rosterMap[id];
+    if (!target || target.rank === "A" || target.rank === "S" || gold < cost || !canBuySupply("training")) return;
+    const rankRes = applyAdvRankUp(target, 2, null);
+    setGold((g) => g - cost);
+    setNetRevenue((r) => r - cost);
+    setSuppliesToday((p) => [...p, "training"]);
+    setRoster((prev) => prev.map((a) => (
+      a.id === id
+        ? { ...a, rank: rankRes.rank, rankExp: rankRes.rankExp, fee: rankRes.fee }
+        : a
+    )));
+    setTrainingOpen(false);
+    setTonicOpen(false);
+    setSupplyOpen(false);
+    if (rankRes.promoted) {
+      foley.fanfare();
+      setStats((s) => ({ ...s, promotionsTotal: (s.promotionsTotal || 0) + 1 }));
+      fireBurst("#d4a64a", "50%", "50%");
+      showFloat(`★ ${target.name} ${rankRes.fromRank}→${rankRes.toRank} 即昇格！`, "#fde047");
+      sayLine(
+        "soft",
+        `実務特訓が効いたな！ ${target.name}がその場で【${rankRes.fromRank}→${rankRes.toRank}】へ昇格したぞ（雇い代+4G）。今日の現場から即戦力だ。`,
+        `特訓の甲斐があったわね！ ${target.name}がその場で【${rankRes.fromRank}→${rankRes.toRank}】へ昇格したわよ（雇い代+4G）。さっそく今日の現場で暴れてもらいましょ！`,
+        "smug",
+        false
+      );
+    } else {
+      foley.matchChime();
+      showFloat(`${target.name} 昇格進捗 +2`, "#5eead4");
+      sayLine(
+        "normal",
+        `${target.name}に実務特訓の推薦状を渡した（昇格進捗 ${rankRes.rankExp}/${RANK_UP_NEED[target.rank] || 0}）。次の現場でひと皮むけそうだな。`,
+        `${target.name}に推薦状を渡しておいたわ（昇格進捗 ${rankRes.rankExp}/${RANK_UP_NEED[target.rank] || 0}）。昇格まであと少しね！`,
+        "smug",
+        false
+      );
+    }
   };
 
   const buySupply = (s) => {
@@ -2077,13 +2188,50 @@ function GameApp() {
     const cost = getSupplyCost(s);
     if (!activeQuest || activeQuest.declined || !canBuySupply(s.id) || gold < cost) return;
     if (s.id === "tonic") {
-      if (visibleAdvs.some((a) => a.status !== "fresh")) { setTonicOpen(true); return; }
+      if (visibleAdvs.some((a) => a.status !== "fresh")) { setTrainingOpen(false); setTonicOpen(true); return; }
       if (activeQuest.supplies.includes("tonic_buff")) return;
+    }
+    if (s.id === "training") {
+      if (!visibleAdvs.some((a) => a.rank !== "A" && a.rank !== "S")) return;
+      setTonicOpen(false);
+      setTrainingOpen(true);
+      return;
+    }
+    if (s.id === "scout") {
+      if (activeQuest.supplies.includes("scout") || activeQuest.supplies.includes("scout_buff")) return;
+      const assignedNow = activeQuest.assignedIds.map((id) => rosterMap[id]).filter(Boolean);
+      const tag = pickRemovableTag(activeQuest, assignedNow, visibleAdvs, quests, selIdx);
+      setGold((g) => g - cost);
+      setNetRevenue((r) => r - cost);
+      setSuppliesToday((p) => [...p, "scout"]);
+      if (tag) {
+        foley.slash();
+        fireBurst("#b88a3b", "38%", "55%");
+        setQuests((prev) => prev.map((q, i) => (
+          i === selIdx ? { ...q, supplies: [...q.supplies, "scout"], scoutTag: tag } : q
+        )));
+        showFloat(`-${DANGER_TAGS[tag].label}（案内状）`, "#b88a3b");
+        sayLine(
+          "normal",
+          `先遣の案内状を回して、APを使わず【${DANGER_TAGS[tag].label}】の芽を潰しておいた。`,
+          `先遣の案内状で、APを温存したまま【${DANGER_TAGS[tag].label}】の懸念を潰しておいたわよ。`,
+          "smug",
+          false
+        );
+      } else {
+        foley.whistle();
+        setQuests((prev) => prev.map((q, i) => (
+          i === selIdx ? { ...q, supplies: [...q.supplies, "scout_buff"] } : q
+        )));
+        showFloat("+案内補強(戦力+1)", "#b88a3b");
+      }
+      setTonicOpen(false); setTrainingOpen(false); setSupplyOpen(false);
+      return;
     }
     if (s.id === "gear") foley.coinClink(); else if (s.id === "tonic") foley.potionFizz(); else foley.whistle();
     setGold((g) => g - cost); setNetRevenue((r) => r - cost); setSuppliesToday((p) => [...p, s.id]);
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, supplies: [...q.supplies, s.id === "tonic" ? "tonic_buff" : s.id] } : q)));
-    showFloat(s.float, "#b88a3b"); setSupplyOpen(false);
+    showFloat(s.float, "#b88a3b"); setTonicOpen(false); setTrainingOpen(false); setSupplyOpen(false);
     if (isTut && tutStep === 16 && s.id === "gear") {
       advanceTutStep(17, "smug");
     }
@@ -2105,7 +2253,7 @@ function GameApp() {
         traitRevealed: a.traitRevealed || nextTrust >= 3,
       };
     }));
-    setTonicOpen(false); setSupplyOpen(false); showFloat("+全快・信頼+1", "#48a878");
+    setTonicOpen(false); setTrainingOpen(false); setSupplyOpen(false); showFloat("+全快・信頼+1", "#48a878");
     updateMsg(target.name, "soft", getAdvTonicLine(target), false);
   };
 
@@ -2132,6 +2280,7 @@ function GameApp() {
       reported: false,
       assignedIds: next ? [] : activeQuest.assignedIds,
       supplies: next ? [] : activeQuest.supplies,
+      scoutTag: next ? null : activeQuest.scoutTag,
     };
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? updatedQuest : q)));
     if (isTut && tutStep === 6 && selIdx === 1 && next) {
@@ -2184,7 +2333,7 @@ function GameApp() {
     }
     const baseReportFloat = eye > 0 ? `査察へ通報（目-1・+${reportRewardAmt}G）` : `査察へ通報（+${reportRewardAmt}G）`;
     showFloat(refunded > 0 ? `${baseReportFloat}・返金+${refunded}G` : baseReportFloat, "#5eead4");
-    const updatedQuest = { ...activeQuest, declined: true, reported: true, assignedIds: [], supplies: [] };
+    const updatedQuest = { ...activeQuest, declined: true, reported: true, assignedIds: [], supplies: [], scoutTag: null };
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? updatedQuest : q)));
     if (activeQuest.isFinal) {
       sayFinalQuestReaction(updatedQuest);
@@ -2547,7 +2696,8 @@ function GameApp() {
           if (tLabel) newlyRevealedTraits.push({ name: a.name, label: tLabel });
         }
         const clipExpBonus = hasContractClip && Boolean(q.dispatchReq) ? 1 : 0;
-        const expGain = calcRankExpGain(a, q, isGreat, advs.length) + clipExpBonus;
+        const treatExpBonus = ev.hasTreat ? 1 : 0;
+        const expGain = calcRankExpGain(a, q, isGreat, advs.length) + clipExpBonus + treatExpBonus;
         const rankRes = applyAdvRankUp(a, expGain, q);
         if (rankRes.promoted) {
           promotionsToday += 1;
@@ -2606,7 +2756,7 @@ function GameApp() {
             : "不審な書類を安全に却下した。";
           return { q, advs: [], stamp: "見送り", payLine: inkBonus > 0 ? `整理手当 +${inkBonus}G` : "報酬 0G", feeLine: null, net: inkBonus, note: skipNote };
         }
-        const unusedRefund = (q.supplies || []).reduce((sum, sid) => sum + getSupplyCost(sid === "tonic_buff" ? "tonic" : sid), 0);
+        const unusedRefund = (q.supplies || []).reduce((sum, sid) => sum + getSupplyCost(toBaseSupplyId(sid)), 0);
         if (unusedRefund > 0) { dGold += unusedRefund; dNet += unusedRefund; }
         return {
           q,
@@ -2622,16 +2772,7 @@ function GameApp() {
       const advs = q.assignedIds.map((id) => rosterMap[id]).filter(Boolean);
       advs.forEach((a) => dispatchedSet.add(a.id));
       const ev = evaluateParty(q, advs, relics, prevEye);
-      const calcAdvFee = (a) => {
-        let f = a.fee;
-        if (a.hidden === "thrifty") f = Math.max(3, f - 6);
-        if (ev.connected && advs.length >= 2) f = Math.max(3, f - 4);
-        if (a.home && a.home === q.area) f = Math.max(3, f - 2);
-        const trustDisc = getAdvTrustFeeDiscount(a.trust || 0);
-        if (trustDisc > 0) f = Math.max(3, f - trustDisc);
-        if (hasTeaSet && (a.trust || 0) >= 3) f = Math.max(3, f - 3);
-        return f;
-      };
+      const calcAdvFee = (a) => calcAdvFeeBreakdown(a, q, advs, relics, { visibleOnly: false }).finalFee;
       const totalFee = advs.reduce((sum, a) => sum + calcAdvFee(a), 0);
       const feeLine = `雇い代: ${advs.map((a) => `${a.name}(-${calcAdvFee(a)}G)`).join("・")}`;
 
@@ -2680,7 +2821,7 @@ function GameApp() {
                 nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock();
               }
             }
-            const boostTrustGain = 1 + (ev.hasHush ? 1 : 0) + teaTrustBonus;
+            const boostTrustGain = 1 + (ev.hasTreat ? 2 : 0) + teaTrustBonus;
             const { promotions, newlyRevealedTraits } = applySuccessGrowth(advs, q, ev, isGreat, boostTrustGain);
             const shadyClearNote = q.isShady ? recordShadyClearEvidence(advs) : null;
             const boostTags = [];
@@ -2692,7 +2833,7 @@ function GameApp() {
             if (rulebookBonus > 0) boostTags.push("二人組大成功+10G");
             if (isGreat && ev.proFinisher) boostTags.push("仕事人+20G");
             if (trust5Bonus > 0) boostTags.push(`信頼MAX+${trust5Bonus}G`);
-            if (ev.hasHush) boostTags.push("茶菓子で信頼▲");
+            if (ev.hasTreat) boostTags.push("差し入れで信頼+2・昇格+1");
             if (auditFine > 0) boostTags.push(uninspectedShadyCreditLoss ? `未検分査察罰金-${auditFine}G・信用印-1` : `未検分査察罰金-${auditFine}G`);
             const boostSuffix = boostTags.length > 0 ? `（${boostTags.join("／")}）` : "";
             const boostLead = isUpset
@@ -2710,7 +2851,7 @@ function GameApp() {
           }
           failsToday++;
           const isCrit = ev.margin <= -3 || ev.collusion;
-          const pen = Math.round(((isCrit ? 32 : 20) + eyePenExtra) * (ev.hasHush && !ev.collusion ? 0.5 : 1));
+          const pen = (isCrit ? 32 : 20) + eyePenExtra;
           const net = -pen - totalFee; dGold += net; dNet += net;
           let collusionNote = "";
           if (ev.collusion) {
@@ -2718,20 +2859,14 @@ function GameApp() {
             pushEye("商会の内通工作", 1);
             collusionNote = recordCollusionEvidence(advs);
           }
-          const blocked = (ev.hasHush || ev.hasGuardian) && !ev.collusion;
-          if (!blocked) {
-            nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock(); injuredToday++;
-            patchAdv(advs[0].id, { status: "injured", trust: Math.max(0, (advs[0].trust || 0) - 1), lastOutcome: "injured", treatedByPotion: false });
-            advs.slice(1).forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close" }));
-          } else {
-            if (ev.hasGuardian && !ev.hasHush) { const g = advs.find((a) => a.hidden === "guardian" && !a.guardianUsed); if (g) patchAdv(g.id, { guardianUsed: true }); }
-            advs.forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close" }));
-          }
+          nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock(); injuredToday++;
+          patchAdv(advs[0].id, { status: "injured", trust: Math.max(0, (advs[0].trust || 0) - 1), lastOutcome: "injured", treatedByPotion: false });
+          advs.slice(1).forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close" }));
           return {
             q, advs, stamp: isCrit ? "大失敗" : "失敗",
             payLine: eyePenExtra > 0 ? `報酬 0G（賠償 -${pen}G・監視圧込）` : `報酬 0G（賠償 -${pen}G）`,
             feeLine, net,
-            note: ev.collusion ? collusionNote : blocked ? "備えで負傷と信用割れを防いだ。" : "隠れ報奨に挑んだが戦力が足りず撤退した。",
+            note: ev.collusion ? collusionNote : formatFailureReason(q, ev),
           };
         }
         const hasAce = advs.some((a) => a.rank === "B" || a.rank === "A" || a.rank === "S");
@@ -2745,9 +2880,9 @@ function GameApp() {
         solvedToday++;
         baitsBlockedToday += 1;
         if (q.baitRevealed) { shadyHandled++; nextRecords.push(`証拠：陽動（${q.title}）`); }
-        const trapTrustGain = 1 + (ev.hasHush ? 1 : 0) + teaTrustBonus;
+        const trapTrustGain = 1 + (ev.hasTreat ? 2 : 0) + teaTrustBonus;
         const { promotions, newlyRevealedTraits } = applySuccessGrowth(advs, q, ev, false, trapTrustGain);
-        return { q, advs, stamp: "陽動回避", payLine: `表示 ${q.reward}G → 実額 +${q.trueBaitReward}G`, feeLine, net, promotions, newlyRevealedTraits, note: "低順位（E・D・C）で軽く流し、陽動を無力化した。" + (ev.hasHush ? "（茶菓子で信頼▲）" : "") };
+        return { q, advs, stamp: "陽動回避", payLine: `表示 ${q.reward}G → 実額 +${q.trueBaitReward}G`, feeLine, net, promotions, newlyRevealedTraits, note: "低順位（E・D・C）で軽く流し、陽動を無力化した。" + (ev.hasTreat ? "（差し入れで信頼+2・昇格+1）" : "") };
       }
 
       if (ev.isBondedPair && ev.margin >= 0) garethMiyuWon = true;
@@ -2755,7 +2890,7 @@ function GameApp() {
       const reqBonus = q.dispatchReq ? (hasContractClip ? 30 : 10) : 0;
       const isUpset = (ev.margin === 0 || ev.margin === 1) && ev.upsetChance > 0 && Math.random() < ev.upsetChance;
       const isGreatWin = ev.margin >= 2 || isUpset;
-      const trustGain = 1 + (q.dispatchReq ? 1 : 0) + (ev.hasHush ? 1 : 0) + teaTrustBonus;
+      const trustGain = 1 + (q.dispatchReq ? 1 : 0) + (ev.hasTreat ? 2 : 0) + teaTrustBonus;
       const trust5Bonus = isGreatWin && ev.hasTrust5 ? 15 : 0;
 
       const inkBreakBonus = hasInkwell && q.shadyRevealed ? 15 : 0;
@@ -2774,7 +2909,7 @@ function GameApp() {
         if (isGreat && rulebookBonus > 0) tags.push("二人組大成功+10G");
         if (isGreat && ev.proFinisher) tags.push("仕事人+20G");
         if (isGreat && trust5Bonus > 0) tags.push(`信頼MAX+${trust5Bonus}G`);
-        if (ev.hasHush) tags.push("茶菓子で信頼▲");
+        if (ev.hasTreat) tags.push("差し入れで信頼+2・昇格+1");
         if (auditFine > 0) tags.push(auditCreditLoss ? `未検分査察罰金-${auditFine}G・信用印-1` : `未検分査察罰金-${auditFine}G`);
         return tags.length > 0 ? `（${tags.join("／")}）` : "";
       };
@@ -2868,7 +3003,7 @@ function GameApp() {
 
       failsToday++;
       const isCrit = ev.margin <= -3 || ev.collusion;
-      const pen = Math.round(((isCrit ? 32 : 20) + eyePenExtra) * (ev.hasHush && !ev.collusion ? 0.5 : 1));
+      const pen = (isCrit ? 32 : 20) + eyePenExtra;
       const net = -pen - totalFee; dGold += net; dNet += net;
       let collusionNote = "";
       if (ev.collusion) {
@@ -2876,22 +3011,14 @@ function GameApp() {
         pushEye("商会の内通工作", 1);
         collusionNote = recordCollusionEvidence(advs);
       }
-      const blocked = (ev.hasHush || ev.hasGuardian) && !ev.collusion;
-      if (!blocked) {
-        nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock(); injuredToday++;
-        patchAdv(advs[0].id, { status: "injured", trust: Math.max(0, (advs[0].trust || 0) - 1), lastOutcome: "injured", treatedByPotion: false });
-        advs.slice(1).forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close" }));
-      } else {
-        if (ev.hasGuardian && !ev.hasHush) { const g = advs.find((a) => a.hidden === "guardian" && !a.guardianUsed); if (g) patchAdv(g.id, { guardianUsed: true }); }
-        advs.forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close" }));
-      }
+      nextCredit = Math.max(0, nextCredit - 1); setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock(); injuredToday++;
+      patchAdv(advs[0].id, { status: "injured", trust: Math.max(0, (advs[0].trust || 0) - 1), lastOutcome: "injured", treatedByPotion: false });
+      advs.slice(1).forEach((a) => patchAdv(a.id, { status: "tired", lastOutcome: "close" }));
       return {
         q, advs, stamp: isCrit ? "大失敗" : "失敗",
         payLine: eyePenExtra > 0 ? `報酬 0G（賠償 -${pen}G・監視圧込）` : `報酬 0G（賠償 -${pen}G）`,
         feeLine, net,
-        note: ev.collusion
-          ? collusionNote
-          : `${ev.localAvoidedTag && DANGER_TAGS[ev.localAvoidedTag] ? `土地勘で未確認の【${DANGER_TAGS[ev.localAvoidedTag].label}】は躱したが、` : ""}${blocked ? "備えで負傷と信用割れを防いだ。" : ev.eyePressure ? "査察の目が厳しく、押し切れず撤退した。" : "力及ばず撤退を余儀なくされた。"}`,
+        note: ev.collusion ? collusionNote : formatFailureReason(q, ev),
       };
     });
 
@@ -3248,6 +3375,16 @@ function GameApp() {
     () => (activeQuest && !activeQuest.declined && assignedAdvs.length > 0 ? estimatePartyVisible(activeQuest, assignedAdvs, relics, eye) : null),
     [activeQuest, assignedAdvs, relics, eye]
   );
+  const visiblePartyFee = useMemo(() => {
+    if (!activeQuest || activeQuest.declined || assignedAdvs.length === 0) return null;
+    const items = assignedAdvs.map((a) => ({
+      name: a.name,
+      ...calcAdvFeeBreakdown(a, activeQuest, assignedAdvs, relics, { visibleOnly: true }),
+    }));
+    const total = items.reduce((sum, x) => sum + x.finalFee, 0);
+    const totalDiscount = items.reduce((sum, x) => sum + x.discount, 0);
+    return { total, totalDiscount, items };
+  }, [activeQuest, assignedAdvs, relics]);
   const nextPrepTag = useMemo(
     () => (activeQuest && !activeQuest.declined ? pickPrepTargetTag(activeQuest, assignedAdvs, visibleAdvs, quests, selIdx) : null),
     [activeQuest, assignedAdvs, visibleAdvs, quests, selIdx, pickPrepTargetTag]
@@ -3479,7 +3616,7 @@ function GameApp() {
                 </button>
                 {!isTut && (
                   <button
-                    onClick={() => { foley.paperFlip(); clearCardEffects(); setInspectMode(false); setSupplyOpen(false); setTonicOpen(false); setRulesOpen(false); setModal(null); setSceneModal(null); setScreen("TITLE"); }}
+                    onClick={() => { foley.paperFlip(); clearCardEffects(); setInspectMode(false); setSupplyOpen(false); setTonicOpen(false); setTrainingOpen(false); setRulesOpen(false); setModal(null); setSceneModal(null); setScreen("TITLE"); }}
                     className="px-1.5 h-5 rounded bg-[#2b2019] border border-[#5a4637] text-[9px] text-[#cbb899] hover:text-[#f5ecd7] flex items-center justify-center"
                   >
                     タイトル
@@ -3773,7 +3910,7 @@ function GameApp() {
                       ) : (
                         activeQuest.revealedTags.map((tk) => {
                           const d = DANGER_TAGS[tk];
-                          const prepped = activeQuest.preppedTag === tk;
+                          const prepped = activeQuest.preppedTag === tk || activeQuest.scoutTag === tk;
                           const matched = assignedAdvs.some((a) => a.traits.includes(d.trait));
                           return (
                             <span key={tk} className={`relative px-2.5 py-1 rounded-md text-[12px] leading-tight font-black flex items-center gap-1 shadow-sm ${prepped || matched ? "bg-[#256d49]/20 text-[#1d5239]" : d.cls}`}>
@@ -3809,8 +3946,8 @@ function GameApp() {
                         );
                       })()}
                       {activeQuest.supplies.map((sid) => {
-                        const label = sid === "gear" ? "特注装備" : sid === "hush" ? "口止め茶菓子" : "薬湯補強";
-                        const refundAmt = getSupplyCost(sid === "tonic_buff" ? "tonic" : sid);
+                        const label = getSupplyLabel(sid, activeQuest);
+                        const refundAmt = getSupplyCost(toBaseSupplyId(sid));
                         return (
                           <button
                             key={sid}
@@ -3896,33 +4033,104 @@ function GameApp() {
                     );
                   })()}
 
-                  {visibleEstimate && (
-                    <div
-                      title="見えている条件（表示ランク・必要戦力B6/A9/S12・開示済み危険タグ・疲労(地元無効)・信頼・縁持ち・備品・確認済み特性[パッシブ加算上限+3]・支給品）のみで算出した表向きの見立てです。未開示タグ（地元回避含む）・未確認特性・内通工作・指定条件違反は反映されません。"
-                      className="mb-1.5 px-2 py-1 rounded-lg bg-[#2e231c]/[0.06] border border-[#2e231c]/18 flex items-center justify-between gap-2 text-[9.5px]"
-                    >
-                      <div className="font-bold text-[#4a3525] truncate min-w-0">
-                        <span className="text-[#7a644e] mr-1">編成</span>
-                        <span>{assignedAdvs.map((a) => a.name).join("・")}</span>
+                  {visibleEstimate && (() => {
+                    const isCollusion = visibleEstimate.tier === "collusion";
+                    const fillCls = isCollusion
+                      ? "bg-[#8e2a2b]"
+                      : visibleEstimate.tier === "easy"
+                      ? "bg-gradient-to-r from-[#1e4a50] via-[#256d49] to-[#d4a64a]"
+                      : visibleEstimate.tier === "solid"
+                      ? "bg-gradient-to-r from-[#256d49] to-[#48a878]"
+                      : visibleEstimate.tier === "even"
+                      ? "bg-gradient-to-r from-[#b88a3b] to-[#d4a64a]"
+                      : "bg-gradient-to-r from-[#7c1d20] to-[#b91c1c]";
+                    const feeTooltip = visiblePartyFee
+                      ? visiblePartyFee.items
+                          .map((x) => `${x.name} ${x.finalFee}G${x.parts.length ? `（${x.parts.join("・")}）` : ""}`)
+                          .join(" ／ ")
+                      : "";
+                    return (
+                      <div
+                        title="見えている条件（表示ランク・必要戦力・開示済み危険タグ・疲労(地元無効)・信頼・縁持ち・備品・確認済み特性・支給品）のみで算出した見立てゲージです。未検分の危険や未確認特性・内通工作は反映されません。"
+                        className="mb-1.5 px-2 py-1 rounded-lg bg-[#2e231c]/[0.06] border border-[#2e231c]/18 text-[9.5px] space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="font-bold text-[#4a3525] truncate min-w-0 flex items-center gap-1">
+                            <span className="text-[#7a644e] shrink-0">編成</span>
+                            <span className="truncate">{assignedAdvs.map((a) => a.name).join("・")}</span>
+                            {visiblePartyFee && (
+                              <span
+                                title={`見えている割引を反映した雇い代合計：${feeTooltip}`}
+                                className={`px-1 py-[1px] rounded text-[8.5px] font-black shrink-0 ${
+                                  visiblePartyFee.totalDiscount > 0
+                                    ? "bg-[#1e4a50]/15 text-[#1e4a50] border border-[#1e4a50]/35"
+                                    : "bg-[#2e231c]/10 text-[#5c4532]"
+                                }`}
+                              >
+                                -{visiblePartyFee.total}G{visiblePartyFee.totalDiscount > 0 ? "↓" : ""}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <span className="text-[8.5px] font-bold text-[#6e5844]">
+                              {visibleEstimate.hasUnknowns ? "表向きの見立て" : "見立て"}
+                            </span>
+                            <span className={`px-2 py-0.5 rounded font-black text-[9.5px] leading-none shadow-sm ${visibleEstimate.cls}`}>
+                              {visibleEstimate.label}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="space-y-0.5">
+                          <div className="relative h-2 rounded-full bg-[#2e231c]/15 overflow-hidden border border-[#2e231c]/20">
+                            <div
+                              className={`h-full rounded-full transition-all duration-200 ${fillCls}`}
+                              style={{ width: `${visibleEstimate.gaugePct}%` }}
+                            />
+                            {!isCollusion && (
+                              <>
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute inset-y-0 w-[1.5px] bg-[#2e231c]/70"
+                                  style={{ left: "55%" }}
+                                />
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute inset-y-0 w-[1.5px] bg-[#8f6823]/85"
+                                  style={{ left: "80%" }}
+                                />
+                              </>
+                            )}
+                          </div>
+                          <div className="flex text-[7.5px] font-black leading-none select-none">
+                            {isCollusion ? (
+                              <span className="w-full text-center text-[#8e2a2b]">内通者の工作により強制失敗</span>
+                            ) : (
+                              <>
+                                <span
+                                  className={`text-center ${visibleEstimate.tier === "reckless" ? "text-[#8e2a2b]" : "text-[#7a644e]/75"}`}
+                                  style={{ width: "55%" }}
+                                >
+                                  失敗
+                                </span>
+                                <span
+                                  className={`text-center border-l border-[#2e231c]/25 ${visibleEstimate.tier === "even" || visibleEstimate.tier === "solid" ? "text-[#1d5239]" : "text-[#7a644e]/75"}`}
+                                  style={{ width: "25%" }}
+                                >
+                                  成功
+                                </span>
+                                <span
+                                  className={`text-center border-l border-[#8f6823]/35 ${visibleEstimate.tier === "easy" ? "text-[#1e4a50]" : "text-[#7a644e]/75"}`}
+                                  style={{ width: "20%" }}
+                                >
+                                  大成功
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <span className="text-[8.5px] font-bold text-[#6e5844]">
-                          {visibleEstimate.hasUnknowns ? "表向きの見立て" : "見立て"}
-                        </span>
-                        <span className={`px-2 py-0.5 rounded font-black text-[9.5px] leading-none shadow-sm ${visibleEstimate.cls}`}>
-                          {visibleEstimate.label}
-                        </span>
-                        {visibleEstimate.upsetChance > 0 && (
-                          <span
-                            title={`信頼や得意区域の補正により、大成功へ上振れる見込み（約${Math.round(visibleEstimate.upsetChance * 100)}%）`}
-                            className="px-1 py-0.5 rounded bg-[#b88a3b]/20 border border-[#b88a3b]/50 text-[#6e4c13] text-[8px] font-black leading-none"
-                          >
-                            上振れ+{Math.round(visibleEstimate.upsetChance * 100)}%
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   <div className="grid grid-cols-4 gap-1">
                     <button onClick={actInvestigate} onMouseEnter={() => ap > 0 && !activeQuest.inspected && setApHoverPreview(true)} onMouseLeave={() => setApHoverPreview(false)} disabled={ap <= 0 || activeQuest.inspected || activeQuest.declined || (isTut && activeTut?.target !== "investigate_btn")} className={`py-1 rounded-lg bg-[#1e4a50] text-[#f5ecd7] ${activeTut?.target === "investigate_btn" ? `opacity-100 ${tutBtnGuideRing}` : "disabled:opacity-40"} text-center transition`}>
@@ -3932,15 +4140,15 @@ function GameApp() {
                     <button
                       onClick={actPrep}
                       title={nextPrepTag ? `「${DANGER_TAGS[nextPrepTag]?.label}」を優先消去（編成の未対応タグを優先）` : "開示済みの危険タグを1つ消去"}
-                      onMouseEnter={() => ap > 0 && !activeQuest.preppedTag && activeQuest.revealedTags.length > 0 && setApHoverPreview(true)}
+                      onMouseEnter={() => ap > 0 && !activeQuest.preppedTag && Boolean(nextPrepTag) && setApHoverPreview(true)}
                       onMouseLeave={() => setApHoverPreview(false)}
-                      disabled={ap <= 0 || !!activeQuest.preppedTag || !activeQuest.revealedTags.length || activeQuest.declined || (isTut && !!activeTut)}
+                      disabled={ap <= 0 || !!activeQuest.preppedTag || !nextPrepTag || activeQuest.declined || (isTut && !!activeTut)}
                       className="py-1 rounded-lg bg-[#3d2f24] text-[#f5ecd7] disabled:opacity-40 text-center transition"
                     >
                       <div className="text-[10px] font-black flex items-center justify-center gap-0.5"><span>{activeQuest.preppedTag ? "手配済" : "事前手配"}</span>{!activeQuest.preppedTag && <Icon name={ap > 0 ? "apDiamond" : "apDiamondHollow"} className="w-2.5 h-2.5 text-[#5eead4]" />}</div>
                       <div className="text-[7.5px] opacity-80">{activeQuest.preppedTag ? `${DANGER_TAGS[activeQuest.preppedTag]?.label}を消去済` : nextPrepTag ? `「${DANGER_TAGS[nextPrepTag]?.label}」消去` : "危険1つ消去"}</div>
                     </button>
-                    <button onClick={() => { if (isTut && activeTut && activeTut.target !== "supply_btn") return blockTutOffTarget(); foley.paperFlip(); setSupplyOpen(true); setTonicOpen(false); if (isTut && tutStep === 15) advanceTutStep(16, "smug"); }} disabled={activeQuest.declined || (isTut && activeTut?.target !== "supply_btn")} className={`py-1 rounded-lg bg-[#c99b49] hover:bg-[#b88a3b] text-[#1d1815] border border-[#8f6823] shadow-sm ${activeTut?.target === "supply_btn" ? `opacity-100 ${tutBtnGuideRing}` : "disabled:opacity-40"} text-center transition`}>
+                    <button onClick={() => { if (isTut && activeTut && activeTut.target !== "supply_btn") return blockTutOffTarget(); foley.paperFlip(); setSupplyOpen(true); setTonicOpen(false); setTrainingOpen(false); if (isTut && tutStep === 15) advanceTutStep(16, "smug"); }} disabled={activeQuest.declined || (isTut && activeTut?.target !== "supply_btn")} className={`py-1 rounded-lg bg-[#c99b49] hover:bg-[#b88a3b] text-[#1d1815] border border-[#8f6823] shadow-sm ${activeTut?.target === "supply_btn" ? `opacity-100 ${tutBtnGuideRing}` : "disabled:opacity-40"} text-center transition`}>
                       <div className="text-[10px] font-black flex items-center justify-center gap-1"><Icon name="coin" className="w-[14px] h-[14px] text-[#2e231c] shrink-0" /><span>支給品 {suppliesToday.length}/{maxSuppliesPerDay}</span></div>
                       <div className="text-[7.5px] opacity-85">資金で備える</div>
                     </button>
@@ -3992,7 +4200,7 @@ function GameApp() {
                   const locked = otherIdx !== -1 && otherIdx !== selIdx;
                   const injured = adv.status === "injured";
                   const tired = adv.status === "tired";
-                  const matchedTag = activeQuest && activeQuest.revealedTags.length > 0 && !locked && !inCur && !injured ? activeQuest.revealedTags.find((t) => t !== activeQuest.preppedTag && adv.traits.includes(DANGER_TAGS[t].trait)) : null;
+                  const matchedTag = activeQuest && activeQuest.revealedTags.length > 0 && !locked && !inCur && !injured ? activeQuest.revealedTags.find((t) => t !== activeQuest.preppedTag && t !== activeQuest.scoutTag && adv.traits.includes(DANGER_TAGS[t].trait)) : null;
                   const hInfo = adv.hidden ? HIDDEN_TRAITS[adv.hidden] : null;
                   const pairAdv = adv.pair ? rosterMap[adv.pair] : null;
                   const pairVisible = Boolean(pairAdv && visibleAdvs.some((v) => v.id === pairAdv.id));
@@ -4005,11 +4213,16 @@ function GameApp() {
                   const trustMeta = getAdvTrustMeta(adv.trust || 0);
                   const rankNeed = RANK_UP_NEED[adv.rank] || 0;
                   const rankExp = adv.rankExp || 0;
-                  const traitLabel = adv.traitRevealed && hInfo
-                    ? adv.hidden === "guardian" && adv.guardianUsed
-                      ? "守り手(済)"
-                      : hInfo.label
-                    : "特性？";
+                  const traitLabel = adv.traitRevealed && hInfo ? hInfo.label : "特性？";
+                  const activeForFee = activeQuest && !activeQuest.declined ? activeQuest : null;
+                  const previewPartyForAdv = activeForFee
+                    ? inCur
+                      ? assignedAdvs
+                      : assignedAdvs.length === 1 && !locked && !injured
+                      ? [...assignedAdvs, adv]
+                      : [adv]
+                    : [adv];
+                  const feeInfo = calcAdvFeeBreakdown(adv, activeForFee, previewPartyForAdv, relics, { visibleOnly: true });
                   const isTutAdvTarget =
                     (activeTut?.target === "adv_iris" && adv.id === "t_iris") ||
                     (activeTut?.target === "adv_gareth_duo" && adv.id === "t_gareth") ||
@@ -4048,7 +4261,16 @@ function GameApp() {
                         </span>
                         {!locked && (
                           <div className="flex items-center gap-0.5 shrink-0">
-                            <span className="px-1 rounded bg-[#181310] text-[#d4a64a] text-[8px] font-bold">{adv.fee}G</span>
+                            <span
+                              title={feeInfo.discount > 0 ? `雇い代：基本${feeInfo.baseFee}G → ${feeInfo.finalFee}G（${feeInfo.parts.join("・")}）` : `雇い代：${feeInfo.baseFee}G`}
+                              className={`px-1 rounded text-[8px] font-bold ${
+                                feeInfo.discount > 0
+                                  ? "bg-[#133336] border border-[#2dd4bf]/55 text-[#5eead4]"
+                                  : "bg-[#181310] text-[#d4a64a]"
+                              }`}
+                            >
+                              {feeInfo.finalFee}G{feeInfo.discount > 0 ? "↓" : ""}
+                            </span>
                             <span title={adv.rank === "A" ? "Aランク（Sランク依頼の達成で規格外Sへ昇格）" : adv.rank === "S" ? "規格外Sランク（最高位の戦力）" : undefined} className={`px-1 rounded text-[9px] font-black ${rStyle.dark}`}>{adv.rank}</span>
                           </div>
                         )}
@@ -4158,7 +4380,12 @@ function GameApp() {
 
             {supplyOpen && (() => {
               const hasRecoverableAdv = visibleAdvs.some((a) => a.status !== "fresh");
+              const trainableAdvs = visibleAdvs.filter((a) => a.rank !== "A" && a.rank !== "S");
               const activeHasTonicBuff = Boolean(activeQuest?.supplies?.includes("tonic_buff"));
+              const activeHasScout = Boolean(activeQuest?.supplies?.includes("scout") || activeQuest?.supplies?.includes("scout_buff"));
+              const scoutTagCand = activeQuest && !activeHasScout
+                ? pickRemovableTag(activeQuest, assignedAdvs, visibleAdvs, quests, selIdx)
+                : null;
               const previewWithSupply = (supplyKey) => {
                 if (!activeQuest || assignedAdvs.length === 0 || !visibleEstimate) return null;
                 if ((activeQuest.supplies || []).includes(supplyKey)) return null;
@@ -4175,6 +4402,19 @@ function GameApp() {
                   changed: nextEst.label !== visibleEstimate.label,
                 };
               };
+              const previewWithScout = () => {
+                if (!activeQuest || activeHasScout || assignedAdvs.length === 0 || !visibleEstimate) return null;
+                const simQuest = scoutTagCand
+                  ? { ...activeQuest, scoutTag: scoutTagCand }
+                  : { ...activeQuest, supplies: [...(activeQuest.supplies || []), "scout_buff"] };
+                const nextEst = estimatePartyVisible(simQuest, assignedAdvs, relics, eye);
+                if (!nextEst) return null;
+                return {
+                  cur: visibleEstimate,
+                  next: nextEst,
+                  changed: nextEst.label !== visibleEstimate.label,
+                };
+              };
               const previewAfterHeal = (advId) => {
                 if (!activeQuest || assignedAdvs.length === 0 || !visibleEstimate) return null;
                 if (!assignedAdvs.some((a) => a.id === advId)) return null;
@@ -4183,46 +4423,64 @@ function GameApp() {
                 if (!nextEst || nextEst.label === visibleEstimate.label) return null;
                 return nextEst;
               };
+              const previewAfterTrain = (adv) => {
+                const simRes = applyAdvRankUp(adv, 2, null);
+                if (!simRes.promoted || !activeQuest || assignedAdvs.length === 0 || !visibleEstimate) return null;
+                if (!assignedAdvs.some((a) => a.id === adv.id)) return null;
+                const promotedAdvs = assignedAdvs.map((a) => (a.id === adv.id ? { ...a, rank: simRes.rank } : a));
+                const nextEst = estimatePartyVisible(activeQuest, promotedAdvs, relics, eye);
+                if (!nextEst || nextEst.label === visibleEstimate.label) return null;
+                return nextEst;
+              };
               const tonicBuffPreview = previewWithSupply("tonic_buff");
               return (
-                <div className="absolute inset-0 z-40 bg-black/60 flex items-end" onClick={() => setSupplyOpen(false)}>
-                  <div className="w-full paper-grain text-[#2e231c] rounded-t-2xl border-t-2 border-[#b88a3b] p-3.5 space-y-2" onClick={(e) => e.stopPropagation()}>
+                <div className="absolute inset-0 z-40 bg-black/60 flex items-end" onClick={() => { setSupplyOpen(false); setTonicOpen(false); setTrainingOpen(false); }}>
+                  <div className="w-full max-h-[84dvh] overflow-y-auto paper-grain text-[#2e231c] rounded-t-2xl border-t-2 border-[#b88a3b] p-3.5 space-y-1.5" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center justify-between">
                       <div>
                         <span className="font-serif font-black text-sm">支給品（本日 {suppliesToday.length}/{maxSuppliesPerDay}）</span>
                         <div className="text-[9px] font-bold text-[#6e5844]">
                           {assignedAdvs.length > 0 && visibleEstimate
-                            ? `現在の見立て：${visibleEstimate.label} ／ 締切前ならタグの×や「断る」で返金可`
+                            ? `現在の見立て：${visibleEstimate.label} ／ 締切前なら依頼タグの×や「断る」で返金可`
                             : "冒険者を編成してから開くと購入後の見立て変化を確認できます"}
                         </div>
                       </div>
-                      <button onClick={() => setSupplyOpen(false)} className="w-6 h-6 rounded bg-[#2e231c] text-[#f5ecd7] flex items-center justify-center shrink-0"><Icon name="x" className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => { setSupplyOpen(false); setTonicOpen(false); setTrainingOpen(false); }} className="w-6 h-6 rounded bg-[#2e231c] text-[#f5ecd7] flex items-center justify-center shrink-0"><Icon name="x" className="w-3.5 h-3.5" /></button>
                     </div>
-                    {SUPPLIES.map((s) => {
+                    {ACTIVE_SUPPLIES.map((s) => {
                       const cost = getSupplyCost(s);
                       const isTonic = s.id === "tonic";
+                      const isScout = s.id === "scout";
+                      const isTraining = s.id === "training";
                       const usedUp = isTonic ? tonicRemaining <= 0 : suppliesToday.includes(s.id);
-                      const blockedBySameQuestBuff = isTonic && !hasRecoverableAdv && activeHasTonicBuff;
+                      const blockedBySameQuestBuff = (isTonic && !hasRecoverableAdv && activeHasTonicBuff) || (isScout && activeHasScout);
+                      const noTrainingTarget = isTraining && trainableAdvs.length === 0;
                       const badgeText = usedUp
                         ? "（本日済）"
+                        : noTrainingTarget
+                        ? "（対象なし）"
                         : blockedBySameQuestBuff
-                        ? "（この依頼は補強済）"
+                        ? isScout ? "（この依頼は使用済）" : "（この依頼は補強済）"
                         : isTonic && hasMedbox
                         ? `（残り${tonicRemaining}回）`
+                        : isScout && scoutTagCand
+                        ? `（【${DANGER_TAGS[scoutTagCand]?.label}】を消去）`
                         : "";
                       const preview =
-                        !usedUp && !blockedBySameQuestBuff
+                        !usedUp && !blockedBySameQuestBuff && !noTrainingTarget
                           ? s.id === "gear"
                             ? previewWithSupply("gear")
+                            : isScout
+                            ? previewWithScout()
                             : isTonic && !hasRecoverableAdv
                             ? tonicBuffPreview
                             : null
                           : null;
                       return (
-                        <button key={s.id} disabled={!canBuySupply(s.id) || blockedBySameQuestBuff || gold < cost} onClick={() => buySupply(s)} className={`w-full p-2.5 rounded-xl bg-[#efe3c6] border border-[#c8b89b] disabled:opacity-40 flex items-center justify-between gap-2 text-left ${activeTut?.target === "supply_gear" && s.id === "gear" ? tutGuideRing : ""}`}>
+                        <button key={s.id} disabled={!canBuySupply(s.id) || blockedBySameQuestBuff || noTrainingTarget || gold < cost} onClick={() => buySupply(s)} className={`w-full px-2.5 py-2 rounded-xl bg-[#efe3c6] border border-[#c8b89b] disabled:opacity-40 flex items-center justify-between gap-2 text-left ${activeTut?.target === "supply_gear" && s.id === "gear" ? tutGuideRing : ""}`}>
                           <div className="min-w-0 flex-1">
                             <div className="text-xs font-black">{s.name}{badgeText}</div>
-                            <div className="text-[10px] text-[#5a4232]">{s.desc}</div>
+                            <div className="text-[10px] text-[#5a4232] leading-snug">{s.desc}</div>
                             {preview && (
                               <div className="mt-1 flex items-center gap-1 text-[9px] font-black">
                                 <span className="text-[#6e5844]">購入後の見立て:</span>
@@ -4280,6 +4538,32 @@ function GameApp() {
                         </div>
                       </div>
                     )}
+                    {trainingOpen && (
+                      <div className="p-2 rounded-xl bg-[#2e231c] text-[#f5ecd7]">
+                        <div className="text-[9.5px] font-bold text-[#cbb899] mb-1.5">特訓対象を選択（昇格進捗を即時+2・到達で即昇格 ※取消不可）</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {trainableAdvs.map((a) => {
+                            const need = RANK_UP_NEED[a.rank] || 3;
+                            const curExp = a.rankExp || 0;
+                            const simRes = applyAdvRankUp(a, 2, null);
+                            const promotedEst = previewAfterTrain(a);
+                            return (
+                              <button
+                                key={a.id}
+                                onClick={() => applyTrainingTo(a.id)}
+                                className={`px-2.5 py-1 rounded text-[10px] font-bold ${
+                                  simRes.promoted
+                                    ? "bg-gradient-to-r from-[#b88a3b] to-[#d4a64a] text-[#1d1815] font-black"
+                                    : "bg-[#1e4a50] text-[#f5ecd7]"
+                                }`}
+                              >
+                                {a.name}（{simRes.promoted ? `★${a.rank}→${simRes.toRank} 即昇格${promotedEst ? `・${promotedEst.label}` : ""}` : `${a.rank} ${curExp}→${simRes.rankExp}/${need}`}）
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -4293,7 +4577,7 @@ function GameApp() {
                     <h3 className="font-serif font-black text-base text-[#1e4a50]">内通者告発（現在 {visibleAdvs.length}/6 名）</h3>
                   </div>
                   <div className="mb-2 px-2.5 py-1.5 rounded-xl bg-[#efe3c6] border border-[#c8b89b] text-[9.5px] leading-snug text-[#4a3525] space-y-0.5 shrink-0">
-                    <div><span className="font-black text-[#8e2a2b]">・内通者を放置すると：</span>不審案件へ送った際に工作で<strong>強制大失敗</strong>（負傷・信用-1・本部の目+1／茶菓子や守り手も無効）。</div>
+                    <div><span className="font-black text-[#8e2a2b]">・内通者を放置すると：</span>不審案件へ送った際に工作で<strong>強制大失敗</strong>（負傷・信用-1・本部の目+1）。</div>
                     <div><span className="font-black text-[#1e4a50]">・告発的中：</span>報奨+30G・本部の目-1・A級助っ人加入（<strong>縁持ちの摘発なら特別報奨+30G・余罪資料で証拠+1・信用回復</strong>）。</div>
                     <div><span className="font-black text-[#7a644e]">・冤罪／見送り：</span>無実なら離脱＆信用-1・目+1 ／ 見送りならペナルティなし（内通者は残留）。</div>
                   </div>
