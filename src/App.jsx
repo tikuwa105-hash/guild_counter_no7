@@ -5130,7 +5130,7 @@ function GameApp() {
                   <div className="space-y-1 text-[10.5px]">
                     {[
                       { lv: "0〜1", active: eye <= 1, title: "平穏", desc: "危険手当なし・監視ペナルティなし" },
-                      { lv: "2", active: eye === 2, title: "うっすら監視", desc: "危険手当+15G ／ 未検分不審-15G・失敗賠償+5G" },
+                      { lv: "2", active: eye === 2, title: "監視", desc: "危険手当+15G ／ 未検分不審-15G・失敗賠償+5G" },
                       { lv: "3", active: eye === 3, title: "査察の注視", desc: "危険手当+15G ／ 未検分不審-25G・失敗賠償+10G" },
                       { lv: "4", active: eye === 4, title: "厳戒態勢", desc: "危険手当+30G ／ 不審難度+1・未検分不審-30G＆信用-1・賠償+15G" },
                       { lv: "5", active: eye >= 5, title: "査察介入（最大）", desc: "目4の効果すべて＋翌朝の調査 AP が 3 → 2 に減少" },
