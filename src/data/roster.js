@@ -2,7 +2,7 @@ import { AREAS, DANGER_TAGS, pick, randInt, rankVal } from "./quests";
 
 // 冒険者の昇格順（通常昇格はAまで／A冒険者がSランク依頼突破時のみSへ特別昇格）
 export const ADV_RANK_ORDER = ["E", "D", "C", "B", "A", "S"];
-export const RANK_UP_NEED = { E: 3, D: 4, C: 5, B: 7, A: 0, S: 0 };
+export const RANK_UP_NEED = { E: 2, D: 3, C: 4, B: 5, A: 0, S: 0 };
 
 // 依頼ランク別の必要戦力（硬派査定：E:1 / D:2 / C:3 / B:6 / A:9 / S:12）
 export const QUEST_RANK_TARGETS = { E: 1, D: 2, C: 3, B: 6, A: 9, S: 12 };
@@ -174,13 +174,15 @@ export function applyAdvRankUp(adv, expGain = 0, q = null) {
   if (idx === -1 || idx >= maxPointIdx || expGain <= 0) {
     return { rank: adv.rank, rankExp: 0, fee: adv.fee, promoted: false, isLegendPromotion: false, fromRank: adv.rank, toRank: adv.rank };
   }
-  const need = RANK_UP_NEED[adv.rank] || 3;
+  const need = RANK_UP_NEED[adv.rank] || 2;
   const total = (adv.rankExp || 0) + expGain;
   if (total >= need) {
     const nextRank = ADV_RANK_ORDER[idx + 1];
+    const nextNeed = RANK_UP_NEED[nextRank] || 0;
+    const leftover = nextNeed > 0 ? Math.min(nextNeed - 1, Math.max(0, total - need)) : 0;
     return {
       rank: nextRank,
-      rankExp: 0,
+      rankExp: leftover,
       fee: (adv.fee || 10) + 4,
       promoted: true,
       isLegendPromotion: false,
