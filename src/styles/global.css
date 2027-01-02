@@ -199,24 +199,31 @@ button::before, button::after { content: none !important; }
   transition: none !important;
 }
 .doc-zone-clean {
-  border: 1px solid transparent;
+  border: 1px dashed rgba(122, 92, 58, 0.34);
+  background-color: rgba(46, 35, 28, 0.028);
   outline: none !important;
   box-shadow: none !important;
   transition: background-color 140ms ease, border-color 140ms ease;
 }
-.doc-body-box.doc-zone-idle,
-.doc-body-box.doc-zone-clean {
+.doc-body-box.doc-zone-idle {
   border: 1px solid rgba(46, 35, 28, 0.12);
+  box-shadow: inset 0 1px 2px rgba(46, 35, 28, 0.045);
+}
+.doc-body-box.doc-zone-clean {
+  border: 1px dashed rgba(122, 92, 58, 0.42);
   box-shadow: inset 0 1px 2px rgba(46, 35, 28, 0.045);
 }
 @media (hover: hover) and (pointer: fine) {
   .doc-zone-clean:hover {
-    border-color: rgba(184, 138, 59, 0.5);
-    background-color: rgba(184, 138, 59, 0.08);
+    border-style: solid;
+    border-color: rgba(184, 138, 59, 0.65);
+    background-color: rgba(184, 138, 59, 0.1);
   }
 }
 .doc-zone-clean:active {
-  background-color: rgba(184, 138, 59, 0.14);
+  border-style: solid;
+  border-color: rgba(184, 138, 59, 0.78);
+  background-color: rgba(184, 138, 59, 0.16);
 }
 .doc-zone-clean:focus,
 .doc-zone-clean:focus-visible {
@@ -240,8 +247,13 @@ button::before, button::after { content: none !important; }
   transition: none !important;
 }
 .seal-well-btn .seal-well-ring {
-  stroke: transparent;
+  stroke: rgba(122, 92, 58, 0.34);
+  stroke-dasharray: 3 2;
   transition: stroke 160ms ease;
+}
+.seal-well-btn:disabled .seal-well-ring {
+  stroke: transparent;
+  stroke-dasharray: none;
 }
 @media (hover: hover) and (pointer: fine) {
   .seal-well-btn:hover .seal-well-ring {
