@@ -224,70 +224,68 @@ export const WATCHLIST_ORGS = [
 ];
 
 export const DESK_RELICS = [
-  { id: "magnifier", cat: "検分", name: "拡大鏡", desc: "書類検分を見事に的中させるたび報奨金+10G（1日3回まで）" },
-  { id: "blotter", cat: "検分", name: "吸取紙の控え帳", desc: "書類の直接検分で最初に見誤った1回を無効化（各日1回まで・直接検分を継続可能）" },
-  { id: "inkwell", cat: "監視", name: "予備インク壺", desc: "見送った不審・陽動書類ごとに整理手当+20G" },
-  { id: "sealbox", cat: "監視", name: "真鍮の印箱", desc: "本部の目が2以上の日の不審突破ごとに危険手当+15G" },
-  { id: "audit_mirror", cat: "監視", name: "査察控えの写し", desc: "本部の目3以上の失敗賠償・未検分罰金を10G軽減＆平穏営業時の監視低下が-2になる" },
-  { id: "rulebook", cat: "編成", name: "ギルド規約集", desc: "二人組で送り出した際、連携力で戦力が+1される" },
-  { id: "compass", cat: "編成", name: "単独行の羅針盤", desc: "1名のみで送り出した際、戦力が+1される（単独指定や一匹狼と好相性）" },
-  { id: "rosterbook", cat: "編成", name: "控え名簿", desc: "控え解放代が20G引き（30G）＆控え出身の雇い代-3G。呼び出し時に素性開示＆信頼+1" },
-  { id: "tea_set", cat: "編成", name: "常連の茶器", desc: "信頼2以上の冒険者は雇い代-4G。依頼成功時の信頼上昇がさらに+1される" },
-  { id: "medbox", cat: "経済", name: "応急薬箱", desc: "気付け薬湯が半額（15G）になり、1日に2回まで使える（支給品枠内）" },
-  { id: "ledger_abacus", cat: "経済", name: "真鍮の算盤", desc: "特注装備・口止め茶菓子が各10G引きになり、1日の支給品上限が3回になる" },
-  { id: "contract_clip", cat: "経済", name: "特約留め金", desc: "指定条件付き依頼の条件が最初から開示され、条件達成時の指定手当が+20G増える（計+30G）" },
+  { id: "magnifier", cat: "検分", name: "真鍮の拡大鏡", desc: "直接検分の的中ごとに +10G（1日3回まで）。【調べる◆】の1日上限も +1 回" },
+  { id: "inkwell", cat: "査察", name: "上質なインク壺", desc: "見抜いた不審・陽動の却下／通報／陽動回避で +15G。不審突破時も +15G 上乗せ" },
+  { id: "audit_mirror", cat: "査察", name: "査察控えの写し", desc: "平穏営業で目-2・目3以上の罰金/賠償-10G・通報謝礼 +15G・目4〜5厳戒時の不審難度+1を無効化" },
+  { id: "ledger_abacus", cat: "支給", name: "商会の算盤", desc: "支給品の購入枠が1日4回になり、気付け薬湯以外の支給品がすべて10G引き" },
+  { id: "medbox", cat: "支給", name: "常備の救急箱", desc: "気付け薬湯が半額（15G）＆1日2回まで。薬湯補強を付けた依頼が大成功すると報奨 +15G" },
+  { id: "compass", cat: "編成", name: "古びた羅針盤", desc: "単独派遣で戦力 +1。単独派遣で大成功すると報奨 +15G" },
+  { id: "rulebook", cat: "編成", name: "連携の規約書", desc: "二人組派遣で連携 +1。二人組で大成功すると報奨 +10G" },
+  { id: "contract_clip", cat: "業務", name: "真鍮の契約クリップ", desc: "指定条件を未検分から表示＆指定手当 +30G。指定条件を達成して成功すると参加者の昇格進捗 +1" },
 ];
 
 export const SUPPLIES = [
-  { id: "tonic", name: "気付け薬湯", baseCost: 20, float: "+薬湯補強", desc: "負傷・疲労の常連1名を全快＋信頼+1 ／ またはこの依頼に戦力+1＆疲労無効" },
-  { id: "gear", name: "特注装備", baseCost: 25, float: "+特注装備(戦力+2)", desc: "この依頼の戦力を +2 底上げする（格上突破・大成功狙い）" },
-  { id: "treat", name: "極上の差し入れ", baseCost: 30, float: "+差し入れ(育成▲)", desc: "この依頼を成功すると参加者全員の信頼 +2・昇格進捗 +1" },
-  { id: "scout", name: "先遣の案内状", baseCost: 35, float: "+先遣案内", desc: "AP0でこの依頼の開示済み危険タグを1つ消去（対象タグがなければ戦力 +1）" },
-  { id: "training", name: "実務特訓の推薦状", baseCost: 50, float: "+実務特訓", desc: "常連1名（A未満）の昇格進捗を即時 +2（必要値到達でその場で昇格）" },
+  { id: "tonic", name: "気付け薬湯", baseCost: 30, float: "+薬湯補強", desc: "負傷・疲労の常連1名を全快＋信頼+1 ／ またはこの依頼に戦力+1＆疲労無効" },
+  { id: "inquiry", name: "身元照会状", baseCost: 35, float: "+身元照会", desc: "AP0で常連1名が「潔白か内通か」のみ即時確認（特性・信頼・疲労は変化しない）" },
+  { id: "gear", name: "特注装備", baseCost: 40, float: "+特注装備(戦力+2)", desc: "この依頼の戦力を +2 底上げする（格上突破・大成功狙い）" },
+  { id: "treat", name: "極上の差し入れ", baseCost: 40, float: "+差し入れ(育成▲)", desc: "この依頼を成功すると参加者全員の信頼 +2・昇格進捗 +1" },
+  { id: "scout", name: "先遣の案内状", baseCost: 45, float: "+先遣案内", desc: "AP0でこの依頼の開示済み危険タグを1つ消去（対象タグがなければ戦力 +1）" },
 ];
 
 export const ASSESSMENT_RANKS = [
   {
-    rank: 1, roman: "I", name: "標準査定", stamps: 4, startGold: 115, upkeep: 30, upkeepStep: 8,
-    startEye: 0, moleCount: 1, reqChance: 0.35,
+    rank: 1, roman: "I", name: "標準査定", stamps: 4, startGold: 115, upkeep: 30, upkeepStep: 10, lateUpkeepStep: 25,
+    startEye: 0, moleCount: 1, investigateCap: null, reqChance: 0.35,
     shady: 0.34, extraTag: 0.18, baitScale: 0.5, mismatchChance: 0.2, contraCleanBonus: 0.34, maxShadyCap: 2,
-    desc: "信用4・不審最大2件でサクサク進められる入門査定。検分・育成・支給品の気持ちよさを掴め。",
+    desc: "信用4・不審最大2件・調べる無制限でサクサク進められる入門査定。検分・育成・支給品の気持ちよさを掴め。",
   },
   {
-    rank: 2, roman: "II", name: "実務査定", stamps: 4, startGold: 110, upkeep: 40, upkeepStep: 12,
-    startEye: 0, moleCount: 1, reqChance: 0.48,
+    rank: 2, roman: "II", name: "実務査定", stamps: 4, startGold: 110, upkeep: 40, upkeepStep: 14, lateUpkeepStep: 30,
+    startEye: 0, moleCount: 1, investigateCap: null, reqChance: 0.48,
     shady: 0.46, extraTag: 0.3, baitScale: 0.65, mismatchChance: 0.3, contraCleanBonus: 0.2, maxShadyCap: 3,
-    desc: "不審最大3件・納付金も着実に増加。査察通報と却下の見極めが効いてくる実務査定。",
+    desc: "不審最大3件・後半に高難度依頼と納付金が増加。査察通報と陽動対応の見極めが効く実務査定。",
   },
   {
-    rank: 3, roman: "III", name: "厳格査定", stamps: 4, startGold: 105, upkeep: 50, upkeepStep: 17,
-    startEye: 0, moleCount: 1, reqChance: 0.6,
+    rank: 3, roman: "III", name: "厳格査定", stamps: 4, startGold: 105, upkeep: 50, upkeepStep: 18, lateUpkeepStep: 35,
+    startEye: 0, moleCount: 1, investigateCap: 2, reqChance: 0.6,
     shady: 0.56, extraTag: 0.44, baitScale: 0.76, mismatchChance: 0.4, contraCleanBonus: 0.1, maxShadyCap: 3,
-    desc: "最終案件が規格外Sへ昇格＆複合危険タグも増加。信用4の猶予を活かし、昇格と支給品でしっかり稼ぎ切れ。",
+    desc: "ここから調べる1日2回制限＆最終案件が規格外Sへ昇格。自分の目と支給品でしっかり稼ぎ切れ。",
   },
   {
-    rank: 4, roman: "IV", name: "特務査定", stamps: 3, startGold: 100, upkeep: 60, upkeepStep: 22,
-    startEye: 1, moleCount: 1, reqChance: 0.72,
+    rank: 4, roman: "IV", name: "特務査定", stamps: 3, startGold: 100, upkeep: 60, upkeepStep: 22, lateUpkeepStep: 40,
+    startEye: 1, moleCount: 1, investigateCap: 2, reqChance: 0.72,
     shady: 0.68, extraTag: 0.58, baitScale: 0.85, mismatchChance: 0.5, contraCleanBonus: 0.04, maxShadyCap: 3,
-    desc: "信用3・本部の目1開始・後半に重くなる納付金の上級査定。3件フル稼働と監視管理の両立が生命線。",
+    desc: "信用3・本部の目1開始・調べる1日2回の上級査定。3件フル稼働と監視管理の両立が生命線。",
   },
   {
-    rank: 5, roman: "V", name: "筆頭査定", stamps: 3, startGold: 100, upkeep: 65, upkeepStep: 30,
-    startEye: 2, moleCount: 2, reqChance: 0.84,
+    rank: 5, roman: "V", name: "筆頭査定", stamps: 3, startGold: 100, upkeep: 65, upkeepStep: 26, lateUpkeepStep: 45,
+    startEye: 2, moleCount: 2, investigateCap: 2, reqChance: 0.84,
     shady: 0.8, extraTag: 0.72, baitScale: 0.92, mismatchChance: 0.6, contraCleanBonus: 0, maxShadyCap: 4,
-    desc: "最高難度。本部の目2開始・内通者2名潜伏・後半に急騰する重納付を突破し筆頭結末を掴め。",
+    desc: "最高難度。本部の目2開始・内通者2名潜伏・調べる1日2回・後半急騰の重納付を突破し筆頭結末を掴め。",
   },
 ];
 
 export function getDailyUpkeep(day, modeId, rankCfg) {
   const op = modeId !== "main" ? SPECIAL_OPS.find((s) => s.id === modeId) : null;
   const base = op?.upkeep ?? rankCfg?.upkeep ?? 30;
-  const step = op?.upkeepStep ?? rankCfg?.upkeepStep ?? 8;
-  return base + Math.max(0, (day || 1) - 1) * step;
+  const step = op?.upkeepStep ?? rankCfg?.upkeepStep ?? 10;
+  const lateStep = op?.lateUpkeepStep ?? rankCfg?.lateUpkeepStep ?? 0;
+  const d = day || 1;
+  return base + Math.max(0, d - 1) * step + Math.max(0, d - 4) * lateStep;
 }
 
 export const SPECIAL_OPS = [
-  { id: "prequel", title: "外伝：消された名簿", days: 7, stamps: 3, startGold: 105, upkeep: 40, upkeepStep: 10, startEye: 0, goalText: "証拠 3件以上", moleCount: 1, badge: "7日間・セドリック", desc: "二年前の北坑道事故。クロエと元相棒セドリックが追った名簿の闇を辿り、7日間で証拠3件以上を集める。" },
+  { id: "prequel", title: "外伝：消された名簿", days: 7, stamps: 3, startGold: 105, upkeep: 40, upkeepStep: 12, lateUpkeepStep: 20, startEye: 0, goalText: "証拠 3件以上", moleCount: 1, badge: "7日間・セドリック", desc: "二年前の北坑道事故。クロエと元相棒セドリックが追った名簿の闇を辿り、7日間で証拠3件以上を集める。" },
 {
     id: "first_window",
     locked: true,
@@ -1624,31 +1622,34 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
     return chosen;
   };
 
-  // 日別の4枠ランク配分を事前設計（後半でもB以上は最大2件・D〜Cを最低2件保証し、断り続けるストレスを防止）
-  const highAssessment = (rankCfg.rank || 1) >= 4;
+  // 日別の4枠ランク配分を事前設計（後半はしっかり歯ごたえを出つつ、4件全B+の詰みだけは回避）
+  const rankLv = rankCfg.rank || 1;
+  const highAssessment = rankLv >= 4;
+  const midPlusAssessment = rankLv >= 3;
   const allowRandomS = day >= 6;
   const isHeavyRank = (r) => r === "B" || r === "A" || r === "S";
+  const isLightRank = (r) => r === "E" || r === "D" || r === "C";
   const slotRanks = [null, null, null, null];
 
   // 1. 目玉枠（slot 2）：最終案件 / 陽動 / 通常高難度
   if (modeId === "prequel" && day === 7) {
     slotRanks[2] = "A";
   } else if (modeId === "main" && day === 7) {
-    slotRanks[2] = (rankCfg.rank || 1) >= 3 ? "S" : "A";
+    slotRanks[2] = rankLv >= 3 ? "S" : "A";
   } else if (spawnBait) {
     slotRanks[2] = day <= 2
       ? pick(["C", "B"])
       : allowRandomS
       ? pick(["B", "A", "S"])
-      : pick(["B", "C", "A"]);
+      : pick(["B", "A"]);
   } else if (day <= 2) {
     slotRanks[2] = "C";
   } else if (day <= 4) {
     slotRanks[2] = "B";
   } else if (day === 5) {
-    slotRanks[2] = Math.random() < (highAssessment ? 0.6 : 0.4) ? "A" : "B";
+    slotRanks[2] = Math.random() < (highAssessment ? 0.75 : midPlusAssessment ? 0.55 : 0.45) ? "A" : "B";
   } else {
-    slotRanks[2] = Math.random() < (highAssessment ? 0.45 : 0.3) ? "S" : "A";
+    slotRanks[2] = Math.random() < (highAssessment ? 0.5 : 0.35) ? "S" : "A";
   }
 
   // 2. レア枠（slot 3）が確定している場合はそのランクを尊重
@@ -1659,46 +1660,60 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
   // 3. 残りの通常枠（slot 0, 1, および非レア時の slot 3）をバランス配分
   const openSlots = [0, 1, 3].filter((s) => slotRanks[s] === null);
   const heavyAlready = [slotRanks[2], slotRanks[3]].filter(isHeavyRank).length;
+  const hasLightRare = isLightRank(slotRanks[3]);
 
   if (day <= 2) {
     openSlots.forEach((s) => {
       slotRanks[s] = pick(["E", "D"]);
     });
   } else if (day <= 4) {
-    // 3〜4日目：D〜C中心（B以上は最大2件まで。4日目の高査定でまだ1件以下なら1枠だけB可）
+    // 3〜4日目：3日目はD〜C中心、4日目はC主体＋査定に応じてBをもう1枠追加可
     const shuffledOpen = [...openSlots].sort(() => Math.random() - 0.5);
     shuffledOpen.forEach((s, idx) => {
-      if (idx === 0 && day === 4 && heavyAlready < 2 && Math.random() < (highAssessment ? 0.35 : 0.15)) {
+      if (idx === 0 && day === 4 && heavyAlready < 2 && Math.random() < (highAssessment ? 0.55 : midPlusAssessment ? 0.35 : 0.2)) {
         slotRanks[s] = "B";
       } else {
-        slotRanks[s] = pick(["D", "C"]);
+        slotRanks[s] = day === 4 && Math.random() < 0.7 ? "C" : pick(["D", "C"]);
+      }
+    });
+  } else if (day === 5) {
+    // 5日目：査定I〜IIIはB以上最大2件・C最低2件、査定IV〜VはB以上最大3件・C最低1件
+    const shuffledOpen = [...openSlots].sort(() => Math.random() - 0.5);
+    const maxHeavy = highAssessment ? 3 : 2;
+    const minLight = 4 - maxHeavy;
+    const needLight = Math.max(0, minLight - (hasLightRare ? 1 : 0));
+    const maxExtraHeavy = Math.min(Math.max(0, maxHeavy - heavyAlready), Math.max(0, shuffledOpen.length - needLight));
+    let addedHeavy = 0;
+
+    shuffledOpen.forEach((s) => {
+      if (addedHeavy < maxExtraHeavy && Math.random() < (addedHeavy === 0 ? 0.85 : 0.55)) {
+        slotRanks[s] = highAssessment && Math.random() < 0.2 ? "A" : "B";
+        addedHeavy += 1;
+      } else {
+        slotRanks[s] = rankLv <= 2 && Math.random() < 0.2 ? "D" : "C";
       }
     });
   } else {
-    // 5〜7日目：最低2枠は必ずD〜C（単独・中堅育成で消化可能）、B以上は1日合計最大2件まで
+    // 6〜7日目：通常枠からDを撤去し、Cを最低1枠（査定Iは2枠）保証しつつB/A/Sを最大3件まで並べる
     const shuffledOpen = [...openSlots].sort(() => Math.random() - 0.5);
-    let heavyCount = heavyAlready;
-    const heavySlotsLeft = Math.max(0, 2 - heavyCount);
-    const maxExtraHeavy = Math.min(heavySlotsLeft, Math.max(0, shuffledOpen.length - 2));
+    const maxHeavy = rankLv >= 2 ? 3 : 2;
+    const minLight = rankLv >= 2 ? 1 : 2;
+    const needLight = Math.max(0, minLight - (hasLightRare ? 1 : 0));
+    const maxExtraHeavy = Math.min(Math.max(0, maxHeavy - heavyAlready), Math.max(0, shuffledOpen.length - needLight));
     let addedHeavy = 0;
 
-    shuffledOpen.forEach((s, idx) => {
+    shuffledOpen.forEach((s) => {
       if (addedHeavy < maxExtraHeavy) {
-        const wantHeavyProb = day === 5 ? (highAssessment ? 0.65 : 0.5) : (highAssessment ? 0.85 : 0.7);
+        const wantHeavyProb = (heavyAlready + addedHeavy < 2)
+          ? 0.9
+          : (highAssessment ? 0.75 : midPlusAssessment ? 0.55 : 0.35);
         if (Math.random() < wantHeavyProb) {
-          slotRanks[s] = day >= 6 && Math.random() < (highAssessment ? 0.22 : 0.1) ? "A" : "B";
+          slotRanks[s] = Math.random() < (highAssessment ? 0.3 : midPlusAssessment ? 0.18 : 0.1) ? "A" : "B";
           addedHeavy += 1;
-          heavyCount += 1;
           return;
         }
       }
-      // 軽中量級枠（C主体＋Dを適度に混ぜてローテ＆単独処理しやすくする）
-      const dChance = day === 5 ? 0.42 : (highAssessment ? 0.28 : 0.38);
-      slotRanks[s] = idx === shuffledOpen.length - 1 && Math.random() < dChance
-        ? "D"
-        : Math.random() < dChance * 0.7
-        ? "D"
-        : "C";
+      slotRanks[s] = "C";
     });
   }
 
