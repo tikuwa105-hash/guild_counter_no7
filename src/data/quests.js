@@ -236,10 +236,10 @@ export const DESK_RELICS = [
 
 export const SUPPLIES = [
   { id: "tonic", name: "気付け薬湯", baseCost: 30, float: "+薬湯補強", desc: "負傷・疲労の常連1名を全快＋信頼+1 ／ またはこの依頼に戦力+1＆疲労無効" },
-  { id: "inquiry", name: "身元照会状", baseCost: 35, float: "+身元照会", desc: "AP0で常連1名が「潔白か内通か」のみ即時確認（特性・信頼・疲労は変化しない）" },
+  { id: "inquiry", name: "身元照会状", baseCost: 35, float: "+身元照会", desc: "常連1名が「潔白か内通か」のみ即時確認（特性・信頼・疲労は変化しない）" },
   { id: "gear", name: "特注装備", baseCost: 40, float: "+特注装備(戦力+2)", desc: "この依頼の戦力を +2 底上げする（格上突破・大成功狙い）" },
   { id: "treat", name: "極上の差し入れ", baseCost: 40, float: "+差し入れ(育成▲)", desc: "この依頼を成功すると参加者全員の信頼 +2・昇格進捗 +1" },
-  { id: "scout", name: "先遣の案内状", baseCost: 45, float: "+先遣案内", desc: "AP0でこの依頼の開示済み危険タグを1つ消去（対象タグがなければ戦力 +1）" },
+  { id: "scout", name: "先遣の案内状", baseCost: 45, float: "+先遣案内", desc: "開示済み危険タグを1つ消去（対象がなければ戦力 +1）" },
 ];
 
 export const ASSESSMENT_RANKS = [
@@ -1626,22 +1626,17 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
   const rankLv = rankCfg.rank || 1;
   const highAssessment = rankLv >= 4;
   const midPlusAssessment = rankLv >= 3;
-  const allowRandomS = day >= 6;
   const isHeavyRank = (r) => r === "B" || r === "A" || r === "S";
   const isLightRank = (r) => r === "E" || r === "D" || r === "C";
   const slotRanks = [null, null, null, null];
 
-  // 1. 目玉枠（slot 2）：最終案件 / 陽動 / 通常高難度
+  // 1. 目玉枠（slot 2）：最終案件 / 陽動 / 通常高難度（※Sランクはレア枠と査定III〜Vの最終案件のみ）
   if (modeId === "prequel" && day === 7) {
     slotRanks[2] = "A";
   } else if (modeId === "main" && day === 7) {
     slotRanks[2] = rankLv >= 3 ? "S" : "A";
   } else if (spawnBait) {
-    slotRanks[2] = day <= 2
-      ? pick(["C", "B"])
-      : allowRandomS
-      ? pick(["B", "A", "S"])
-      : pick(["B", "A"]);
+    slotRanks[2] = day <= 2 ? pick(["C", "B"]) : pick(["B", "A"]);
   } else if (day <= 2) {
     slotRanks[2] = "C";
   } else if (day <= 4) {
@@ -1649,7 +1644,7 @@ export function generateDayQuests(day, modeId, rankCfg, currentEye, ctxMeta = {}
   } else if (day === 5) {
     slotRanks[2] = Math.random() < (highAssessment ? 0.75 : midPlusAssessment ? 0.55 : 0.45) ? "A" : "B";
   } else {
-    slotRanks[2] = Math.random() < (highAssessment ? 0.5 : 0.35) ? "S" : "A";
+    slotRanks[2] = "A";
   }
 
   // 2. レア枠（slot 3）が確定している場合はそのランクを尊重
