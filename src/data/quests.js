@@ -285,7 +285,7 @@ export function getDailyUpkeep(day, modeId, rankCfg) {
 }
 
 export const SPECIAL_OPS = [
-  { id: "prequel", title: "外伝：消された名簿", days: 7, stamps: 3, startGold: 105, upkeep: 40, upkeepStep: 12, lateUpkeepStep: 20, startEye: 0, goalText: "証拠 3件以上", moleCount: 1, badge: "7日間・セドリック", desc: "二年前の北坑道事故。クロエと元相棒セドリックが追った名簿の闇を辿り、7日間で証拠3件以上を集める。" },
+  { id: "prequel", title: "外伝：消された名簿", days: 7, stamps: 3, startGold: 105, upkeep: 40, upkeepStep: 12, lateUpkeepStep: 20, startEye: 0, goalText: "証拠5件以上＆最終案件突破", moleCount: 1, badge: "7日間・セドリック", desc: "二年前の北坑道事故。クロエと元相棒セドリックが追った名簿の闇を辿り、証拠5件以上と7日目最終案件（名簿回収）の突破を目指す。" },
 {
     id: "first_window",
     locked: true,
