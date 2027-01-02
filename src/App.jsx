@@ -2855,8 +2855,9 @@ function GameApp() {
       if (reqVisible && q.dispatchReq && !checkDispatchRequirement(q.dispatchReq, advs).ok) {
         warns.push(`${qLabel} 指定条件（${q.dispatchReq.shortLabel}）に違反しています（契約破棄で失敗）`);
       }
+      const isRevealedTrapBait = Boolean(q.isBait && q.baitRevealed && q.baitType !== "boost");
       const isShadyKnown = Boolean(q.shadyRevealed || q.baitRevealed);
-      if (isShadyKnown && q.isShady && advs.some((a) => a.moleStatus === "confirmed")) {
+      if (!isRevealedTrapBait && isShadyKnown && q.isShady && advs.some((a) => a.moleStatus === "confirmed")) {
         warns.push(`${qLabel} 内通確定メンバーを不審案件に編成しています（強制大失敗）`);
       }
       if (q.isBait && q.baitRevealed && q.baitType !== "boost" && advs.some((a) => a.rank === "B" || a.rank === "A" || a.rank === "S")) {
@@ -4602,8 +4603,15 @@ function GameApp() {
 
                   {visibleEstimate && (() => {
                     const isCollusion = visibleEstimate.tier === "collusion";
+                    const isBaitCounter = visibleEstimate.tier === "bait_counter";
+                    const isBaitWaste = visibleEstimate.tier === "bait_waste";
+                    const isSpecialTier = isCollusion || isBaitCounter || isBaitWaste;
                     const fillCls = isCollusion
                       ? "bg-[#8e2a2b]"
+                      : isBaitCounter
+                      ? "bg-gradient-to-r from-[#1e4a50] via-[#14b8a6] to-[#d4a64a]"
+                      : isBaitWaste
+                      ? "bg-gradient-to-r from-[#78532a] to-[#b88a3b]"
                       : visibleEstimate.tier === "easy"
                       ? "bg-gradient-to-r from-[#1e4a50] via-[#256d49] to-[#d4a64a]"
                       : visibleEstimate.tier === "solid"
@@ -4621,6 +4629,7 @@ function GameApp() {
                       `主力${bd.mainR}`,
                       bd.partnerBonus > 0 ? `相方+${bd.partnerBonus}` : null,
                       bd.passiveBonus > 0 ? `補正+${bd.passiveBonus}${bd.passiveCapped ? "(上限)" : ""}` : null,
+                      bd.soloFloorApplied ? `単独水準維持+${bd.soloFloorDiff}` : null,
                       bd.supplyBonus > 0 ? `支給+${bd.supplyBonus}` : null,
                     ].filter(Boolean) : [];
                     const targetSubParts = bd ? [
@@ -4674,7 +4683,7 @@ function GameApp() {
                               className={`h-full rounded-full transition-all duration-200 ${fillCls}`}
                               style={{ width: `${visibleEstimate.gaugePct}%` }}
                             />
-                            {!isCollusion && (
+                            {!isSpecialTier && (
                               <>
                                 <span
                                   aria-hidden="true"
@@ -4692,6 +4701,10 @@ function GameApp() {
                           <div className="flex text-[7.5px] font-black leading-none select-none">
                             {isCollusion ? (
                               <span className="w-full text-center text-[#8e2a2b]">内通者の工作により強制失敗</span>
+                            ) : isBaitCounter ? (
+                              <span className="w-full text-center text-[#1e4a50]">E・D・Cで陽動を逆手に確定成功（戦力・対策不問／昇格大幅UP・疲労なし）</span>
+                            ) : isBaitWaste ? (
+                              <span className="w-full text-center text-[#78532a]">主力（B以上）を足止めされる（完遂・疲労・本部の目▲）</span>
                             ) : (
                               <>
                                 <span
@@ -4718,18 +4731,30 @@ function GameApp() {
                         </div>
                         {estimateDetailOpen && bd && (
                           <div className="pt-1 border-t border-[#2e231c]/15 text-[8.5px] leading-snug text-[#4a3525] space-y-0.5">
-                            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-bold">
-                              <span>戦力 <strong className="text-[#1e4a50]">{bd.totalPower}</strong>（{powerSubParts.join("・")}） ／ 必要 <strong className="text-[#8e2a2b]">{bd.targetPower}</strong>（{targetSubParts.join("・")}）</span>
-                              <span className={`font-black ${isCollusion || visibleEstimate.margin < 0 ? "text-[#8e2a2b]" : visibleEstimate.margin >= 2 ? "text-[#1e4a50]" : "text-[#5c3a0e]"}`}>{deltaGuide}</span>
-                            </div>
-                            {(bd.passiveParts.length > 0 || bd.supplyParts.length > 0 || bd.tiredNames.length > 0) && (
-                              <div className="text-[8px] text-[#6e5844]">
-                                {[
-                                  bd.passiveParts.length > 0 ? `補正内訳：${bd.passiveParts.join("／")}${bd.passiveCapped ? "（※上限+3）" : ""}` : null,
-                                  bd.supplyParts.length > 0 ? `支給：${bd.supplyParts.join("／")}` : null,
-                                  bd.tiredNames.length > 0 ? `疲労-1：${bd.tiredNames.join("・")}` : null,
-                                ].filter(Boolean).join(" ｜ ")}
+                            {isBaitCounter ? (
+                              <div className="font-bold text-[#1e4a50]">
+                                陽動回避（確定）：E・D・Cのみで挑めば戦力や危険タグに関わらず成功し、逆手報奨・昇格大幅UP(+2)・疲労なし・証拠を獲得できます。
                               </div>
+                            ) : isBaitWaste ? (
+                              <div className="font-bold text-[#78532a]">
+                                骨折り損：B以上の主力が含まれるため依頼自体は完遂しますが、低額報酬・疲労・本部の目+1になります（E・D・Cのみに替えるか却下・通報が有効）。
+                              </div>
+                            ) : (
+                              <>
+                                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-bold">
+                                  <span>戦力 <strong className="text-[#1e4a50]">{bd.totalPower}</strong>（{powerSubParts.join("・")}） ／ 必要 <strong className="text-[#8e2a2b]">{bd.targetPower}</strong>（{targetSubParts.join("・")}）</span>
+                                  <span className={`font-black ${isCollusion || visibleEstimate.margin < 0 ? "text-[#8e2a2b]" : visibleEstimate.margin >= 2 ? "text-[#1e4a50]" : "text-[#5c3a0e]"}`}>{deltaGuide}</span>
+                                </div>
+                                {(bd.passiveParts.length > 0 || bd.supplyParts.length > 0 || bd.tiredNames.length > 0) && (
+                                  <div className="text-[8px] text-[#6e5844]">
+                                    {[
+                                      bd.passiveParts.length > 0 ? `補正内訳：${bd.passiveParts.join("／")}${bd.passiveCapped ? "（※上限+3）" : ""}` : null,
+                                      bd.supplyParts.length > 0 ? `支給：${bd.supplyParts.join("／")}` : null,
+                                      bd.tiredNames.length > 0 ? `疲労-1：${bd.tiredNames.join("・")}` : null,
+                                    ].filter(Boolean).join(" ｜ ")}
+                                  </div>
+                                )}
+                              </>
                             )}
                           </div>
                         )}
@@ -5034,8 +5059,9 @@ function GameApp() {
               const scoutTagCand = activeQuest && !activeHasScout
                 ? pickRemovableTag(activeQuest, assignedAdvs, visibleAdvs, quests, selIdx)
                 : null;
+              const isTrapBaitEstimate = visibleEstimate?.tier === "bait_counter" || visibleEstimate?.tier === "bait_waste";
               const previewWithSupply = (supplyKey) => {
-                if (!activeQuest || assignedAdvs.length === 0 || !visibleEstimate) return null;
+                if (!activeQuest || assignedAdvs.length === 0 || !visibleEstimate || isTrapBaitEstimate) return null;
                 if ((activeQuest.supplies || []).includes(supplyKey)) return null;
                 const nextEst = estimatePartyVisible(
                   { ...activeQuest, supplies: [...(activeQuest.supplies || []), supplyKey] },
@@ -5051,7 +5077,7 @@ function GameApp() {
                 };
               };
               const previewWithScout = () => {
-                if (!activeQuest || activeHasScout || assignedAdvs.length === 0 || !visibleEstimate) return null;
+                if (!activeQuest || activeHasScout || assignedAdvs.length === 0 || !visibleEstimate || isTrapBaitEstimate) return null;
                 const simQuest = scoutTagCand
                   ? { ...activeQuest, scoutTag: scoutTagCand }
                   : { ...activeQuest, supplies: [...(activeQuest.supplies || []), "scout_buff"] };
@@ -5064,7 +5090,7 @@ function GameApp() {
                 };
               };
               const previewAfterHeal = (advId) => {
-                if (!activeQuest || assignedAdvs.length === 0 || !visibleEstimate) return null;
+                if (!activeQuest || assignedAdvs.length === 0 || !visibleEstimate || isTrapBaitEstimate) return null;
                 if (!assignedAdvs.some((a) => a.id === advId)) return null;
                 const healedAdvs = assignedAdvs.map((a) => (a.id === advId ? { ...a, status: "fresh" } : a));
                 const nextEst = estimatePartyVisible(activeQuest, healedAdvs, relics, eye);
