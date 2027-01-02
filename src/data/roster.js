@@ -1337,20 +1337,26 @@ export function evaluateParty(q, advs, relics, eye = 0) {
   const gear = q.supplies.includes("gear") ? 2 : 0;
   const tonic = q.supplies.includes("tonic_buff") ? 1 : 0;
   const scoutBuff = q.supplies.includes("scout_buff") ? 1 : 0;
+  const isShadyKnown = Boolean(q.shadyRevealed || q.baitRevealed);
+  // 偽造・不審が混じる案件は常時難度+1、目4〜5の厳戒態勢下ではさらに+1（計+2／写しで厳戒分+1のみ無効化）
+  const shadyPressure = q.isShady ? 1 : 0;
   const eyePressure = eye >= 4 && q.isShady && !relics.includes("audit_mirror") ? 1 : 0;
   const hiddenRankUp = Boolean(
     q.isBait && q.baitType === "boost" && !q.baitRevealed && rankVal(qRankEff) > rankVal(q.rank)
   );
-  const hiddenEyePressure = Boolean(eyePressure > 0 && !q.shadyRevealed && !q.baitRevealed);
+  const hiddenShadyPressure = Boolean(shadyPressure > 0 && !isShadyKnown);
+  const hiddenEyePressure = Boolean(eyePressure > 0 && !isShadyKnown);
   const passiveBonus = Math.min(MAX_PASSIVE_BONUS, synergy + bonus);
   const V = mainR + partnerBonus + passiveBonus + gear + tonic + scoutBuff;
-  const T = questRankTarget(qRankEff) + effectiveUnhandledCount * 2 + pen + eyePressure;
+  const T = questRankTarget(qRankEff) + effectiveUnhandledCount * 2 + pen + shadyPressure + eyePressure;
   const margin = collusion ? -9 : V - T;
 
   return {
     margin,
     upsetChance: collusion ? 0 : calcPartyUpsetChance(margin, advs, q),
     hasTrust5,
+    shadyPressure,
+    hiddenShadyPressure,
     eyePressure,
     hiddenEyePressure,
     hiddenRankUp,
@@ -1398,14 +1404,25 @@ export function formatFailureReason(q, ev) {
       .join("・");
     if (lbls) reasons.push(`【${lbls}】への対策不足`);
   }
-  if (ev.hiddenEyePressure) {
-    reasons.push("未検分の不審案件に厳戒態勢（難度+1）が重複");
-  } else if (ev.eyePressure) {
-    reasons.push("厳戒態勢（不審難度+1）の圧力");
+  if (ev.hiddenShadyPressure) {
+    if (ev.hiddenEyePressure) {
+      reasons.push("未検分の偽造・不審（難度+1）と厳戒態勢（さらに+1・計+2）の見落とし");
+    } else {
+      reasons.push("未検分の偽造・不審（難度+1）の見落とし");
+    }
+  } else if (ev.shadyPressure) {
+    if (ev.eyePressure) {
+      reasons.push("不審案件の難度+1と厳戒態勢+1（計+2）");
+    } else {
+      reasons.push("不審案件の難度+1");
+    }
   }
 
+  const missedForgerySuffix =
+    ev.hiddenShadyPressure && q?.shadyMemo ? `（見落とした不備：${q.shadyMemo}）` : "";
+
   if (reasons.length > 0) {
-    return `${prefix}敗因：${reasons.join("／")}により押し切れず撤退した。`;
+    return `${prefix}敗因：${reasons.join("／")}により押し切れず撤退した。${missedForgerySuffix}`;
   }
   if (ev.tiredPenaltyNames && ev.tiredPenaltyNames.length > 0) {
     return `${prefix}敗因：${ev.tiredPenaltyNames.join("・")}の疲労による戦力低下が響き、必要戦力に届かず撤退した。`;
@@ -1472,11 +1489,13 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
   const gear = (q.supplies || []).includes("gear") ? 2 : 0;
   const tonic = (q.supplies || []).includes("tonic_buff") ? 1 : 0;
   const scoutBuff = (q.supplies || []).includes("scout_buff") ? 1 : 0;
-  const eyePressure = eye >= 4 && (q.shadyRevealed || q.baitRevealed) && !relics.includes("audit_mirror") ? 1 : 0;
+  const isShadyKnown = Boolean(q.shadyRevealed || q.baitRevealed);
+  const shadyPressure = isShadyKnown && q.isShady ? 1 : 0;
+  const eyePressure = eye >= 4 && isShadyKnown && q.isShady && !relics.includes("audit_mirror") ? 1 : 0;
 
   const passiveBonus = Math.min(MAX_PASSIVE_BONUS, synergy + bonus);
   const V = mainR + partnerBonus + passiveBonus + gear + tonic + scoutBuff;
-  const T = questRankTarget(shownRank) + unhandled.length * 2 + pen + eyePressure;
+  const T = questRankTarget(shownRank) + unhandled.length * 2 + pen + shadyPressure + eyePressure;
   const margin = V - T;
   const upsetChance = calcPartyUpsetChance(margin, advs, q);
   const hasUnknowns = !q.inspected || advs.some((a) => !a.traitRevealed || a.moleStatus === "unknown" || a.moleStatus === "suspect");
