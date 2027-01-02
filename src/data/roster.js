@@ -81,7 +81,6 @@ export function calcAdvFeeBreakdown(adv, quest = null, partyAdvs = [], relics = 
   const baseFee = adv.fee || 0;
   let f = baseFee;
   const parts = [];
-  const hasTeaSet = Array.isArray(relics) && relics.includes("tea_set");
 
   if (adv.hidden === "thrifty" && (!visibleOnly || adv.traitRevealed)) {
     f = Math.max(3, f - 6);
@@ -106,11 +105,6 @@ export function calcAdvFeeBreakdown(adv, quest = null, partyAdvs = [], relics = 
   if (trustDisc > 0) {
     f = Math.max(3, f - trustDisc);
     parts.push(`信頼-${trustDisc}G`);
-  }
-
-  if (hasTeaSet && (adv.trust || 0) >= 3) {
-    f = Math.max(3, f - 3);
-    parts.push("茶器-3G");
   }
 
   return {
