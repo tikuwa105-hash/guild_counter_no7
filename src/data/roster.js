@@ -1347,7 +1347,26 @@ export function evaluateParty(q, advs, relics, eye = 0) {
   const hiddenShadyPressure = Boolean(shadyPressure > 0 && !isShadyKnown);
   const hiddenEyePressure = Boolean(eyePressure > 0 && !isShadyKnown);
   const passiveBonus = Math.min(MAX_PASSIVE_BONUS, synergy + bonus);
-  const V = mainR + partnerBonus + passiveBonus + gear + tonic + scoutBuff;
+  const rawBaseV = mainR + partnerBonus + passiveBonus;
+
+  // 二人編成で単独時（一匹狼・古びた羅針盤など）より戦力が下がらないよう下限保証
+  let maxSoloBaseV = rawBaseV;
+  if (advs.length >= 2) {
+    advs.forEach((a, idx) => {
+      let soloB = relics.includes("compass") ? 1 : 0;
+      if ((a.trust || 0) >= 5) soloB += 1;
+      if (a.hidden === "hidden_ace" && qRankV > rankVal(a.rank)) soloB += 2;
+      if (a.hidden === "late_bloom") {
+        if ((a.trust || 0) >= 5) soloB += 2;
+        else if ((a.trust || 0) >= 3) soloB += 1;
+      }
+      if (a.hidden === "lone_wolf") soloB += 1;
+      if (a.hidden === "perfectionist" && q.inspected) soloB += 1;
+      const soloV = effRanks[idx] + Math.min(MAX_PASSIVE_BONUS, soloB);
+      if (soloV > maxSoloBaseV) maxSoloBaseV = soloV;
+    });
+  }
+  const V = Math.max(rawBaseV, maxSoloBaseV) + gear + tonic + scoutBuff;
   const T = questRankTarget(qRankEff) + effectiveUnhandledCount * 2 + pen + shadyPressure + eyePressure;
   const margin = collusion ? -9 : V - T;
 
@@ -1665,14 +1684,39 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
   const passiveRaw = synergy + bonus;
   const passiveBonus = Math.min(MAX_PASSIVE_BONUS, passiveRaw);
   const supplyBonus = gear + tonic + scoutBuff;
+  const rawBaseV = mainR + partnerBonus + passiveBonus;
+
+  // 二人編成で単独時（一匹狼・古びた羅針盤など）より戦力が下がらないよう下限保証
+  let maxSoloBaseV = rawBaseV;
+  if (advs.length >= 2) {
+    advs.forEach((a, idx) => {
+      let soloB = relics.includes("compass") ? 1 : 0;
+      if ((a.trust || 0) >= 5) soloB += 1;
+      if (a.traitRevealed) {
+        if (a.hidden === "hidden_ace" && qRankV > rankVal(a.rank)) soloB += 2;
+        if (a.hidden === "late_bloom") {
+          if ((a.trust || 0) >= 5) soloB += 2;
+          else if ((a.trust || 0) >= 3) soloB += 1;
+        }
+        if (a.hidden === "lone_wolf") soloB += 1;
+        if (a.hidden === "perfectionist" && q.inspected) soloB += 1;
+      }
+      const soloV = effRanks[idx] + Math.min(MAX_PASSIVE_BONUS, soloB);
+      if (soloV > maxSoloBaseV) maxSoloBaseV = soloV;
+    });
+  }
+  const soloFloorDiff = Math.max(0, maxSoloBaseV - rawBaseV);
+
   const baseTarget = questRankTarget(shownRank);
   const unhandledPenalty = unhandled.length * 2;
-  const V = mainR + partnerBonus + passiveBonus + supplyBonus;
+  const V = Math.max(rawBaseV, maxSoloBaseV) + supplyBonus;
   const T = baseTarget + unhandledPenalty + pen + shadyPressure + eyePressure;
   const margin = V - T;
   const upsetChance = calcPartyUpsetChance(margin, advs, q);
+  const isRevealedTrapBait = Boolean(q.isBait && q.baitRevealed && q.baitType !== "boost");
   const hasUnknowns = !q.inspected || advs.some((a) => !a.traitRevealed || a.moleStatus === "unknown" || a.moleStatus === "suspect");
   const knownCollusionRisk =
+    !isRevealedTrapBait &&
     (q.shadyRevealed || q.baitRevealed) &&
     q.isShady &&
     advs.some((a) => a.moleStatus === "confirmed");
@@ -1686,6 +1730,8 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
     passiveBonus,
     passiveCapped: passiveRaw > MAX_PASSIVE_BONUS,
     passiveParts,
+    soloFloorApplied: soloFloorDiff > 0,
+    soloFloorDiff,
     supplyBonus,
     supplyParts,
     baseTarget,
@@ -1697,6 +1743,32 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
     tiredNames,
     localFatigueSaved,
   };
+
+  if (isRevealedTrapBait) {
+    const hasAce = advs.some((a) => a.rank === "B" || a.rank === "A" || a.rank === "S");
+    if (hasAce) {
+      return {
+        tier: "bait_waste",
+        label: "骨折り損",
+        margin: 0,
+        gaugePct: 68,
+        upsetChance: 0,
+        hasUnknowns: false,
+        breakdown,
+        cls: "bg-[#78532a] text-[#fde68a] border border-[#b88a3b]",
+      };
+    }
+    return {
+      tier: "bait_counter",
+      label: "陽動回避",
+      margin: 3,
+      gaugePct: 100,
+      upsetChance: 0,
+      hasUnknowns: false,
+      breakdown,
+      cls: "bg-[#1e4a50] text-[#5eead4] border border-[#2dd4bf]/70",
+    };
+  }
 
   const gaugePct = calcGaugePct(margin);
 
