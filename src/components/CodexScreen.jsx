@@ -85,6 +85,25 @@ export default function CodexScreen({
   const [titleStatus, setTitleStatus] = useState("ALL");
   const [titleQuery, setTitleQuery] = useState("");
 
+  const endingDisplayCodeMap = useMemo(() => {
+    const catPrefix = {
+      TRUTH: "T",
+      ORG: "O",
+      CHLOE: "C",
+      FIELD: "F",
+      SPEC: "S",
+      CLOSE: "X",
+    };
+    const counts = {};
+    const map = {};
+    endings.forEach((e) => {
+      const prefix = catPrefix[e.cat] || (e.id ? String(e.id)[0] : "E");
+      counts[prefix] = (counts[prefix] || 0) + 1;
+      map[e.id] = `${prefix}${String(counts[prefix]).padStart(2, "0")}`;
+    });
+    return map;
+  }, [endings]);
+
   const validEndingIds = useMemo(() => new Set(endings.map((e) => e.id)), [endings]);
   const unlockedSet = useMemo(
     () => new Set((unlockedEndings || []).filter((id) => validEndingIds.has(id))),
@@ -352,6 +371,7 @@ export default function CodexScreen({
             {filteredEndings.map((e) => {
               const unlocked = unlockedSet.has(e.id);
               const catObj = endingCats.find((c) => c.id === e.cat);
+              const dispCode = endingDisplayCodeMap[e.id] || e.id;
               if (unlocked) {
                 return (
                   <button
@@ -361,7 +381,7 @@ export default function CodexScreen({
                   >
                     <div className="flex items-center justify-between gap-2 mb-0.5">
                       <span className="font-serif font-black text-xs truncate">
-                        <span className="text-[#8e2a2b] mr-1.5">{e.id}</span>
+                        <span className="text-[#8e2a2b] mr-1.5">{dispCode}</span>
                         {e.title}
                       </span>
                       <span className="px-1.5 py-0.5 rounded bg-[#2e231c] text-[#f5ecd7] text-[9px] font-bold shrink-0">
@@ -380,7 +400,7 @@ export default function CodexScreen({
                   <div className="flex items-center justify-between gap-2 mb-0.5">
                     <span className="font-serif font-black text-xs flex items-center gap-1">
                       <Icon name="lock" className="w-3 h-3 shrink-0" />
-                      <span>{e.id} ？？？</span>
+                      <span>{dispCode} ？？？</span>
                     </span>
                     <span className="px-1.5 py-0.5 rounded bg-[#2b2019] text-[#a69278] text-[9px] font-bold shrink-0">
                       {catObj?.label || e.cat}
