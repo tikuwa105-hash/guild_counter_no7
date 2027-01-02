@@ -1447,6 +1447,128 @@ function calcGaugePct(margin) {
  * 表向きの見立て（余裕／堅実／際どい／無謀）を返す。
  * ※ プレイヤーに見えている情報のみで計算する。
  */
+/**
+ * 稼働メンバー全員の潔白・内通確定・疑いペアから、論理的に確定する内通者／潔白者を自動推論する。
+ * - 疑いペアの片方が潔白 → もう片方が内通確定
+ * - 未確定人数 === 残りの未特定内通者数 → 未確定メンバー全員が内通確定
+ * - 内通確定人数 === 現在の稼働内通者総数 → 残りの未確定メンバー全員が潔白
+ */
+export function reconcileMoleDeductions(rosterList = [], suspectPairsList = [], activeIds = null) {
+  const activeSet = Array.isArray(activeIds) && activeIds.length > 0
+    ? new Set(activeIds)
+    : new Set(rosterList.map((a) => a.id));
+
+  const nextRoster = rosterList.map((a) => ({ ...a }));
+  const byId = {};
+  nextRoster.forEach((a) => { byId[a.id] = a; });
+
+  const initialConfirmed = new Set(
+    nextRoster.filter((a) => activeSet.has(a.id) && a.moleStatus === "confirmed").map((a) => a.id)
+  );
+  const initialCleared = new Set(
+    nextRoster.filter((a) => activeSet.has(a.id) && a.moleStatus === "clear").map((a) => a.id)
+  );
+
+  let pairs = Array.isArray(suspectPairsList)
+    ? suspectPairsList.filter(([aId, bId]) => activeSet.has(aId) && activeSet.has(bId) && byId[aId] && byId[bId])
+    : [];
+
+  const newlyConfirmedIds = [];
+  const newlyClearedIds = [];
+
+  const markConfirmed = (id) => {
+    const a = byId[id];
+    if (!a || a.moleStatus === "confirmed") return false;
+    a.moleStatus = "confirmed";
+    a.moleChecked = true;
+    if (!initialConfirmed.has(id) && !newlyConfirmedIds.includes(id)) {
+      newlyConfirmedIds.push(id);
+    }
+    return true;
+  };
+
+  const markCleared = (id) => {
+    const a = byId[id];
+    if (!a || a.moleStatus === "clear" || a.moleStatus === "confirmed") return false;
+    a.moleStatus = "clear";
+    a.moleChecked = true;
+    if (!initialCleared.has(id) && !newlyClearedIds.includes(id)) {
+      newlyClearedIds.push(id);
+    }
+    return true;
+  };
+
+  for (let iter = 0; iter < 10; iter += 1) {
+    let changed = false;
+
+    // 1. すでに内通確定者が含まれる疑いペアは解消
+    pairs = pairs.filter(([aId, bId]) => {
+      const a = byId[aId];
+      const b = byId[bId];
+      if (!a || !b) return false;
+      if (a.moleStatus === "confirmed" || b.moleStatus === "confirmed") return false;
+      if (a.moleStatus === "clear" && b.moleStatus === "clear") return false;
+      return true;
+    });
+
+    // 2. 疑いペアの片方が潔白なら、もう片方を内通確定に繰り上げ
+    pairs.forEach(([aId, bId]) => {
+      const a = byId[aId];
+      const b = byId[bId];
+      if (!a || !b) return;
+      if (a.moleStatus === "clear" && b.moleStatus !== "clear" && b.moleStatus !== "confirmed") {
+        if (markConfirmed(bId)) changed = true;
+      } else if (b.moleStatus === "clear" && a.moleStatus !== "clear" && a.moleStatus !== "confirmed") {
+        if (markConfirmed(aId)) changed = true;
+      }
+    });
+
+    pairs = pairs.filter(([aId, bId]) => {
+      const a = byId[aId];
+      const b = byId[bId];
+      return a && b && a.moleStatus !== "confirmed" && b.moleStatus !== "confirmed" && !(a.moleStatus === "clear" && b.moleStatus === "clear");
+    });
+
+    // 3. 人数による完全消去法（稼働メンバーの内通者総数と照合）
+    const activeMembers = nextRoster.filter((a) => activeSet.has(a.id));
+    const totalMoles = activeMembers.filter((a) => a.isMole).length;
+    const confirmedMembers = activeMembers.filter((a) => a.moleStatus === "confirmed");
+    const undecidedMembers = activeMembers.filter(
+      (a) => a.moleStatus !== "clear" && a.moleStatus !== "confirmed"
+    );
+    const remainingUnconfirmedMoles = Math.max(0, totalMoles - confirmedMembers.length);
+
+    if (remainingUnconfirmedMoles === 0 && undecidedMembers.length > 0) {
+      undecidedMembers.forEach((a) => {
+        if (markCleared(a.id)) changed = true;
+      });
+      pairs = [];
+    } else if (undecidedMembers.length > 0 && undecidedMembers.length === remainingUnconfirmedMoles) {
+      undecidedMembers.forEach((a) => {
+        if (markConfirmed(a.id)) changed = true;
+      });
+      pairs = [];
+    }
+
+    if (!changed) break;
+  }
+
+  // 疑いペアから外れた「suspect」メンバーは未確認（unknown）へ戻す
+  const stillSuspectIds = new Set(pairs.flat());
+  nextRoster.forEach((a) => {
+    if (activeSet.has(a.id) && a.moleStatus === "suspect" && !stillSuspectIds.has(a.id)) {
+      a.moleStatus = "unknown";
+    }
+  });
+
+  return {
+    roster: nextRoster,
+    suspectPairs: pairs,
+    newlyConfirmedIds,
+    newlyClearedIds,
+  };
+}
+
 export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
   if (!q || !Array.isArray(advs) || advs.length === 0) return null;
 
@@ -1457,45 +1579,96 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
   const shownRank = q.baitRevealed && q.trueBaitRank ? q.trueBaitRank : q.rank;
   const qRankV = rankVal(shownRank);
 
+  const tiredNames = [];
+  let localFatigueSaved = false;
   const effRanks = advs.map((a) => {
     let r = rankVal(a.rank);
     const localMatch = Boolean(q?.area && a.home && a.home === q.area);
-    if (a.status === "tired" && !localMatch) r = Math.max(1, r - 1);
+    if (a.status === "tired") {
+      if (localMatch) {
+        localFatigueSaved = true;
+      } else {
+        r = Math.max(1, r - 1);
+        tiredNames.push(a.name);
+      }
+    }
     return r;
   });
 
   const mainR = Math.max(...effRanks);
   const partnerBonus = advs.length >= 2 ? Math.max(0, Math.min(...effRanks) - 1) : 0;
-  let synergy = advs.length >= 2 && relics.includes("rulebook") ? 1 : 0;
-  if (advs.length >= 2 && advs.some((a) => a.traitRevealed && a.hidden === "caring")) synergy += 1;
-  const isBondedPair = advs.length >= 2 && advs[0].pair === advs[1].id;
-  if (isBondedPair) synergy += 1;
 
-  let bonus = advs.length === 1 && relics.includes("compass") ? 1 : 0;
+  const passiveParts = [];
+  let synergy = 0;
+  if (advs.length >= 2 && relics.includes("rulebook")) {
+    synergy += 1;
+    passiveParts.push("規約書+1");
+  }
+  if (advs.length >= 2 && advs.some((a) => a.traitRevealed && a.hidden === "caring")) {
+    synergy += 1;
+    passiveParts.push("仲間思い+1");
+  }
+  const isBondedPair = advs.length >= 2 && advs[0].pair === advs[1].id;
+  if (isBondedPair) {
+    synergy += 1;
+    passiveParts.push("縁+1");
+  }
+
+  let bonus = 0;
+  if (advs.length === 1 && relics.includes("compass")) {
+    bonus += 1;
+    passiveParts.push("羅針盤+1");
+  }
   let pen = 0;
-  if (advs.some((a) => (a.trust || 0) >= 5)) bonus += 1;
+  if (advs.some((a) => (a.trust || 0) >= 5)) {
+    bonus += 1;
+    passiveParts.push("信頼MAX+1");
+  }
 
   advs.forEach((a) => {
     if (!a.traitRevealed) return;
-    if (a.hidden === "hidden_ace" && qRankV > rankVal(a.rank)) bonus += 2;
-    if (a.hidden === "late_bloom") {
-      if ((a.trust || 0) >= 5) bonus += 2;
-      else if ((a.trust || 0) >= 3) bonus += 1;
+    if (a.hidden === "hidden_ace" && qRankV > rankVal(a.rank)) {
+      bonus += 2;
+      passiveParts.push("隠れ実力者+2");
     }
-    if (a.hidden === "lone_wolf" && advs.length === 1) bonus += 1;
-    if (a.hidden === "perfectionist" && q.inspected) bonus += 1;
+    if (a.hidden === "late_bloom") {
+      if ((a.trust || 0) >= 5) {
+        bonus += 2;
+        passiveParts.push("大器晩成+2");
+      } else if ((a.trust || 0) >= 3) {
+        bonus += 1;
+        passiveParts.push("大器晩成+1");
+      }
+    }
+    if (a.hidden === "lone_wolf" && advs.length === 1) {
+      bonus += 1;
+      passiveParts.push("一匹狼+1");
+    }
+    if (a.hidden === "perfectionist" && q.inspected) {
+      bonus += 1;
+      passiveParts.push("几帳面+1");
+    }
   });
 
+  const supplyParts = [];
   const gear = (q.supplies || []).includes("gear") ? 2 : 0;
+  if (gear > 0) supplyParts.push("特注装備+2");
   const tonic = (q.supplies || []).includes("tonic_buff") ? 1 : 0;
+  if (tonic > 0) supplyParts.push("薬湯補強+1");
   const scoutBuff = (q.supplies || []).includes("scout_buff") ? 1 : 0;
+  if (scoutBuff > 0) supplyParts.push("案内補強+1");
+
   const isShadyKnown = Boolean(q.shadyRevealed || q.baitRevealed);
   const shadyPressure = isShadyKnown && q.isShady ? 1 : 0;
   const eyePressure = eye >= 4 && isShadyKnown && q.isShady && !relics.includes("audit_mirror") ? 1 : 0;
 
-  const passiveBonus = Math.min(MAX_PASSIVE_BONUS, synergy + bonus);
-  const V = mainR + partnerBonus + passiveBonus + gear + tonic + scoutBuff;
-  const T = questRankTarget(shownRank) + unhandled.length * 2 + pen + shadyPressure + eyePressure;
+  const passiveRaw = synergy + bonus;
+  const passiveBonus = Math.min(MAX_PASSIVE_BONUS, passiveRaw);
+  const supplyBonus = gear + tonic + scoutBuff;
+  const baseTarget = questRankTarget(shownRank);
+  const unhandledPenalty = unhandled.length * 2;
+  const V = mainR + partnerBonus + passiveBonus + supplyBonus;
+  const T = baseTarget + unhandledPenalty + pen + shadyPressure + eyePressure;
   const margin = V - T;
   const upsetChance = calcPartyUpsetChance(margin, advs, q);
   const hasUnknowns = !q.inspected || advs.some((a) => !a.traitRevealed || a.moleStatus === "unknown" || a.moleStatus === "suspect");
@@ -1503,6 +1676,27 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
     (q.shadyRevealed || q.baitRevealed) &&
     q.isShady &&
     advs.some((a) => a.moleStatus === "confirmed");
+
+  const breakdown = {
+    totalPower: V,
+    targetPower: T,
+    mainR,
+    partnerBonus,
+    passiveRaw,
+    passiveBonus,
+    passiveCapped: passiveRaw > MAX_PASSIVE_BONUS,
+    passiveParts,
+    supplyBonus,
+    supplyParts,
+    baseTarget,
+    shownRank,
+    unhandledPenalty,
+    unhandledLabels: unhandled.map((t) => DANGER_TAGS[t]?.label).filter(Boolean),
+    shadyPressure,
+    eyePressure,
+    tiredNames,
+    localFatigueSaved,
+  };
 
   const gaugePct = calcGaugePct(margin);
 
@@ -1514,6 +1708,7 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
       gaugePct: 100,
       upsetChance: 0,
       hasUnknowns: false,
+      breakdown,
       cls: "bg-[#8e2a2b] text-[#fde68a] border border-[#facc15]",
     };
   }
@@ -1526,6 +1721,7 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
       gaugePct,
       upsetChance: 0,
       hasUnknowns,
+      breakdown,
       cls: "bg-[#1e4a50] text-[#5eead4] border border-[#2dd4bf]/60",
     };
   }
@@ -1537,6 +1733,7 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
       gaugePct,
       upsetChance,
       hasUnknowns,
+      breakdown,
       cls: "bg-[#256d49] text-[#f5ecd7] border border-[#48a878]/60",
     };
   }
@@ -1548,6 +1745,7 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
       gaugePct,
       upsetChance,
       hasUnknowns,
+      breakdown,
       cls: "bg-[#b88a3b]/30 text-[#5c3a0e] border border-[#b88a3b]",
     };
   }
@@ -1558,6 +1756,7 @@ export function estimatePartyVisible(q, advs, relics = [], eye = 0) {
     gaugePct,
     upsetChance: 0,
     hasUnknowns,
+    breakdown,
     cls: "bg-[#8e2a2b] text-[#f5ecd7] border border-[#f87171]/60",
   };
 }
