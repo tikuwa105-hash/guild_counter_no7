@@ -42,6 +42,7 @@ import {
   getAdvMemoryLine,
   getAdvTonicLine,
   getAdvTrustMeta,
+  reconcileMoleDeductions,
 } from "./data/roster";
 import TitleScreen from "./components/TitleScreen";
 import SceneCard from "./components/SceneCard";
@@ -592,7 +593,7 @@ const ACTIVE_SUPPLIES = [
     id: "scout",
     name: "先遣の案内状",
     baseCost: 45,
-    desc: "AP0でこの依頼の開示済み危険タグを1つ消去（対象タグがなければ戦力 +1）",
+    desc: "開示済み危険タグを1つ消去（対象がなければ戦力 +1）",
     float: "+先遣案内",
   },
 ];
@@ -666,6 +667,43 @@ function safeWriteRecordsSave(data) {
   try {
     if (typeof window !== "undefined" && window.localStorage) {
       window.localStorage.setItem(RECORDS_SAVE_KEY, JSON.stringify(data));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const RUN_AUTOSAVE_KEY = "seventh_window_run_autosave_v1";
+
+function safeLoadRunAutosave() {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(RUN_AUTOSAVE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !["DESK", "REPORT", "RELIC_PICK"].includes(parsed.screen)) return null;
+    if (!Array.isArray(parsed.roster) || parsed.roster.length === 0) return null;
+    if (!Array.isArray(parsed.quests) || parsed.quests.length === 0) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function safeWriteRunAutosave(data) {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.setItem(RUN_AUTOSAVE_KEY, JSON.stringify(data));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function safeClearRunAutosave() {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.removeItem(RUN_AUTOSAVE_KEY);
     }
   } catch {
     // ignore storage errors
@@ -830,10 +868,14 @@ function GameApp() {
   const [inspectMode, setInspectMode] = useState(false);
   const [tavernInvitedToday, setTavernInvitedToday] = useState([]);
   const [investigateUsesToday, setInvestigateUsesToday] = useState(0);
+  const [savedRun, setSavedRun] = useState(() => safeLoadRunAutosave());
   const [supplyOpen, setSupplyOpen] = useState(false);
   const [tonicOpen, setTonicOpen] = useState(false);
   const [inquiryOpen, setInquiryOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [estimateDetailOpen, setEstimateDetailOpen] = useState(false);
+  const [titleConfirmOpen, setTitleConfirmOpen] = useState(false);
+  const [closeConfirmWarnings, setCloseConfirmWarnings] = useState(null);
 
   const [deskMsg, setDeskMsg] = useState({
     speaker: "クロエ",
@@ -1218,6 +1260,146 @@ function GameApp() {
     prevAllDecided.current = allDecided;
   }, [allDecided, screen]);
 
+  const clearSavedRun = useCallback(() => {
+    safeClearRunAutosave();
+    setSavedRun(null);
+  }, []);
+
+  // 中断復帰用オートセーブ（通常業務・外伝の進行中のみ自動保存）
+  useEffect(() => {
+    if (isTut) return;
+    if (!["DESK", "REPORT", "RELIC_PICK"].includes(screen)) return;
+    if (!roster.length || !quests.length) return;
+    const snap = {
+      screen,
+      modeId,
+      diffRank,
+      day,
+      maxDays,
+      gold,
+      netRevenue,
+      credit,
+      maxCredit,
+      repairsUsed,
+      eye,
+      eyeBefore,
+      eyeLog,
+      records,
+      relics,
+      relicOptions,
+      roster,
+      coreIds,
+      suspectPairs,
+      accusationDone,
+      accusationOpen,
+      ap,
+      maxAp,
+      suppliesToday,
+      keenHitsToday,
+      keenChain,
+      missCountToday,
+      quests,
+      selIdx,
+      tavernInvitedToday,
+      investigateUsesToday,
+      stats,
+      reportRows,
+      dayBonuses,
+      daySummary,
+      eveningStory,
+      deskMsg,
+      magnifierHits: magnifierHitsRef.current,
+      usedRareIds: Array.from(usedRareIdsRef.current),
+      savedAt: Date.now(),
+    };
+    safeWriteRunAutosave(snap);
+    setSavedRun(snap);
+  }, [
+    isTut, screen, modeId, diffRank, day, maxDays, gold, netRevenue, credit, maxCredit,
+    repairsUsed, eye, eyeBefore, eyeLog, records, relics, relicOptions, roster, coreIds,
+    suspectPairs, accusationDone, accusationOpen, ap, maxAp, suppliesToday, keenHitsToday,
+    keenChain, missCountToday, quests, selIdx, tavernInvitedToday, investigateUsesToday,
+    stats, reportRows, dayBonuses, daySummary, eveningStory, deskMsg,
+  ]);
+
+  const resumeCampaign = useCallback(() => {
+    const snap = safeLoadRunAutosave() || savedRun;
+    if (!snap) return;
+    foley.waxPress();
+    clearCardEffects();
+    setIsTut(false);
+    setTutStep(0);
+    setModeId(snap.modeId || "main");
+    setDiffRank(snap.diffRank || 1);
+    setDay(snap.day || 1);
+    setMaxDays(snap.maxDays || 7);
+    setGold(snap.gold ?? 100);
+    setNetRevenue(snap.netRevenue ?? 0);
+    setCredit(snap.credit ?? 4);
+    setMaxCredit(snap.maxCredit ?? 4);
+    setRepairsUsed(snap.repairsUsed ?? 0);
+    setEye(snap.eye ?? 0);
+    setEyeBefore(snap.eyeBefore ?? snap.eye ?? 0);
+    setEyeLog(Array.isArray(snap.eyeLog) ? snap.eyeLog : []);
+    setRecords(Array.isArray(snap.records) ? snap.records : []);
+    setRelics(Array.isArray(snap.relics) ? snap.relics : []);
+    setRelicOptions(Array.isArray(snap.relicOptions) ? snap.relicOptions : []);
+    setRoster(Array.isArray(snap.roster) ? snap.roster : []);
+    setCoreIds(Array.isArray(snap.coreIds) ? snap.coreIds : []);
+    setSuspectPairs(Array.isArray(snap.suspectPairs) ? snap.suspectPairs : []);
+    setAccusationDone(Boolean(snap.accusationDone));
+    setAccusationOpen(Boolean(snap.accusationOpen));
+    setAccusationResult(null);
+    setPendingEnding(null);
+    setAp(snap.ap ?? 3);
+    setMaxAp(snap.maxAp ?? 3);
+    setSuppliesToday(Array.isArray(snap.suppliesToday) ? snap.suppliesToday : []);
+    setKeenHitsToday(snap.keenHitsToday ?? 0);
+    setKeenChain(snap.keenChain ?? 0);
+    setMissCountToday(snap.missCountToday ?? 0);
+    setFreshMark(null);
+    magnifierHitsRef.current = snap.magnifierHits ?? 0;
+    usedRareIdsRef.current = new Set(Array.isArray(snap.usedRareIds) ? snap.usedRareIds : []);
+    accusationPendingRef.current = false;
+    setQuests(Array.isArray(snap.quests) ? snap.quests : []);
+    setSelIdx(Math.max(0, Math.min((snap.quests?.length || 1) - 1, snap.selIdx || 0)));
+    setTavernInvitedToday(Array.isArray(snap.tavernInvitedToday) ? snap.tavernInvitedToday : []);
+    setInvestigateUsesToday(snap.investigateUsesToday ?? 0);
+    setStats(snap.stats || {
+      greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0,
+      keenTotal: 0, promotionsTotal: 0, rareClearedRun: 0, perfectDays: 0, baitsBlocked: 0, upkeepPaidTotal: 0,
+      garethMiyuWon: false, finalCleared: false, finalDeclined: false, accusationSucceeded: false, earlyCause: null,
+    });
+    const rRows = Array.isArray(snap.reportRows) ? snap.reportRows : [];
+    const rBonuses = Array.isArray(snap.dayBonuses) ? snap.dayBonuses : [];
+    setReportRows(rRows);
+    setDayBonuses(rBonuses);
+    setDaySummary(snap.daySummary || null);
+    setEveningStory(snap.eveningStory || null);
+    if (snap.screen === "REPORT") {
+      reportSkippedRef.current = true;
+      setRevealedCount(rRows.length);
+      setReportBonusCount(rBonuses.length);
+      setReportSummaryReady(true);
+      setReportAnimGold(snap.daySummary?.endGold ?? snap.gold ?? 0);
+      setReportAnimNet(snap.daySummary?.dayNet ?? 0);
+      setReportAnimDone(true);
+    }
+    if (snap.deskMsg?.text) {
+      setDeskMsg(snap.deskMsg);
+    }
+    setInspectMode(false);
+    setSupplyOpen(false);
+    setTonicOpen(false);
+    setInquiryOpen(false);
+    setRulesOpen(false);
+    setTitleConfirmOpen(false);
+    setCloseConfirmWarnings(null);
+    setModal(null);
+    setSceneModal(null);
+    setScreen(snap.screen);
+  }, [savedRun, clearCardEffects]);
+
   const spendAp = () => {
     if (ap <= 0) return false;
     const idx = ap - 1;
@@ -1228,6 +1410,12 @@ function GameApp() {
     setApFloat("-1 ◆");
     scheduleTimer(() => setApFloat(null), 680);
     return true;
+  };
+
+  const refundAp = () => {
+    setAp((v) => Math.min(maxAp, v + 1));
+    setApFloat("+1 ◆");
+    scheduleTimer(() => setApFloat(null), 680);
   };
 
   const beginDay = useCallback((nextDay, mId, dRank, curEye, curRoster, curClears, opts = {}) => {
@@ -1288,6 +1476,8 @@ function GameApp() {
     setTonicOpen(false);
     setInquiryOpen(false);
     setRulesOpen(false);
+    setTitleConfirmOpen(false);
+    setCloseConfirmWarnings(null);
     setAccusationOpen(false);
     setPendingEnding(null);
     setModal(null);
@@ -1326,6 +1516,7 @@ function GameApp() {
 
   const startCampaign = (mId, dRank) => {
     foley.waxPress();
+    clearSavedRun();
     const cfg = ASSESSMENT_RANKS.find((r) => r.rank === dRank) || ASSESSMENT_RANKS[0];
     const op = SPECIAL_OPS.find((s) => s.id === mId);
     const { roster: initRoster, coreIds: cIds } = buildCampaignCast(op ? op.moleCount : (cfg.moleCount ?? 1));
@@ -1929,13 +2120,88 @@ function GameApp() {
 
   const actPrep = () => {
     if (isTut && activeTut) return blockTutOffTarget("事前手配は本編で使ってね。今は光っている手順を進めなさい。");
-    if (!activeQuest || activeQuest.preppedTag || activeQuest.declined || !activeQuest.revealedTags.length) return;
+    if (!activeQuest || activeQuest.declined) return;
+    if (activeQuest.preppedTag) {
+      const prevLabel = DANGER_TAGS[activeQuest.preppedTag]?.label || "危険";
+      foley.paperFlip();
+      refundAp();
+      showFloat(`事前手配取消 +1◆`, "#5eead4");
+      setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, preppedTag: null } : q)));
+      sayLine(
+        "normal",
+        `${prevLabel}の事前手配を取り消した。浮いた余力を別の段取りへ回せ。`,
+        `${prevLabel}の事前手配を取り消したわよ。浮いたAPを別の段取りに回しなさい。`,
+        "normal",
+        false
+      );
+      return;
+    }
+    if (!activeQuest.revealedTags.length) return;
     const assignedNow = activeQuest.assignedIds.map((id) => rosterMap[id]).filter(Boolean);
     const tag = pickPrepTargetTag(activeQuest, assignedNow, visibleAdvs, quests, selIdx);
     if (!tag || !spendAp()) return;
     foley.slash(); fireBurst("#b88a3b", "38%", "55%"); showFloat(`-${DANGER_TAGS[tag].label}`, "#b88a3b");
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, preppedTag: tag } : q)));
     sayLine("normal", `先遣を回して、${DANGER_TAGS[tag].label}の芽は先に潰しておいた。`, `先遣を出して、${DANGER_TAGS[tag].label}の懸念を潰しておいたわ。`, "smug", false);
+  };
+
+  const actPrepTag = (tagKey) => {
+    if (isTut && activeTut) return blockTutOffTarget("事前手配は本編で使ってね。今は光っている手順を進めなさい。");
+    if (!activeQuest || activeQuest.declined || !DANGER_TAGS[tagKey]) return;
+    if (activeQuest.scoutTag === tagKey) return;
+    if (activeQuest.preppedTag === tagKey) {
+      foley.paperFlip();
+      refundAp();
+      showFloat("事前手配取消 +1◆", "#5eead4");
+      setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, preppedTag: null } : q)));
+      sayLine(
+        "normal",
+        `${DANGER_TAGS[tagKey].label}の事前手配を取り消した。浮いた余力を別の段取りへ回せ。`,
+        `${DANGER_TAGS[tagKey].label}の事前手配を取り消したわよ。浮いたAPを別の段取りに回しなさい。`,
+        "normal",
+        false
+      );
+      return;
+    }
+    if (activeQuest.preppedTag) {
+      // すでに別タグを事前手配済みなら追加APなしで手配先を切替
+      foley.slash();
+      fireBurst("#b88a3b", "38%", "55%");
+      showFloat(`手配変更：-${DANGER_TAGS[tagKey].label}`, "#b88a3b");
+      setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, preppedTag: tagKey } : q)));
+      sayLine(
+        "normal",
+        `事前手配の先を【${DANGER_TAGS[tagKey].label}】へ切り替えた。`,
+        `事前手配の対象を【${DANGER_TAGS[tagKey].label}】に切り替えといたわよ。`,
+        "smug",
+        false
+      );
+      return;
+    }
+    if (!spendAp()) {
+      foley.spotMiss();
+      showFloat("APが足りません", "#f87171");
+      return;
+    }
+    foley.slash();
+    fireBurst("#b88a3b", "38%", "55%");
+    showFloat(`-${DANGER_TAGS[tagKey].label}`, "#b88a3b");
+    setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, preppedTag: tagKey } : q)));
+    sayLine(
+      "normal",
+      `先遣を回して、${DANGER_TAGS[tagKey].label}の芽は先に潰しておいた。`,
+      `先遣を出して、${DANGER_TAGS[tagKey].label}の懸念を潰しておいたわ。`,
+      "smug",
+      false
+    );
+  };
+
+  const clearAllAssignments = () => {
+    if (isTut) return;
+    if (!quests.some((q) => q.assignedIds.length > 0)) return;
+    foley.paperFlip();
+    setQuests((prev) => prev.map((q) => ({ ...q, assignedIds: [] })));
+    showFloat("全編成を解除しました", "#cbb899");
   };
 
   const resolveAccusation = (targetIdOrSkip) => {
@@ -1966,38 +2232,28 @@ function GameApp() {
       });
       const aceTraitLabel = aceAdv.hidden && HIDDEN_TRAITS[aceAdv.hidden] ? HIDDEN_TRAITS[aceAdv.hidden].label : "";
       const aceSummary = `[${aceAdv.role}] ${aceAdv.name}（A・${aceAdv.fee}G・${aceAdv.traits.join("／")}・${aceAdv.home}${aceTraitLabel ? `・${aceTraitLabel}` : ""}）`;
-      const nextPairs = suspectPairs.filter(([aId, bId]) => aId !== target.id && bId !== target.id);
-      const stillSuspectIds = new Set(nextPairs.flat());
-
-      setRoster((prev) => {
-        const remaining = prev.filter((a) => a.id !== target.id);
-        const hasRemainingMole = remaining.some((a) => a.isMole);
-        const next = remaining.map((a) => {
-          let updated = a;
-          // 告発された内通者と組んで「内通疑い」になっていた相手の疑いを解除する
-          if (updated.moleStatus === "suspect") {
-            if (!hasRemainingMole) {
-              updated = { ...updated, moleStatus: "clear", moleChecked: true };
-            } else if (!stillSuspectIds.has(updated.id)) {
-              updated = { ...updated, moleStatus: "unknown" };
-            }
-          }
-          if (isBondedMole && updated.id === formerPartner.id) {
-            const nextTrust = clamp((updated.trust || 0) + 1, 0, 5);
-            updated = {
-              ...updated,
+      const nextCoreIds = [...coreIds.filter((id) => id !== target.id), aceAdv.id];
+      const nextPairsRaw = suspectPairs.filter(([aId, bId]) => aId !== target.id && bId !== target.id);
+      const baseNextRoster = [
+        ...remainingBeforeAce.map((a) => {
+          if (isBondedMole && a.id === formerPartner.id) {
+            const nextTrust = clamp((a.trust || 0) + 1, 0, 5);
+            return {
+              ...a,
               pair: null,
               pairLabel: null,
               trust: nextTrust,
-              traitRevealed: updated.traitRevealed || nextTrust >= 3,
+              traitRevealed: a.traitRevealed || nextTrust >= 3,
             };
           }
-          return updated;
-        });
-        return [...next, aceAdv];
-      });
-      setSuspectPairs(nextPairs);
-      setCoreIds((prev) => [...prev.filter((id) => id !== target.id), aceAdv.id]);
+          return a;
+        }),
+        aceAdv,
+      ];
+      const ded = reconcileMoleDeductions(baseNextRoster, nextPairsRaw, nextCoreIds);
+      setRoster(ded.roster);
+      setSuspectPairs(ded.suspectPairs);
+      setCoreIds(nextCoreIds);
       setQuests((prev) => prev.map((q) => ({ ...q, assignedIds: q.assignedIds.filter((id) => id !== target.id) })));
       setGold((g) => g + bonusGold);
       setNetRevenue((r) => r + bonusGold);
@@ -2056,45 +2312,33 @@ function GameApp() {
       }
     } else {
       foley.crackGlass(); triggerChloeShock();
-      // 無実が判明した対象と「内通疑い」ペアを組んでいた相手は消去法で内通確定へ繰り上げ
-      const deducedMoleIds = [];
+      // 無実が判明した対象と「内通疑い」ペアを組んでいた相手、および人数消去法で内通確定へ繰り上げ
+      const nextCoreIds = coreIds.filter((id) => id !== target.id);
+      const pairForcedIds = [];
       suspectPairs.forEach(([aId, bId]) => {
         const otherId = aId === target.id ? bId : bId === target.id ? aId : null;
         if (!otherId) return;
         const other = rosterMap[otherId];
         if (other && other.moleStatus !== "clear" && other.moleStatus !== "confirmed") {
-          if (!deducedMoleIds.includes(otherId)) deducedMoleIds.push(otherId);
+          if (!pairForcedIds.includes(otherId)) pairForcedIds.push(otherId);
         }
       });
-      const deducedNames = deducedMoleIds.map((id) => rosterMap[id]?.name).filter(Boolean);
-      const nextPairs = suspectPairs.filter(
-        ([aId, bId]) =>
-          aId !== target.id &&
-          bId !== target.id &&
-          !deducedMoleIds.includes(aId) &&
-          !deducedMoleIds.includes(bId)
-      );
-      const stillSuspectIds = new Set(nextPairs.flat());
-
-      setRoster((prev) => {
-        const remaining = prev.filter((a) => a.id !== target.id);
-        const allMolesAccounted = remaining.every(
-          (a) => !a.isMole || a.moleStatus === "confirmed" || deducedMoleIds.includes(a.id)
-        );
-        return remaining.map((a) => {
-          let updated = a.pair === target.id ? { ...a, pair: null, pairLabel: null } : a;
-          if (deducedMoleIds.includes(updated.id)) {
+      const remainingBase = roster
+        .filter((a) => a.id !== target.id)
+        .map((a) => {
+          let updated = a.pair === target.id ? { ...a, pair: null, pairLabel: null } : { ...a };
+          if (pairForcedIds.includes(updated.id)) {
             updated = { ...updated, moleStatus: "confirmed", moleChecked: true };
-          } else if (updated.moleStatus === "suspect" && !stillSuspectIds.has(updated.id)) {
-            updated = allMolesAccounted
-              ? { ...updated, moleStatus: "clear", moleChecked: true }
-              : { ...updated, moleStatus: "unknown" };
           }
           return updated;
         });
-      });
-      setSuspectPairs(nextPairs);
-      setCoreIds((prev) => prev.filter((id) => id !== target.id));
+      const ded = reconcileMoleDeductions(remainingBase, suspectPairs, nextCoreIds);
+      const allDeducedMoleIds = Array.from(new Set([...pairForcedIds, ...ded.newlyConfirmedIds]));
+      const deducedNames = allDeducedMoleIds.map((id) => rosterMap[id]?.name).filter(Boolean);
+
+      setRoster(ded.roster);
+      setSuspectPairs(ded.suspectPairs);
+      setCoreIds(nextCoreIds);
       setQuests((prev) => prev.map((q) => ({ ...q, assignedIds: q.assignedIds.filter((id) => id !== target.id) })));
       const nextC = Math.max(0, credit - 1);
       setCredit(nextC); setEye((e) => Math.min(5, e + 1));
@@ -2165,73 +2409,54 @@ function GameApp() {
 
     const isMoleNow = Boolean(target.isMole);
     const nextMoleStatus = isMoleNow ? "confirmed" : "clear";
-    const deducedIds = [];
-    if (!isMoleNow) {
-      suspectPairs.forEach(([aId, bId]) => {
-        const otherId = aId === target.id ? bId : bId === target.id ? aId : null;
-        if (!otherId) return;
-        const other = rosterMap[otherId];
-        if (other && other.moleStatus !== "clear" && other.moleStatus !== "confirmed") {
-          if (!deducedIds.includes(otherId)) deducedIds.push(otherId);
-        }
-      });
-    }
-    const deducedNames = deducedIds.map((dId) => rosterMap[dId]?.name).filter(Boolean);
-    const newlyConfirmedIds = isMoleNow ? [target.id] : deducedIds;
-    const nextPairs = newlyConfirmedIds.length > 0
-      ? suspectPairs.filter(([aId, bId]) => !newlyConfirmedIds.includes(aId) && !newlyConfirmedIds.includes(bId))
-      : suspectPairs;
-    const stillSuspectIds = new Set(nextPairs.flat());
+    const baseUpdatedRoster = roster.map((a) =>
+      a.id === target.id ? { ...a, moleChecked: true, moleStatus: nextMoleStatus } : a
+    );
+    const ded = isTut
+      ? { roster: baseUpdatedRoster, suspectPairs, newlyConfirmedIds: [], newlyClearedIds: [] }
+      : reconcileMoleDeductions(baseUpdatedRoster, suspectPairs, coreIds);
+    const deducedMoleNames = ded.newlyConfirmedIds.map((dId) => rosterMap[dId]?.name).filter(Boolean);
+    const deducedClearNames = ded.newlyClearedIds.map((dId) => rosterMap[dId]?.name).filter(Boolean);
 
-    setRoster((prev) => {
-      const allMolesAccounted = prev.every(
-        (a) => !a.isMole || a.moleStatus === "confirmed" || newlyConfirmedIds.includes(a.id)
-      );
-      return prev.map((a) => {
-        if (a.id === target.id) {
-          return { ...a, moleChecked: true, moleStatus: nextMoleStatus };
-        }
-        if (deducedIds.includes(a.id)) {
-          return { ...a, moleChecked: true, moleStatus: "confirmed" };
-        }
-        if (newlyConfirmedIds.length > 0 && a.moleStatus === "suspect" && !stillSuspectIds.has(a.id)) {
-          return allMolesAccounted
-            ? { ...a, moleStatus: "clear", moleChecked: true }
-            : { ...a, moleStatus: "unknown" };
-        }
-        return a;
-      });
-    });
-    if (newlyConfirmedIds.length > 0) setSuspectPairs(nextPairs);
+    setRoster(ded.roster);
+    setSuspectPairs(ded.suspectPairs);
     setInquiryOpen(false);
     setTonicOpen(false);
     setSupplyOpen(false);
 
-    const deducedSuffix = deducedNames.length > 0
-      ? ` 消去法により【${deducedNames.join("・")}】の内通が確定した！`
-      : "";
+    const deducedParts = [];
+    if (deducedMoleNames.length > 0) {
+      deducedParts.push(`消去法により【${deducedMoleNames.join("・")}】の内通が確定した！`);
+    }
+    if (deducedClearNames.length > 0) {
+      deducedParts.push(`残る常連（${deducedClearNames.join("・")}）の潔白も確定した。`);
+    }
+    const deducedSuffix = deducedParts.length > 0 ? ` ${deducedParts.join(" ")}` : "";
 
     if (isMoleNow) {
       foley.spotHit(2);
-      showFloat(`照会結果：${target.name}は内通確定！`, "#f87171");
+      showFloat(
+        deducedClearNames.length > 0 ? `照会：${target.name}内通確定＆他全員潔白！` : `照会結果：${target.name}は内通確定！`,
+        "#f87171"
+      );
       sayLine(
         "warn",
-        `身元照会の裏が取れたぞ――${target.name}は商会の内通だ！ APを残したまま掴めたのは大きい、不審な票には絶対に回すな。`,
-        `身元照会の返事が来たわ――${target.name}は商会の内通よ！ APを使わずに尻尾を掴めたわね、不審な票には絶対に回さないで！`,
+        `身元照会の裏が取れたぞ――${target.name}は商会の内通だ！ APを残したまま掴めたのは大きい、不審な票には絶対に回すな。${deducedSuffix}`,
+        `身元照会の返事が来たわ――${target.name}は商会の内通よ！ APを使わずに尻尾を掴めたわね、不審な票には絶対に回さないで！${deducedSuffix}`,
         "shock",
         !isPrequel
       );
     } else {
       foley.matchChime();
       showFloat(
-        deducedNames.length > 0 ? "照会結果：潔白＆消去法で内通確定！" : `照会結果：${target.name}は潔白`,
-        deducedNames.length > 0 ? "#f59e0b" : "#5eead4"
+        deducedMoleNames.length > 0 ? "照会結果：潔白＆消去法で内通確定！" : `照会結果：${target.name}は潔白`,
+        deducedMoleNames.length > 0 ? "#f59e0b" : "#5eead4"
       );
       sayLine(
-        deducedNames.length > 0 ? "warn" : "soft",
+        deducedMoleNames.length > 0 ? "warn" : "soft",
         `身元照会の返事が来た。${target.name}は商会の息が掛かっていない――潔白だ。${deducedSuffix}`,
         `身元照会の結果が届いたわ。${target.name}は潔白で間違いないわね。${deducedSuffix}`,
-        deducedNames.length > 0 ? "warn" : "smug",
+        deducedMoleNames.length > 0 ? "warn" : "smug",
         false
       );
     }
@@ -2323,12 +2548,23 @@ function GameApp() {
     }
     const next = !activeQuest.declined;
     let refunded = 0;
+    let refundedPrep = false;
     if (next) {
       foley.stampThud(); triggerCardShake(); fireBurst("#8e2a2b", "75%", "25%");
       if (activeQuest.supplies?.length) {
         refunded = refundQuestSupplies(activeQuest.supplies);
         foley.coinClink();
+      }
+      if (activeQuest.preppedTag) {
+        refundAp();
+        refundedPrep = true;
+      }
+      if (refunded > 0 && refundedPrep) {
+        showFloat(`支給品返金 +${refunded}G・AP+1◆`, "#5eead4");
+      } else if (refunded > 0) {
         showFloat(`支給品返金 +${refunded}G`, "#5eead4");
+      } else if (refundedPrep) {
+        showFloat("事前手配取消 +1◆", "#5eead4");
       }
     } else {
       foley.paperFlip();
@@ -2340,6 +2576,7 @@ function GameApp() {
       assignedIds: next ? [] : activeQuest.assignedIds,
       supplies: next ? [] : activeQuest.supplies,
       scoutTag: next ? null : activeQuest.scoutTag,
+      preppedTag: next ? null : activeQuest.preppedTag,
     };
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? updatedQuest : q)));
     if (isTut && tutStep === 6 && selIdx === 1 && next) {
@@ -2386,13 +2623,21 @@ function GameApp() {
     triggerCardShake();
     fireBurst("#1e4a50", "75%", "25%");
     let refunded = 0;
+    let refundedPrep = false;
     if (activeQuest.supplies?.length) {
       refunded = refundQuestSupplies(activeQuest.supplies);
       foley.coinClink();
     }
+    if (activeQuest.preppedTag) {
+      refundAp();
+      refundedPrep = true;
+    }
     const baseReportFloat = eye > 0 ? `査察へ通報（目-1・+${reportRewardAmt}G）` : `査察へ通報（+${reportRewardAmt}G）`;
-    showFloat(refunded > 0 ? `${baseReportFloat}・返金+${refunded}G` : baseReportFloat, "#5eead4");
-    const updatedQuest = { ...activeQuest, declined: true, reported: true, assignedIds: [], supplies: [], scoutTag: null };
+    const extraRefunds = [];
+    if (refunded > 0) extraRefunds.push(`返金+${refunded}G`);
+    if (refundedPrep) extraRefunds.push("AP+1◆");
+    showFloat(extraRefunds.length ? `${baseReportFloat}・${extraRefunds.join("・")}` : baseReportFloat, "#5eead4");
+    const updatedQuest = { ...activeQuest, declined: true, reported: true, assignedIds: [], supplies: [], scoutTag: null, preppedTag: null };
     setQuests((prev) => prev.map((q, i) => (i === selIdx ? updatedQuest : q)));
     if (activeQuest.isFinal) {
       sayFinalQuestReaction(updatedQuest);
@@ -2450,58 +2695,27 @@ function GameApp() {
       const recoveredFatigue = adv.status === "tired";
       const nextMoleStatus = isMoleNow ? "confirmed" : "clear";
 
-      // 消去法：潔白が判明した相手と過去に「内通疑い」ペアを組んでいた未確定メンバーを自動で内通確定に繰り上げる
-      const deducedIds = [];
-      if (!isMoleNow) {
-        suspectPairs.forEach(([aId, bId]) => {
-          const otherId = aId === adv.id ? bId : bId === adv.id ? aId : null;
-          if (!otherId) return;
-          const other = rosterMap[otherId];
-          if (other && other.moleStatus !== "clear" && other.moleStatus !== "confirmed") {
-            if (!deducedIds.includes(otherId)) deducedIds.push(otherId);
-          }
-        });
-      }
-      const deducedNames = deducedIds.map((id) => rosterMap[id]?.name).filter(Boolean);
-      const newlyConfirmedIds = isMoleNow ? [adv.id] : deducedIds;
-      const nextPairs = newlyConfirmedIds.length > 0
-        ? suspectPairs.filter(([aId, bId]) => !newlyConfirmedIds.includes(aId) && !newlyConfirmedIds.includes(bId))
-        : suspectPairs;
-      const stillSuspectIds = new Set(nextPairs.flat());
-
-      setRoster((prev) => {
-        const allMolesAccounted = prev.every(
-          (a) => !a.isMole || a.moleStatus === "confirmed" || newlyConfirmedIds.includes(a.id)
-        );
-        return prev.map((a) => {
-          if (a.id === adv.id) {
-            return {
+      // 完全消去法：疑いペアおよび人数（残存内通者数）から内通確定・潔白を自動推論
+      const baseUpdatedRoster = roster.map((a) =>
+        a.id === adv.id
+          ? {
               ...a,
               traitRevealed: true,
               moleChecked: true,
               moleStatus: nextMoleStatus,
               status: a.status === "tired" ? "fresh" : a.status,
               trust: clamp((a.trust || 0) + 1, 0, 5),
-            };
-          }
-          if (deducedIds.includes(a.id)) {
-            return {
-              ...a,
-              moleChecked: true,
-              moleStatus: "confirmed",
-            };
-          }
-          if (newlyConfirmedIds.length > 0 && a.moleStatus === "suspect" && !stillSuspectIds.has(a.id)) {
-            return allMolesAccounted
-              ? { ...a, moleStatus: "clear", moleChecked: true }
-              : { ...a, moleStatus: "unknown" };
-          }
-          return a;
-        });
-      });
-      if (newlyConfirmedIds.length > 0) {
-        setSuspectPairs(nextPairs);
-      }
+            }
+          : a
+      );
+      const ded = isTut
+        ? { roster: baseUpdatedRoster, suspectPairs, newlyConfirmedIds: [], newlyClearedIds: [] }
+        : reconcileMoleDeductions(baseUpdatedRoster, suspectPairs, coreIds);
+      const deducedMoleNames = ded.newlyConfirmedIds.map((id) => rosterMap[id]?.name).filter(Boolean);
+      const deducedClearNames = ded.newlyClearedIds.map((id) => rosterMap[id]?.name).filter(Boolean);
+
+      setRoster(ded.roster);
+      setSuspectPairs(ded.suspectPairs);
       setInspectMode(false);
 
       const info = adv.hidden ? HIDDEN_TRAITS[adv.hidden] : null;
@@ -2511,9 +2725,14 @@ function GameApp() {
       }
       const traitText = info ? `特性【${info.label}】（${info.desc}）を確認。` : "";
       const perkTag = recoveredFatigue ? "（信頼+1・疲労回復）" : "（信頼+1）";
-      const deducedSuffix = deducedNames.length > 0
-        ? ` 消去法により【${deducedNames.join("・")}】の内通が確定した！`
-        : "";
+      const deducedParts = [];
+      if (deducedMoleNames.length > 0) {
+        deducedParts.push(`消去法により【${deducedMoleNames.join("・")}】の内通が確定した！`);
+      }
+      if (deducedClearNames.length > 0) {
+        deducedParts.push(`残る常連（${deducedClearNames.join("・")}）の潔白も確定した。`);
+      }
+      const deducedSuffix = deducedParts.length > 0 ? ` ${deducedParts.join(" ")}` : "";
 
       if (isMoleNow) {
         const molePerkTag = recoveredFatigue ? "（泳がせて信頼+1・疲労回復）" : "（泳がせて信頼+1）";
@@ -2522,9 +2741,16 @@ function GameApp() {
           const repeatMoleLead = isPrequel
             ? `内通と知ったうえで${adv.name}を泳がせてきた。こちらが気づいている素振りは見せていない。${recoveredFatigue ? "息抜きで疲れも抜けたようだし、" : ""}不審案件だけ避けて通常業務で使え。`
             : `内通と承知のうえで${adv.name}と一杯付き合ったわ。気づかれてないと思ってるみたいね。${recoveredFatigue ? "疲れも抜けたようだし、" : ""}不審な票だけ避けて通常案件で上手く使いなさい。`;
-          updateMsg(hostSpeaker, "warn", `${repeatMoleLead}${molePerkTag}`, false);
+          updateMsg(hostSpeaker, "warn", `${repeatMoleLead}${molePerkTag}${deducedSuffix}`, false);
         } else {
-          showFloat(recoveredFatigue ? "内通確定！泳がせて疲労回復" : "内通確定！泳がせて様子見", "#f87171");
+          showFloat(
+            deducedClearNames.length > 0
+              ? "内通確定＆他全員の潔白確定！"
+              : recoveredFatigue
+              ? "内通確定！泳がせて疲労回復"
+              : "内通確定！泳がせて様子見",
+            "#f87171"
+          );
           const moleLead = accusationDone
             ? isPrequel
               ? `……酒の席で尻尾を掴んだぞ、${adv.name}は商会の内通だ。気づかぬ振りで一杯付き合って泳がせたから向こうは警戒していない。不審な案件からは徹底して外しておけ。`
@@ -2532,7 +2758,7 @@ function GameApp() {
             : isPrequel
             ? `……酒の席で探りを入れたら、${adv.name}が商会の内通だと分かった。気づかぬ振りで泳がせておいたから、向こうはすっかり気を許している。査問で決着をつけるまで不審な案件からは外しておけ。`
             : `……酒場で話を聞いていたら尻尾が出たわ、${adv.name}が商会の内通よ！ 気づかないフリで一杯付き合って泳がせたから向こうは気を許したみたいね。査問まで不審な票にだけは絶対に回さないでちょうだい！`;
-          updateMsg(hostSpeaker, isPrequel ? "warn" : "shock", `${moleLead} ${traitText}${molePerkTag}`, !isPrequel);
+          updateMsg(hostSpeaker, isPrequel ? "warn" : "shock", `${moleLead} ${traitText}${molePerkTag}${deducedSuffix}`, !isPrequel);
         }
       } else if (wasAlreadyClear && wasTraitRevealed) {
         showFloat(recoveredFatigue ? "馴染みと一息！疲労回復・信頼+1" : "馴染みと一杯！信頼+1", "#5eead4");
@@ -2550,12 +2776,12 @@ function GameApp() {
         updateMsg(hostSpeaker, isPrequel ? "soft" : "smug", `${regularLead}${deducedSuffix}`, false);
       } else {
         showFloat(
-          deducedNames.length > 0
+          deducedMoleNames.length > 0
             ? "潔白判明＆消去法で内通確定！"
             : recoveredFatigue
             ? "酒場で一息！信頼+1・疲労回復"
             : "酒場で親交！潔白＆信頼+1",
-          deducedNames.length > 0 ? "#f59e0b" : "#5eead4"
+          deducedMoleNames.length > 0 ? "#f59e0b" : "#5eead4"
         );
         const fatigueNote = recoveredFatigue
           ? isPrequel
@@ -2568,7 +2794,7 @@ function GameApp() {
         const cleanLead = isPrequel
           ? `${adv.name}を酒場へ誘った。商会の影はない、潔白だ。${newTraitPart}${fatigueNote}${perkTag}。${deducedSuffix}`
           : `${adv.name}を酒場に誘ったわ。商会の影はないし、潔白で間違いないわね。${newTraitPart}${fatigueNote}${perkTag}。${deducedSuffix}`;
-        updateMsg(hostSpeaker, deducedNames.length > 0 ? "warn" : isPrequel ? "soft" : "smug", cleanLead, false);
+        updateMsg(hostSpeaker, deducedMoleNames.length > 0 ? "warn" : isPrequel ? "soft" : "smug", cleanLead, false);
       }
       if (isTut && tutStep === 12) advanceTutStep(13, "soft");
       return;
@@ -2576,10 +2802,35 @@ function GameApp() {
     if (adv.status === "injured") { foley.paperFlip(); updateMsg(adv.name, "warn", getAdvMemoryLine(adv, null, activeQuest, { day, isTut }), false); return; }
     if (!activeQuest || activeQuest.declined) return;
     const otherIdx = findQuestOfAdv(adv.id);
-    if (otherIdx !== -1 && otherIdx !== selIdx) return;
     if (otherIdx === selIdx) {
       foley.paperFlip();
       setQuests((prev) => prev.map((q, i) => (i === selIdx ? { ...q, assignedIds: q.assignedIds.filter((id) => id !== adv.id) } : q)));
+      return;
+    }
+    if (otherIdx !== -1 && otherIdx !== selIdx) {
+      if (isTut) return;
+      if (activeQuest.assignedIds.length >= 2) {
+        foley.spotMiss();
+        showFloat("この依頼は2名満員です", "#f87171");
+        return;
+      }
+      const otherQuest = quests[otherIdx];
+      // 枠満杯時でも、相手依頼が単独（移動で空きになる）なら受注枠は3のまま維持できるので移動許可
+      if (activeQuest.assignedIds.length === 0 && isSlotFull && (otherQuest?.assignedIds?.length || 0) >= 2) {
+        foley.spotMiss();
+        triggerCardShake();
+        showFloat("受注枠が3件満杯です", "#f87171");
+        return;
+      }
+      foley.assignPop(activeQuest.assignedIds.length + 1);
+      const partner = activeQuest.assignedIds.length === 1 ? rosterMap[activeQuest.assignedIds[0]] : null;
+      updateMsg(adv.name, "normal", getAdvMemoryLine(adv, partner, activeQuest, { day, isTut }), false);
+      showFloat(`${adv.name}を依頼${otherIdx + 1}から移動`, "#5eead4");
+      setQuests((prev) => prev.map((q, i) => {
+        if (i === otherIdx) return { ...q, assignedIds: q.assignedIds.filter((id) => id !== adv.id) };
+        if (i === selIdx) return { ...q, assignedIds: [...q.assignedIds, adv.id] };
+        return q;
+      }));
       return;
     }
     if (activeQuest.assignedIds.length === 0 && isSlotFull) { foley.spotMiss(); triggerCardShake(); return; }
@@ -2593,7 +2844,56 @@ function GameApp() {
     if (isTut && tutStep === 17 && selIdx === 3 && adv.id === "t_cecil") advanceTutStep(18, "smug");
   };
 
-  const closeDesk = () => {
+  const collectCloseDeskWarnings = () => {
+    if (isTut) return [];
+    const warns = [];
+    quests.forEach((q, idx) => {
+      if (q.declined || q.assignedIds.length === 0) return;
+      const advs = q.assignedIds.map((id) => rosterMap[id]).filter(Boolean);
+      const qLabel = `【依頼${idx + 1}】`;
+      const reqVisible = Boolean(q.reqRevealed || q.inspected || hasContractClip);
+      if (reqVisible && q.dispatchReq && !checkDispatchRequirement(q.dispatchReq, advs).ok) {
+        warns.push(`${qLabel} 指定条件（${q.dispatchReq.shortLabel}）に違反しています（契約破棄で失敗）`);
+      }
+      const isShadyKnown = Boolean(q.shadyRevealed || q.baitRevealed);
+      if (isShadyKnown && q.isShady && advs.some((a) => a.moleStatus === "confirmed")) {
+        warns.push(`${qLabel} 内通確定メンバーを不審案件に編成しています（強制大失敗）`);
+      }
+      if (q.isBait && q.baitRevealed && q.baitType !== "boost" && advs.some((a) => a.rank === "B" || a.rank === "A" || a.rank === "S")) {
+        warns.push(`${qLabel} 陽動案件に主力（B以上）を配置しています（骨折り損・本部の目▲）`);
+      }
+      const est = estimatePartyVisible(q, advs, relics, eye);
+      if (est && est.tier === "reckless") {
+        warns.push(`${qLabel} 見立てが「無謀」です（必要戦力に不足）`);
+      }
+    });
+    if (ap > 0) {
+      const hints = [];
+      const hasUninspectedActive = quests.some((q) => !q.declined && !q.inspected && !isQuestAutoSkipped(q));
+      if (hasUninspectedActive && canInvestigateMore) hints.push("調べる◆");
+      const hasUncheckedAdv = visibleAdvs.some((a) => a.moleStatus === "unknown" || a.moleStatus === "suspect");
+      if (tavernRemaining > 0 && hasUncheckedAdv) hints.push("無料の酒場");
+      if (hints.length > 0) {
+        warns.push(`調査APが ${ap}◆ 余っています（${hints.join("・")}に使用可能）`);
+      }
+    }
+    return warns;
+  };
+
+  const requestCloseDesk = () => {
+    if (isTut && activeTut && activeTut.target !== "close") return blockTutOffTarget();
+    if (!allDecided) return;
+    const warns = collectCloseDeskWarnings();
+    if (warns.length > 0) {
+      foley.paperFlip();
+      setCloseConfirmWarnings(warns);
+      return;
+    }
+    executeCloseDesk();
+  };
+
+  const executeCloseDesk = () => {
+    setCloseConfirmWarnings(null);
     if (isTut && activeTut && activeTut.target !== "close") return blockTutOffTarget();
     if (!allDecided) return;
     foley.waxPress(); clearCardEffects();
@@ -3144,35 +3444,23 @@ function GameApp() {
       setShakeDesk(true); scheduleTimer(() => setShakeDesk(false), 350); triggerChloeShock();
       scheduleTimer(() => foley.crackGlass(), 320);
     }
-    const mergedPairs = [...suspectPairs, ...newSuspectPairs].filter(
-      ([aId, bId]) =>
-        !confirmedMolesToday.includes(aId) &&
-        !confirmedMolesToday.includes(bId) &&
-        !clearedToday.includes(aId) &&
-        !clearedToday.includes(bId)
+    const patchedList = roster.map((a) =>
+      rPatch[a.id]
+        ? { ...a, ...rPatch[a.id] }
+        : !dispatchedSet.has(a.id)
+        ? { ...a, status: a.status === "injured" ? "tired" : "fresh" }
+        : a
     );
-    const remainingSuspectIds = new Set(mergedPairs.flat());
-    setRoster((prev) => {
-      const patchedList = prev.map((a) =>
-        rPatch[a.id]
-          ? { ...a, ...rPatch[a.id] }
-          : !dispatchedSet.has(a.id)
-          ? { ...a, status: a.status === "injured" ? "tired" : "fresh" }
-          : a
-      );
-      if (confirmedMolesToday.length === 0) return patchedList;
-      const allMolesAccounted = patchedList.every((a) => !a.isMole || a.moleStatus === "confirmed");
-      return patchedList.map((a) => {
-        if (a.moleStatus === "suspect" && !remainingSuspectIds.has(a.id)) {
-          return allMolesAccounted
-            ? { ...a, moleStatus: "clear", moleChecked: true }
-            : { ...a, moleStatus: "unknown" };
-        }
-        return a;
-      });
-    });
-    if (newSuspectPairs.length > 0 || confirmedMolesToday.length > 0 || clearedToday.length > 0) {
-      setSuspectPairs(mergedPairs);
+    const dedEnd = reconcileMoleDeductions(patchedList, [...suspectPairs, ...newSuspectPairs], coreIds);
+    setRoster(dedEnd.roster);
+    setSuspectPairs(dedEnd.suspectPairs);
+    if (dedEnd.newlyConfirmedIds.length > 0) {
+      const names = dedEnd.newlyConfirmedIds.map((id) => rosterMap[id]?.name).filter(Boolean);
+      if (names.length > 0) bonuses.push(`消去法で【${names.join("・")}】の内通が確定！`);
+    }
+    if (dedEnd.newlyClearedIds.length > 0) {
+      const names = dedEnd.newlyClearedIds.map((id) => rosterMap[id]?.name).filter(Boolean);
+      if (names.length > 0) bonuses.push(`消去法で【${names.join("・")}】の潔白が確定`);
     }
     setEyeBefore(prevEye); setEye(nextEye); setEyeLog(log);
     if (nextEye !== prevEye) foley.eyePulse(nextEye > prevEye);
@@ -3233,6 +3521,7 @@ function GameApp() {
   };
 
   const triggerEnding = (id, cleared) => {
+    clearSavedRun();
     const end = ENDINGS.find((e) => e.id === id) || ENDINGS[0];
     persistSave((p) => ({
       ...p,
@@ -3246,6 +3535,7 @@ function GameApp() {
   };
 
   const resolveFinal = () => {
+    clearSavedRun();
     const cleared = modeId === "prequel" ? records.length >= 3 : true;
     let uniqueCands = [];
 
@@ -3556,6 +3846,118 @@ function GameApp() {
     );
   };
 
+  const selectQuestTab = useCallback((i) => {
+    if (!quests[i]) return;
+    const isTutTabTarget = (activeTut?.target === "tab1" && i === 1) || (activeTut?.target === "tab2" && i === 2) || (activeTut?.target === "tab3" && i === 3);
+    if (isTut && activeTut && !isTutTabTarget) return blockTutOffTarget();
+    foley.paperFlip(); clearCardEffects(); setSelIdx(i);
+    if (!isTut && quests[i]) {
+      const qSel = quests[i];
+      if (qSel.isFinal) {
+        sayFinalQuestReaction(qSel, quests);
+      } else if (isPrequel) {
+        const cedricText = qSel.reported
+          ? "査察局へ回す控えだ。証拠は残らんが、上の目を逸らせる。"
+          : qSel.declined
+          ? "却下済みの控えだ。ここにこれ以上時間を食うな。"
+          : qSel.isRare && qSel.rareWarning
+          ? qSel.rareWarning
+          : qSel.rank === "S"
+          ? "規格外の『S』だ……生半可な編成では返り討ちに遭うぞ。"
+          : qSel.isRare && qSel.rareTier === "intrigue"
+          ? "妙な因縁が絡んでいそうな特別票だ。隅まで目を通してから判断しよう。"
+          : qSel.isBait && qSel.baitRevealed && qSel.baitType === "boost"
+          ? "裏に別口の手当があるぞ。戦力を揃えて押さえる価値はある。"
+          : qSel.isBait && qSel.baitRevealed
+          ? "条件がうますぎるな。断るか、軽く流すか見極めよう。"
+          : qSel.tags?.length
+          ? `${qSel.area}の匂いが濃い。現場の備えを怠るなよ。`
+          : `${qSel.area}の票だ。控番号と名義の筋を通しておこう。`;
+        updateMsg("セドリック", qSel.rareTier === "high_risk" || (qSel.isBait && qSel.baitRevealed && qSel.baitType !== "boost") ? "warn" : "normal", cedricText, false);
+      } else {
+        const chloeMood = qSel.rank === "S" || (qSel.isRare && qSel.rareTier === "high_risk") ? "warn" : "think";
+        updateMsg("クロエ", chloeMood, buildChloeNuance(qSel, { day, allQuests: quests }), false);
+      }
+    }
+    if (isTut && tutStep === 1 && i === 1) advanceTutStep(2, "smug");
+    if (isTut && tutStep === 7 && i === 2) advanceTutStep(8, "think");
+    if (isTut && tutStep === 13 && i === 3) advanceTutStep(14, "smug");
+  }, [quests, activeTut, isTut, blockTutOffTarget, clearCardEffects, sayFinalQuestReaction, isPrequel, updateMsg, day, tutStep, advanceTutStep]);
+
+  // PC向けキーボードショートカット（1〜4：依頼タブ切替 ／ R：基準表開閉 ／ Esc：モーダル・モード解除）
+  useEffect(() => {
+    if (screen !== "DESK") return;
+    const onKeyDown = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = e.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (sceneModal || accusationOpen || accusationResult) return;
+
+      if (e.key === "Escape") {
+        if (closeConfirmWarnings) { setCloseConfirmWarnings(null); return; }
+        if (titleConfirmOpen) { setTitleConfirmOpen(false); return; }
+        if (rulesOpen) {
+          if (isTut && activeTut && activeTut.target !== "rules_close") return;
+          setRulesOpen(false);
+          if (isTut && tutStep === 3) advanceTutStep(4, "smug");
+          return;
+        }
+        if (supplyOpen) { setSupplyOpen(false); setTonicOpen(false); setInquiryOpen(false); return; }
+        if (modal) { setModal(null); return; }
+        if (inspectMode) { setInspectMode(false); return; }
+        return;
+      }
+
+      if (closeConfirmWarnings || titleConfirmOpen || supplyOpen || modal) return;
+
+      if (e.key === "r" || e.key === "R") {
+        if (isTut && activeTut) {
+          if (!rulesOpen && activeTut.target === "rules_btn") {
+            foley.paperFlip(); setRulesOpen(true);
+            if (tutStep === 2) advanceTutStep(3, "normal");
+          } else if (rulesOpen && activeTut.target === "rules_close") {
+            setRulesOpen(false);
+            if (tutStep === 3) advanceTutStep(4, "smug");
+          }
+          return;
+        }
+        foley.paperFlip();
+        setRulesOpen((v) => !v);
+        return;
+      }
+
+      if (!rulesOpen && ["1", "2", "3", "4"].includes(e.key)) {
+        const idx = Number(e.key) - 1;
+        if (idx >= 0 && idx < quests.length) {
+          selectQuestTab(idx);
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    screen, sceneModal, accusationOpen, accusationResult, closeConfirmWarnings,
+    titleConfirmOpen, rulesOpen, supplyOpen, modal, inspectMode, isTut, activeTut,
+    tutStep, advanceTutStep, quests.length, selectQuestTab,
+  ]);
+
+  const savedRunSummary = useMemo(() => {
+    if (!savedRun) return null;
+    const opObj = SPECIAL_OPS.find((o) => o.id === savedRun.modeId);
+    const rObj = ASSESSMENT_RANKS.find((r) => r.rank === savedRun.diffRank) || ASSESSMENT_RANKS[0];
+    const modeLabel = savedRun.modeId === "main" ? `通常・査定${rObj.roman}` : (opObj?.title || "特別業務");
+    const phaseLabel = savedRun.screen === "REPORT" ? "業務報告" : savedRun.screen === "RELIC_PICK" ? "備品選択" : "受付中";
+    return {
+      modeLabel,
+      phaseLabel,
+      day: savedRun.day || 1,
+      maxDays: savedRun.maxDays || 7,
+      gold: savedRun.gold ?? 0,
+      credit: savedRun.credit ?? 0,
+      maxCredit: savedRun.maxCredit ?? 4,
+    };
+  }, [savedRun]);
+
   const isWideLayoutScreen =
     screen === "DESK" || screen === "MODES" || screen === "REPORT" || screen === "RELIC_PICK";
 
@@ -3566,15 +3968,47 @@ function GameApp() {
         style={shakeDesk ? { animation: "microShake 0.35s ease-out" } : undefined}
       >
         {screen === "TITLE" && (
-          <TitleScreen
-            Icon={Icon}
-            foley={foley}
-            unlockedCount={save.unlockedEndings.length}
-            totalEndings={ENDINGS.length}
-            onOpenModes={() => setScreen("MODES")}
-            onStartTutorial={startTutorial}
-            onOpenCodex={() => setScreen("CODEX")}
-          />
+          <div className="flex-1 flex flex-col relative">
+            <TitleScreen
+              Icon={Icon}
+              foley={foley}
+              unlockedCount={save.unlockedEndings.length}
+              totalEndings={ENDINGS.length}
+              onOpenModes={() => setScreen("MODES")}
+              onStartTutorial={startTutorial}
+              onOpenCodex={() => setScreen("CODEX")}
+            />
+            {savedRunSummary && (
+              <div className="absolute top-3 inset-x-3 z-30 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#181310]/92 border-2 border-[#b88a3b] shadow-[0_8px_24px_rgba(0,0,0,0.65)] backdrop-blur-sm">
+                <div className="min-w-0">
+                  <div className="text-[9px] font-black text-[#2dd4bf] tracking-wider">中断データあり（自動保存）</div>
+                  <div className="text-[11px] font-serif font-black text-[#f5ecd7] truncate">
+                    {savedRunSummary.modeLabel}・D{savedRunSummary.day}/{savedRunSummary.maxDays}（{savedRunSummary.phaseLabel}）
+                  </div>
+                  <div className="text-[9.5px] font-bold text-[#cbb899]">
+                    所持 {savedRunSummary.gold}G ／ 信用 {savedRunSummary.credit}/{savedRunSummary.maxCredit}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={resumeCampaign}
+                    className="px-3 py-1.5 rounded-lg bg-[#8e2a2b] hover:bg-[#a13233] border border-[#d4a64a] text-[#f5ecd7] font-serif font-black text-xs shadow-sm active:scale-95 transition"
+                  >
+                    続きから再開
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { foley.paperFlip(); clearSavedRun(); }}
+                    title="中断データを破棄"
+                    className="w-6 h-6 rounded-lg bg-[#2b2019] hover:bg-[#3f3126] border border-[#5a4637] text-[#a69278] flex items-center justify-center"
+                  >
+                    <Icon name="x" className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         {screen === "MODES" && (
@@ -3583,6 +4017,23 @@ function GameApp() {
               <h2 className="font-serif font-black text-lg text-[#b88a3b]">業務選択</h2>
               <button onClick={() => setScreen("TITLE")} className="px-3 py-1 rounded-lg bg-[#2b2019] border border-[#5c4838] text-xs font-bold">戻る</button>
             </div>
+            {savedRunSummary && (
+              <div className="mb-3 px-3 py-2 rounded-xl bg-[#1e4a50]/35 border border-[#2dd4bf]/60 flex items-center justify-between gap-2 shrink-0">
+                <div className="min-w-0">
+                  <div className="text-[9px] font-black text-[#5eead4]">進行中の中断データあり</div>
+                  <div className="text-xs font-serif font-black text-[#f5ecd7] truncate">
+                    {savedRunSummary.modeLabel}・第{savedRunSummary.day}日（{savedRunSummary.gold}G・信用{savedRunSummary.credit}/{savedRunSummary.maxCredit}）
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={resumeCampaign}
+                  className="px-3 py-1.5 rounded-lg bg-[#14b8a6] hover:bg-[#2dd4bf] text-[#111918] font-black text-xs shrink-0 active:scale-95 transition"
+                >
+                  再開する
+                </button>
+              </div>
+            )}
             <div className="modes-grid">
             <div className="modes-col-main">
             <div className="paper-grain text-[#2e231c] border-2 border-[#b88a3b] rounded-2xl p-4 mb-4">
@@ -3732,7 +4183,7 @@ function GameApp() {
                 </button>
                 {!isTut && (
                   <button
-                    onClick={() => { foley.paperFlip(); clearCardEffects(); setInspectMode(false); setSupplyOpen(false); setTonicOpen(false); setInquiryOpen(false); setRulesOpen(false); setModal(null); setSceneModal(null); setScreen("TITLE"); }}
+                    onClick={() => { foley.paperFlip(); setTitleConfirmOpen(true); }}
                     className="px-1.5 h-5 rounded bg-[#2b2019] border border-[#5a4637] text-[9px] text-[#cbb899] hover:text-[#f5ecd7] flex items-center justify-center"
                   >
                     タイトル
@@ -3799,41 +4250,8 @@ function GameApp() {
                   return (
                     <button
                       key={q.id}
-                      onClick={() => {
-                        if (isTut && activeTut && !isTutTabTarget) return blockTutOffTarget();
-                        foley.paperFlip(); clearCardEffects(); setSelIdx(i);
-                        if (!isTut && quests[i]) {
-                          const qSel = quests[i];
-                          if (qSel.isFinal) {
-                            sayFinalQuestReaction(qSel, quests);
-                          } else if (isPrequel) {
-                            const cedricText = qSel.reported
-                              ? "査察局へ回す控えだ。証拠は残らんが、上の目を逸らせる。"
-                              : qSel.declined
-                              ? "却下済みの控えだ。ここにこれ以上時間を食うな。"
-                              : qSel.isRare && qSel.rareWarning
-                              ? qSel.rareWarning
-                              : qSel.rank === "S"
-                              ? "規格外の『S』だ……生半可な編成では返り討ちに遭うぞ。"
-                              : qSel.isRare && qSel.rareTier === "intrigue"
-                              ? "妙な因縁が絡んでいそうな特別票だ。隅まで目を通してから判断しよう。"
-                              : qSel.isBait && qSel.baitRevealed && qSel.baitType === "boost"
-                              ? "裏に別口の手当があるぞ。戦力を揃えて押さえる価値はある。"
-                              : qSel.isBait && qSel.baitRevealed
-                              ? "条件がうますぎるな。断るか、軽く流すか見極めよう。"
-                              : qSel.tags?.length
-                              ? `${qSel.area}の匂いが濃い。現場の備えを怠るなよ。`
-                              : `${qSel.area}の票だ。控番号と名義の筋を通しておこう。`;
-                            updateMsg("セドリック", qSel.rareTier === "high_risk" || (qSel.isBait && qSel.baitRevealed && qSel.baitType !== "boost") ? "warn" : "normal", cedricText, false);
-                          } else {
-                            const chloeMood = qSel.rank === "S" || (qSel.isRare && qSel.rareTier === "high_risk") ? "warn" : "think";
-                            updateMsg("クロエ", chloeMood, buildChloeNuance(qSel, { day, allQuests: quests }), false);
-                          }
-                        }
-                        if (isTut && tutStep === 1 && i === 1) advanceTutStep(2, "smug");
-                        if (isTut && tutStep === 7 && i === 2) advanceTutStep(8, "think");
-                        if (isTut && tutStep === 13 && i === 3) advanceTutStep(14, "smug");
-                      }}
+                      onClick={() => selectQuestTab(i)}
+                      title={`依頼${i + 1}（PCショートカット：${i + 1}キー）`}
                       className={`p-1 rounded-lg border text-left transition flex flex-col justify-between ${isTutTabTarget ? tutGuideRing : ""} ${active ? "bg-[#f5ecd7] text-[#2e231c] border-[#b88a3b]" : "bg-[#2b2019] text-[#cbb899] border-[#3f3126]"}`}
                     >
                       <div className="flex items-center justify-between gap-0.5">
@@ -3863,6 +4281,9 @@ function GameApp() {
                             </span>
                           );
                         })()}
+                      </div>
+                      <div className={`text-[7.5px] font-mono leading-tight truncate mt-0.5 ${active ? "text-[#6e5844]" : "text-[#8a7761]"}`}>
+                        {(q.headerStamp || "").split("・").slice(1).join("・") || q.headerStamp}
                       </div>
                     </button>
                   );
@@ -3961,8 +4382,8 @@ function GameApp() {
                     </div>
                   </div>
 
-                  <div className="relative z-10 grid grid-cols-2 gap-1 mb-1 pb-1 border-b border-[#2e231c]/12">
-                    <button type="button" onClick={(e) => tapDocumentZone("client", e)} disabled={!canInspectDirectly} className={`relative text-left px-1 py-0.5 rounded outline-none flex items-center gap-1.5 min-w-0 ${activeQuest.foundZones.includes("client") ? "doc-zone-found" : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
+                  <div className="relative z-10 grid grid-cols-2 gap-1.5 mb-1.5 pb-1.5 border-b border-[#2e231c]/12">
+                    <button type="button" onClick={(e) => tapDocumentZone("client", e)} disabled={!canInspectDirectly} className={`relative text-left px-1.5 py-1 rounded-md outline-none flex items-center gap-1.5 min-w-0 ${activeQuest.foundZones.includes("client") ? "doc-zone-found" : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
                       <div className="min-w-0">
                         <div className="text-[7.5px] text-[#7a644e] font-bold">依頼人・承認印</div>
                         <div className="flex items-center gap-1 min-w-0">
@@ -3972,15 +4393,15 @@ function GameApp() {
                       </div>
                     </button>
 
-                    <button type="button" onClick={(e) => tapDocumentZone("header_stamp", e)} disabled={!canInspectDirectly} className={`relative text-right px-1 py-0.5 rounded outline-none ${activeTut?.target === "header_stamp" ? tutGuideRing : activeQuest.foundZones.includes("header_stamp") ? "doc-zone-found" : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
+                    <button type="button" onClick={(e) => tapDocumentZone("header_stamp", e)} disabled={!canInspectDirectly} className={`relative text-right px-1.5 py-1 rounded-md outline-none ${activeTut?.target === "header_stamp" ? tutGuideRing : activeQuest.foundZones.includes("header_stamp") ? "doc-zone-found" : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"}`}>
                       <div className="text-[7.5px] text-[#7a644e] font-bold">受付印・控番号</div>
                       <div className="text-[9.5px] font-mono font-black truncate text-[#2e231c]">{renderSerialWithTamper(activeQuest)}</div>
                     </button>
                   </div>
 
-                  <div className="relative z-10 flex items-center justify-between gap-1 mb-1">
+                  <div className="relative z-10 flex items-center justify-between gap-2 mb-1.5">
                     <h2 className="desk-doc-title font-serif font-black text-[12px] leading-tight truncate">{activeQuest.title}</h2>
-                    <button type="button" onClick={(e) => tapDocumentZone("date_area", e)} disabled={!canInspectDirectly} className={`relative shrink-0 px-1 py-0.5 rounded text-[8.5px] font-bold outline-none ${activeQuest.foundZones.includes("date_area") ? "doc-zone-found text-[#8e2a2b]" : canInspectDirectly ? "doc-zone-clean text-[#5c4832]" : "doc-zone-idle text-[#5c4832]"}`}>
+                    <button type="button" onClick={(e) => tapDocumentZone("date_area", e)} disabled={!canInspectDirectly} className={`relative shrink-0 px-1.5 py-1 rounded-md text-[8.5px] font-bold outline-none ${activeQuest.foundZones.includes("date_area") ? "doc-zone-found text-[#8e2a2b]" : canInspectDirectly ? "doc-zone-clean text-[#5c4832]" : "doc-zone-idle text-[#5c4832]"}`}>
                       {activeQuest.dateDisplay}・{activeQuest.areaDisplay}
                     </button>
                   </div>
@@ -4030,13 +4451,34 @@ function GameApp() {
                       ) : (
                         activeQuest.revealedTags.map((tk) => {
                           const d = DANGER_TAGS[tk];
-                          const prepped = activeQuest.preppedTag === tk || activeQuest.scoutTag === tk;
+                          const isManualPrepped = activeQuest.preppedTag === tk;
+                          const isScouted = activeQuest.scoutTag === tk;
+                          const prepped = isManualPrepped || isScouted;
                           const matched = assignedAdvs.some((a) => a.traits.includes(d.trait));
+                          const canTapPrep = !isTut && !activeQuest.declined && !isScouted;
+                          const prepTitle = isScouted
+                            ? "先遣の案内状で消去済み（案内状タグの×で取消可）"
+                            : isManualPrepped
+                            ? `事前手配中：タップで取消（AP+1◆）`
+                            : activeQuest.preppedTag
+                            ? `タップで事前手配の対象を「${d.label}」へ切替（追加APなし）`
+                            : `タップで「${d.label}」を事前手配（AP1◆・取消可）`;
                           return (
-                            <span key={tk} className={`relative px-2.5 py-1 rounded-md text-[12px] leading-tight font-black flex items-center gap-1 shadow-sm ${prepped || matched ? "bg-[#256d49]/20 text-[#1d5239]" : d.cls}`}>
+                            <button
+                              key={tk}
+                              type="button"
+                              disabled={!canTapPrep}
+                              onClick={() => canTapPrep && actPrepTag(tk)}
+                              title={canTapPrep ? prepTitle : undefined}
+                              className={`relative px-2.5 py-1 rounded-md text-[12px] leading-tight font-black flex items-center gap-1 shadow-sm transition ${
+                                canTapPrep ? "cursor-pointer active:scale-95 hover:brightness-110" : "cursor-default"
+                              } ${prepped || matched ? "bg-[#256d49]/20 text-[#1d5239]" : d.cls} ${
+                                isManualPrepped ? "ring-1 ring-[#b88a3b]" : ""
+                              }`}
+                            >
                               {(prepped || matched) && <Icon name="check" className="w-3.5 h-3.5" />}{d.label}
                               {prepped && <span className="absolute inset-x-0 top-1/2 h-[2px] bg-[#8e2a2b]" style={{ animation: "slashCross 0.25s ease-out forwards" }} />}
-                            </span>
+                            </button>
                           );
                         })
                       )}
@@ -4170,10 +4612,31 @@ function GameApp() {
                           .map((x) => `${x.name} ${x.finalFee}G${x.parts.length ? `（${x.parts.join("・")}）` : ""}`)
                           .join(" ／ ")
                       : "";
+                    const bd = visibleEstimate.breakdown;
+                    const powerSubParts = bd ? [
+                      `主力${bd.mainR}`,
+                      bd.partnerBonus > 0 ? `相方+${bd.partnerBonus}` : null,
+                      bd.passiveBonus > 0 ? `補正+${bd.passiveBonus}${bd.passiveCapped ? "(上限)" : ""}` : null,
+                      bd.supplyBonus > 0 ? `支給+${bd.supplyBonus}` : null,
+                    ].filter(Boolean) : [];
+                    const targetSubParts = bd ? [
+                      `${bd.shownRank}:${bd.baseTarget}`,
+                      bd.unhandledPenalty > 0 ? `未対策+${bd.unhandledPenalty}` : null,
+                      bd.shadyPressure > 0 ? `不審+${bd.shadyPressure}` : null,
+                      bd.eyePressure > 0 ? `厳戒+${bd.eyePressure}` : null,
+                    ].filter(Boolean) : [];
+                    const deltaGuide = isCollusion
+                      ? "内通者を外すか不審票を見送り"
+                      : visibleEstimate.margin < 0
+                      ? `あと+${Math.abs(visibleEstimate.margin)}で成功`
+                      : visibleEstimate.margin < 2
+                      ? `あと+${2 - visibleEstimate.margin}で大成功`
+                      : `大成功圏（余裕+${visibleEstimate.margin}）`;
                     return (
                       <div
-                        title="見えている条件（表示ランク・必要戦力・開示済み危険タグ・開示済み不審の難度+1(厳戒+2)・疲労(地元無効)・信頼・縁持ち・備品・確認済み特性・支給品）のみで算出した見立てゲージです。未検分の危険・偽造や未確認特性・内通工作は反映されません。"
-                        className="mb-1.5 px-2 py-1 rounded-lg bg-[#2e231c]/[0.06] border border-[#2e231c]/18 text-[9.5px] space-y-1"
+                        onClick={() => { foley.paperFlip(); setEstimateDetailOpen((v) => !v); }}
+                        title="タップで戦力と必要戦力の内訳を表示／非表示（見えている条件のみで算出）"
+                        className="mb-1.5 px-2 py-1 rounded-lg bg-[#2e231c]/[0.06] hover:bg-[#2e231c]/[0.09] border border-[#2e231c]/20 text-[9.5px] space-y-1 cursor-pointer transition"
                       >
                         <div className="flex items-center justify-between gap-1.5">
                           <div className="font-bold text-[#4a3525] truncate min-w-0 flex items-center gap-1">
@@ -4193,8 +4656,8 @@ function GameApp() {
                             )}
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
-                            <span className="text-[8.5px] font-bold text-[#6e5844]">
-                              {visibleEstimate.hasUnknowns ? "表向きの見立て" : "見立て"}
+                            <span className="text-[8px] font-bold text-[#6e5844]">
+                              {visibleEstimate.hasUnknowns ? "表向き" : "見立て"}{estimateDetailOpen ? "▴" : "▾"}
                             </span>
                             <span className={`px-2 py-0.5 rounded font-black text-[9.5px] leading-none shadow-sm ${visibleEstimate.cls}`}>
                               {visibleEstimate.label}
@@ -4249,6 +4712,23 @@ function GameApp() {
                             )}
                           </div>
                         </div>
+                        {estimateDetailOpen && bd && (
+                          <div className="pt-1 border-t border-[#2e231c]/15 text-[8.5px] leading-snug text-[#4a3525] space-y-0.5">
+                            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-bold">
+                              <span>戦力 <strong className="text-[#1e4a50]">{bd.totalPower}</strong>（{powerSubParts.join("・")}） ／ 必要 <strong className="text-[#8e2a2b]">{bd.targetPower}</strong>（{targetSubParts.join("・")}）</span>
+                              <span className={`font-black ${isCollusion || visibleEstimate.margin < 0 ? "text-[#8e2a2b]" : visibleEstimate.margin >= 2 ? "text-[#1e4a50]" : "text-[#5c3a0e]"}`}>{deltaGuide}</span>
+                            </div>
+                            {(bd.passiveParts.length > 0 || bd.supplyParts.length > 0 || bd.tiredNames.length > 0) && (
+                              <div className="text-[8px] text-[#6e5844]">
+                                {[
+                                  bd.passiveParts.length > 0 ? `補正内訳：${bd.passiveParts.join("／")}${bd.passiveCapped ? "（※上限+3）" : ""}` : null,
+                                  bd.supplyParts.length > 0 ? `支給：${bd.supplyParts.join("／")}` : null,
+                                  bd.tiredNames.length > 0 ? `疲労-1：${bd.tiredNames.join("・")}` : null,
+                                ].filter(Boolean).join(" ｜ ")}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })()}
@@ -4260,14 +4740,31 @@ function GameApp() {
                     </button>
                     <button
                       onClick={actPrep}
-                      title={nextPrepTag ? `「${DANGER_TAGS[nextPrepTag]?.label}」を優先消去（編成の未対応タグを優先）` : "開示済みの危険タグを1つ消去"}
+                      title={
+                        activeQuest.preppedTag
+                          ? `タップで「${DANGER_TAGS[activeQuest.preppedTag]?.label}」の事前手配を取り消し、APを1戻す`
+                          : nextPrepTag
+                          ? `「${DANGER_TAGS[nextPrepTag]?.label}」を優先消去（編成の未対応タグを優先・締切前なら取消可）`
+                          : "開示済みの危険タグを1つ消去"
+                      }
                       onMouseEnter={() => ap > 0 && !activeQuest.preppedTag && Boolean(nextPrepTag) && setApHoverPreview(true)}
                       onMouseLeave={() => setApHoverPreview(false)}
-                      disabled={ap <= 0 || !!activeQuest.preppedTag || !nextPrepTag || activeQuest.declined || (isTut && !!activeTut)}
-                      className="py-1 rounded-lg bg-[#3d2f24] text-[#f5ecd7] disabled:opacity-40 text-center transition"
+                      disabled={(!activeQuest.preppedTag && (ap <= 0 || !nextPrepTag)) || activeQuest.declined || (isTut && !!activeTut)}
+                      className={`py-1 rounded-lg disabled:opacity-40 text-center transition ${
+                        activeQuest.preppedTag
+                          ? "bg-[#2e231c] hover:bg-[#3f3126] border border-[#b88a3b]/75 text-[#f2d086]"
+                          : "bg-[#3d2f24] text-[#f5ecd7]"
+                      }`}
                     >
-                      <div className="text-[10px] font-black flex items-center justify-center gap-0.5"><span>{activeQuest.preppedTag ? "手配済" : "事前手配"}</span>{!activeQuest.preppedTag && <Icon name={ap > 0 ? "apDiamond" : "apDiamondHollow"} className="w-2.5 h-2.5 text-[#5eead4]" />}</div>
-                      <div className="text-[7.5px] opacity-80">{activeQuest.preppedTag ? `${DANGER_TAGS[activeQuest.preppedTag]?.label}を消去済` : nextPrepTag ? `「${DANGER_TAGS[nextPrepTag]?.label}」消去` : "危険1つ消去"}</div>
+                      <div className="text-[10px] font-black flex items-center justify-center gap-0.5">
+                        <span>{activeQuest.preppedTag ? "手配取消" : "事前手配"}</span>
+                        {activeQuest.preppedTag ? (
+                          <span className="text-[8.5px] text-[#5eead4]">+◆</span>
+                        ) : (
+                          <Icon name={ap > 0 ? "apDiamond" : "apDiamondHollow"} className="w-2.5 h-2.5 text-[#5eead4]" />
+                        )}
+                      </div>
+                      <div className="text-[7.5px] opacity-85">{activeQuest.preppedTag ? `${DANGER_TAGS[activeQuest.preppedTag]?.label}を戻す` : nextPrepTag ? `「${DANGER_TAGS[nextPrepTag]?.label}」消去` : "危険1つ消去"}</div>
                     </button>
                     <button onClick={() => { if (isTut && activeTut && activeTut.target !== "supply_btn") return blockTutOffTarget(); foley.paperFlip(); setSupplyOpen(true); setTonicOpen(false); setInquiryOpen(false); if (isTut && tutStep === 15) advanceTutStep(16, "smug"); }} disabled={activeQuest.declined || (isTut && activeTut?.target !== "supply_btn")} className={`py-1 rounded-lg bg-[#c99b49] hover:bg-[#b88a3b] text-[#1d1815] border border-[#8f6823] shadow-sm ${activeTut?.target === "supply_btn" ? `opacity-100 ${tutBtnGuideRing}` : "disabled:opacity-40"} text-center transition`}>
                       <div className="text-[10px] font-black flex items-center justify-center gap-1"><Icon name="coin" className="w-[14px] h-[14px] text-[#2e231c] shrink-0" /><span>支給品 {suppliesToday.length}/{maxSuppliesPerDay}</span></div>
@@ -4308,8 +4805,18 @@ function GameApp() {
                       <Icon name={ap > 0 ? "apDiamond" : "apDiamondHollow"} className={`w-2.5 h-2.5 ${inspectMode ? "text-[#111918]" : "text-[#2dd4bf]"}`} />
                     )}
                   </button>
+                  {!isTut && quests.some((q) => q.assignedIds.length > 0) && (
+                    <button
+                      type="button"
+                      onClick={clearAllAssignments}
+                      title="全依頼の冒険者編成をまとめて解除（支給品・却下はそのまま）"
+                      className="px-1.5 py-1 rounded-lg border border-[#5a4637] bg-[#181310] hover:bg-[#2b2019] text-[9.5px] font-bold text-[#cbb899] transition active:scale-95"
+                    >
+                      編成解除
+                    </button>
+                  )}
                 </div>
-                <button onClick={closeDesk} disabled={!allDecided || (isTut && activeTut && activeTut.target !== "close")} className={`relative overflow-hidden px-2.5 py-1.5 rounded-lg text-[9.5px] font-serif font-black border transition ${activeTut?.target === "close" ? `opacity-100 ${tutBtnGuideRing}` : ""} ${allDecided && (!isTut || activeTut?.target === "close") ? "bg-[#8e2a2b] border-[#b88a3b] text-[#f5ecd7] shadow-[0_0_12px_rgba(184,138,59,0.4)] active:scale-95" : "bg-[#1e1712] border-[#3d2f24] text-[#7a6855] opacity-75 cursor-not-allowed"}`}>
+                <button onClick={requestCloseDesk} disabled={!allDecided || (isTut && activeTut && activeTut.target !== "close")} className={`relative overflow-hidden px-2.5 py-1.5 rounded-lg text-[9.5px] font-serif font-black border transition ${activeTut?.target === "close" ? `opacity-100 ${tutBtnGuideRing}` : ""} ${allDecided && (!isTut || activeTut?.target === "close") ? "bg-[#8e2a2b] border-[#b88a3b] text-[#f5ecd7] shadow-[0_0_12px_rgba(184,138,59,0.4)] active:scale-95" : "bg-[#1e1712] border-[#3d2f24] text-[#7a6855] opacity-75 cursor-not-allowed"}`}>
                   <span className="relative z-10">受付を締める (決済 {decidedCount}/4 ・ 受注 {acceptedCount}/3)</span>
                 </button>
               </div>
@@ -4361,7 +4868,9 @@ function GameApp() {
                           : injured
                           ? "bg-[#2a1516] border-[#6e242a] opacity-70 cursor-pointer"
                           : locked
-                          ? "bg-[#181310] border-[#2e231c] opacity-40 cursor-not-allowed"
+                          ? isTut || !activeQuest || activeQuest.declined
+                            ? "bg-[#181310] border-[#2e231c] opacity-40 cursor-not-allowed"
+                            : "bg-[#1d1612] border-[#4a372a] opacity-65 hover:opacity-90 hover:border-[#b88a3b]/70 cursor-pointer"
                           : inCur
                           ? "bg-[#1e4a50]/80 border-[#b88a3b] cursor-pointer"
                           : matchedTag
@@ -4375,7 +4884,14 @@ function GameApp() {
                           : "bg-[#2b2019] border-[#3f3126] cursor-pointer"
                       }`}
                     >
-                      {locked && <span className="absolute top-1 right-1 px-1 rounded bg-[#181310] border border-[#5a4637] text-[8px] font-bold text-[#b88a3b]">依頼{otherIdx + 1}</span>}
+                      {locked && (
+                        <span
+                          title={isTut ? undefined : `タップで依頼${otherIdx + 1}からこの依頼へ移動`}
+                          className="absolute top-1 right-1 px-1 rounded bg-[#181310] border border-[#5a4637] text-[8px] font-bold text-[#d4a64a]"
+                        >
+                          依頼{otherIdx + 1}{!isTut && activeQuest && !activeQuest.declined ? " ⇄" : ""}
+                        </span>
+                      )}
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-[11px] font-black truncate">
                           <span className={`mr-0.5 ${isReqRole ? "text-[#2dd4bf]" : "text-[#b88a3b]"}`}>[{adv.role}]</span>
@@ -4468,7 +4984,7 @@ function GameApp() {
                     <button onClick={() => { if (isTut && activeTut && activeTut.target !== "rules_close") return blockTutOffTarget(); setRulesOpen(false); if (isTut && tutStep === 3) advanceTutStep(4, "smug"); }} className={`w-6 h-6 rounded bg-[#2e231c] text-[#f5ecd7] flex items-center justify-center ${activeTut?.target === "rules_close" ? tutGuideRing : ""}`}><Icon name="x" className="w-3.5 h-3.5" /></button>
                   </div>
                   <div className="rules-wide-tip mb-2 px-2 py-1 rounded bg-[#1e4a50]/10 border border-[#1e4a50]/25 text-[9.5px] font-bold text-[#1e4a50]">
-                    ※左の書類と見比べながら確認できます（外側タップでも閉じます）
+                    ※左の書類と見比べながら確認できます（PC：1〜4で依頼切替／Rで基準表開閉／Escで閉じる）
                   </div>
                   <div className="space-y-1.5 text-[11px] leading-snug">
                     <div><span className="font-black text-[#8e2a2b]">・正規窓口：</span>第7窓口（第2・3・9などは偽造・混入）</div>
@@ -4754,6 +5270,78 @@ function GameApp() {
                   <h3 className="font-serif font-black text-base text-[#f5ecd7] mb-1.5">{accusationResult.title}</h3>
                   <p className="text-xs text-[#e6d5b8] leading-relaxed mb-3">{accusationResult.body}</p>
                   <button onClick={() => { const pe = pendingEnding; setPendingEnding(null); setAccusationResult(null); if (pe) triggerEnding(pe.id, pe.cleared); }} className="w-full min-h-[38px] rounded-xl bg-[#8e2a2b] border border-[#b88a3b] text-[#f5ecd7] text-xs font-black">{pendingEnding ? "閉鎖結果へ進む" : "業務へ戻る"}</button>
+                </div>
+              </div>
+            )}
+
+            {closeConfirmWarnings && (
+              <div className="absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-3" onClick={() => setCloseConfirmWarnings(null)}>
+                <div className="w-full max-w-[390px] bg-[#2b2019] border-2 border-[#d4a64a] rounded-2xl p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                  <div className="text-[10px] font-black text-[#f59e0b] mb-0.5">締切前の確認</div>
+                  <h3 className="font-serif font-black text-base text-[#f5ecd7] mb-2">このまま受付を締めますか？</h3>
+                  <ul className="space-y-1.5 mb-3.5 text-[11px] leading-snug text-[#f5ecd7]/95">
+                    {closeConfirmWarnings.map((w, wi) => (
+                      <li key={wi} className="px-2.5 py-1.5 rounded-lg bg-[#181310] border border-[#8e2a2b]/65 text-[#fde68a] font-bold">
+                        ⚠ {w}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => { foley.paperFlip(); setCloseConfirmWarnings(null); }}
+                      className="min-h-[40px] rounded-xl bg-[#1e4a50] hover:bg-[#255b62] border border-[#2dd4bf]/60 text-[#f5ecd7] font-black text-xs"
+                    >
+                      戻って見直す
+                    </button>
+                    <button
+                      type="button"
+                      onClick={executeCloseDesk}
+                      className="min-h-[40px] rounded-xl bg-[#8e2a2b] hover:bg-[#a13233] border border-[#b88a3b] text-[#f5ecd7] font-serif font-black text-xs"
+                    >
+                      このまま締める
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {titleConfirmOpen && (
+              <div className="absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-3" onClick={() => setTitleConfirmOpen(false)}>
+                <div className="w-full max-w-[360px] bg-[#2b2019] border-2 border-[#b88a3b] rounded-2xl p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+                  <h3 className="font-serif font-black text-base text-[#f5ecd7] mb-1.5">タイトルへ戻りますか？</h3>
+                  <p className="text-xs text-[#e6d5b8] leading-relaxed mb-3.5">
+                    現在の進行状況は自動保存されています。タイトル画面の「続きから再開」からいつでも戻れます。
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => { foley.paperFlip(); setTitleConfirmOpen(false); }}
+                      className="min-h-[38px] rounded-xl bg-[#181310] border border-[#5a4637] text-[#cbb899] font-black text-xs"
+                    >
+                      キャンセル
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        foley.paperFlip();
+                        clearCardEffects();
+                        setTitleConfirmOpen(false);
+                        setCloseConfirmWarnings(null);
+                        setInspectMode(false);
+                        setSupplyOpen(false);
+                        setTonicOpen(false);
+                        setInquiryOpen(false);
+                        setRulesOpen(false);
+                        setModal(null);
+                        setSceneModal(null);
+                        setScreen("TITLE");
+                      }}
+                      className="min-h-[38px] rounded-xl bg-[#8e2a2b] border border-[#b88a3b] text-[#f5ecd7] font-serif font-black text-xs"
+                    >
+                      タイトルへ戻る
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
