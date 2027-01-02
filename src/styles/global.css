@@ -259,3 +259,277 @@ button::before, button::after { content: none !important; }
     display: none !important;
   }
 }
+/* ============================================================================
+ * レスポンシブ設計：スマホ縦（デフォルト）／スマホ横／PC・タブレットワイド自動対応
+ * ============================================================================ */
+
+.game-shell {
+  max-width: 520px;
+}
+
+.desk-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(184, 138, 59, 0.42) transparent;
+}
+.desk-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.desk-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.desk-scroll::-webkit-scrollbar-thumb {
+  background: rgba(184, 138, 59, 0.36);
+  border-radius: 9999px;
+}
+.desk-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(184, 138, 59, 0.62);
+}
+
+.rules-wide-tip {
+  display: none;
+}
+
+/* ── ワイド＆横画面（PC・タブレット横：幅820px以上 ／ スマホ横：横向き＆幅600px以上・高さ560px以下） ── */
+@media (min-width: 820px), (orientation: landscape) and (min-width: 600px) and (max-height: 560px) {
+  .game-shell.game-shell--wide {
+    max-width: 1080px;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* DESK：左＝依頼タブ＆書類カード ／ 右上＝会話 ／ 右下＝操作バー＆常連一覧 */
+  .desk-main {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.14fr) minmax(0, 0.96fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 8px;
+    padding: 10px 14px;
+    min-height: 0;
+  }
+
+  .desk-left-slot {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .desk-doc-scroll {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+
+  .desk-dialogue-slot {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .desk-right-roster-slot {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+  }
+
+  /* 受付検分基準表：右カラム側へドッキングし、左の書類と見比べられるように */
+  .rules-overlay {
+    justify-content: flex-end !important;
+    background-color: rgba(0, 0, 0, 0.28) !important;
+    padding: 14px !important;
+  }
+  .rules-panel {
+    width: 45% !important;
+    min-width: 310px;
+    max-width: 440px !important;
+    box-shadow: -10px 0 32px rgba(0, 0, 0, 0.58) !important;
+  }
+  .rules-wide-tip {
+    display: block;
+  }
+
+  /* 支給品：ワイド時は中央モーダルとして美しく配置 */
+  .supply-overlay {
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 16px !important;
+  }
+  .supply-panel {
+    max-width: 520px !important;
+    border-radius: 16px !important;
+    border: 2px solid #b88a3b !important;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65) !important;
+  }
+
+  /* MODES：左＝通常業務 ／ 右＝特別業務（外伝） */
+  .modes-screen {
+    padding: 18px 22px;
+  }
+  .modes-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  /* REPORT：左＝会話・本部の目・ボーナス・精算 ／ 右＝依頼結果カード */
+  .report-screen {
+    overflow: hidden !important;
+    padding: 14px 18px !important;
+  }
+  .report-layout {
+    display: grid !important;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    gap: 16px;
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .report-col-left,
+  .report-col-right {
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .report-col-right {
+    margin-bottom: 0 !important;
+  }
+  .report-next-btn {
+    margin-top: 10px !important;
+    max-width: 440px;
+    margin-left: auto;
+    margin-right: auto;
+    flex-shrink: 0;
+  }
+
+  /* RELIC_PICK：2x2 グリッドで一覧性アップ */
+  .relic-pick-card {
+    max-width: 720px;
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 20px !important;
+  }
+  .relic-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .relic-grid > * {
+    margin-top: 0 !important;
+    height: 100%;
+  }
+}
+
+/* ── PC・タブレットワイド専用（高さも十分なとき：読みやすさ＆机の余白をゆったり強化） ── */
+@media (min-width: 900px) and (min-height: 600px) {
+  .desk-header {
+    padding: 8px 16px !important;
+    font-size: 12px !important;
+  }
+  .desk-subbar {
+    padding: 6px 16px !important;
+    font-size: 11px !important;
+  }
+  .desk-main {
+    column-gap: 16px;
+    row-gap: 10px;
+    padding: 12px 16px;
+  }
+  .desk-dialogue-box {
+    min-height: 98px !important;
+    padding: 10px 12px !important;
+  }
+  .desk-dialogue-box .desk-portrait {
+    width: 70px !important;
+    height: 70px !important;
+  }
+  .desk-dialogue-text {
+    font-size: 13px !important;
+    line-height: 1.62 !important;
+  }
+  .desk-doc-card {
+    padding: 14px !important;
+  }
+  .desk-doc-title {
+    font-size: 14px !important;
+  }
+  .desk-doc-body {
+    max-height: 220px !important;
+    font-size: 12.5px !important;
+    line-height: 1.62 !important;
+    padding: 10px 12px !important;
+  }
+  .desk-roster-grid {
+    gap: 8px !important;
+  }
+  .desk-roster-card {
+    min-height: 82px !important;
+    padding: 8px !important;
+  }
+}
+
+/* ── スマホ横モード専用（高さが狭い端末：360〜540pxでも見切れず快適に操作） ── */
+@media (orientation: landscape) and (min-width: 600px) and (max-height: 560px) {
+  .desk-header {
+    padding: 3px 10px !important;
+    font-size: 10.5px !important;
+  }
+  .desk-subbar {
+    padding: 3px 10px !important;
+    font-size: 9.5px !important;
+  }
+  .desk-main {
+    column-gap: 8px;
+    row-gap: 5px;
+    padding: 6px 8px;
+  }
+  .desk-dialogue-box {
+    min-height: 52px !important;
+    padding: 5px 8px !important;
+    gap: 8px !important;
+  }
+  .desk-dialogue-box .desk-portrait {
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 10px !important;
+  }
+  .desk-dialogue-text {
+    font-size: 11px !important;
+    line-height: 1.38 !important;
+  }
+  .desk-doc-card {
+    padding: 7px 9px !important;
+  }
+  .desk-doc-body {
+    max-height: 86px !important;
+    font-size: 10.5px !important;
+    line-height: 1.4 !important;
+    padding: 6px 8px !important;
+  }
+  .desk-roster-grid {
+    gap: 5px !important;
+  }
+  .desk-roster-card {
+    min-height: 58px !important;
+    padding: 5px 6px !important;
+  }
+  .modes-screen {
+    padding: 10px 14px !important;
+  }
+  .report-screen {
+    padding: 8px 12px !important;
+  }
+  .report-next-btn {
+    min-height: 36px !important;
+    margin-top: 6px !important;
+  }
+  .rules-panel,
+  .supply-panel {
+    max-height: 90dvh !important;
+    padding: 10px 12px !important;
+  }
+}
