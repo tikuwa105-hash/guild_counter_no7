@@ -22,6 +22,7 @@ import {
   TRAIT_TO_TAG,
   WATCHLIST_ORGS,
   clamp,
+  rankVal,
   buildChloeNuance,
   checkDispatchRequirement,
   generateDayQuests,
@@ -786,12 +787,36 @@ const ASSESSMENT_GRADES = [
 ];
 
 const CAMPAIGN_TITLES = [
+  // === 伝説級（ユニーク・縛り・最高到達） ===
+  { id: "mole_s_rank", name: "裏切り者の頂点", tier: "legend", secret: true, secretHint: "敵の影を最高位まで育て上げる", desc: "内通者をSランクまで育て上げた", cond: (c) => c.moleSRankCount >= 1 },
+  { id: "mole_final_partner", name: "共犯者との終着点", tier: "legend", secret: true, secretHint: "裏切りの影を抱えたまま、封鎖線の奥へ挑む", desc: "内通者を摘発せず、最終案件に同行させて突破した", cond: (c) => !c.accusationSucceeded && c.finalWithMole && c.finalCleared },
+  { id: "final_solo_hero", name: "単騎・第3縦坑突破", tier: "legend", secret: true, secretHint: "ただ一人で7日目の封鎖線を突破する", desc: "7日目の最終案件を1名単独で突破した", cond: (c) => c.finalSoloCleared },
+  { id: "no_investigate_god", name: "生身の神眼", tier: "legend", desc: "【調べる◆】を1回も使わず7日間を完走した", cond: (c) => c.investigateTotal === 0 && c.cleared },
+  { id: "no_supply_master", name: "素手の達人", tier: "legend", desc: "支給品を1度も使わずに7日間を完走した", cond: (c) => c.suppliesBoughtTotal === 0 && c.cleared },
+  { id: "double_s_legend", name: "双璧の規格外", tier: "legend", desc: "Sランク冒険者を2名以上誕生させた", cond: (c) => c.sRankCount >= 2 },
+  { id: "all_elite_guild", name: "精鋭揃いの第七窓口", tier: "legend", desc: "稼働メンバー全員をBランク以上に育て上げた", cond: (c) => c.minAdvRankVal >= 4 && c.activeMemberCount >= 5 },
+  { id: "full_trust_guild", name: "揺るがぬ家族", tier: "legend", desc: "稼働メンバー全員の信頼度を4以上にして完走した", cond: (c) => c.minTrust >= 4 && c.activeMemberCount >= 5 && c.cleared },
+  { id: "sss_triple_plus", name: "王都の語り草", tier: "legend", secret: true, secretHint: "査定簿の限界を超えた最高評価に到達する", desc: "最高評価SSS+++に到達した", cond: (c) => c.gradeCode === "SSS+++" },
   { id: "v_conqueror", name: "筆頭査定の覇者", tier: "legend", desc: "通常業務・査定Vを完走した", cond: (c) => c.modeId === "main" && c.diffRank === 5 && c.cleared },
+  { id: "all_perfect_week", name: "七日間完全無欠", tier: "legend", desc: "7日間すべて3件全勝（満点処理）を達成した", cond: (c) => c.perfectDays >= 7 && c.cleared },
+  { id: "zero_miss_auditor", name: "無謬の検分官", tier: "legend", desc: "直接検分を8回以上的中させ、見誤り0回で完走した", cond: (c) => c.keenTotal >= 8 && c.totalMisses === 0 && c.cleared },
+  { id: "prequel_chronicle", name: "消された名簿の継承者", tier: "legend", desc: "外伝「消された名簿」で証拠5件以上＆7日目最終案件を突破した", cond: (c) => c.modeId === "prequel" && c.cleared },
   { id: "mythic_ledger", name: "王都神話の帳簿", tier: "legend", desc: "総合評価SSS+以上を達成した", cond: (c) => ["SSS+", "SSS++", "SSS+++"].includes(c.gradeCode) },
   { id: "flawless", name: "完全無欠の差配", tier: "legend", desc: "失敗0・負傷者0で7日間を完走した", cond: (c) => c.fails === 0 && c.injuredTotal === 0 && c.cleared },
   { id: "truth_shaker", name: "王都を揺るがす真実", tier: "legend", desc: "最終案件を突破し証拠を5件以上揃えた", cond: (c) => c.finalCleared && c.recordsCount >= 5 },
   { id: "s_rank_maker", name: "規格外の生みの親", tier: "legend", desc: "A級常連でSランク依頼を制し、S級冒険者を誕生させた", cond: (c) => c.sRankCount >= 1 },
   { id: "golden_ledger", name: "黄金の帳簿番", tier: "legend", desc: "最終所持金650G以上、または純利益650G以上を達成", cond: (c) => c.gold >= 650 || c.netRevenue >= 650 },
+
+  // === 金印（実力・ドラマ・特化プレイ） ===
+  { id: "mole_trust_max", name: "清濁併せ呑む絆", tier: "gold", secret: true, secretHint: "商会の息が掛かった常連と、誰より深い絆を結ぶ", desc: "内通者の信頼度をMAX（5）まで高めた", cond: (c) => c.moleTrustMaxCount >= 1 },
+  { id: "mole_silent_tamer", name: "飼い慣らす窓口", tier: "gold", desc: "内通者を残したまま一度も工作を許さず完走した", cond: (c) => c.activeMoleCount >= 1 && c.collusionCount === 0 && c.cleared },
+  { id: "zero_to_hero", name: "叩き上げの星", tier: "gold", desc: "初期Eランクだった常連をBランク以上まで昇格させた", cond: (c) => c.eToBOrHigherCount >= 1 },
+  { id: "chain_virtuoso", name: "連撃の慧眼", tier: "gold", desc: "1日の直接検分で5連的中以上を達成した", cond: (c) => c.maxKeenChain >= 5 },
+  { id: "shady_breaker", name: "闇を突き抜ける者", tier: "gold", desc: "見抜いた不審案件を4回以上あえて受注し突破した", cond: (c) => c.shadyBreakWins >= 4 },
+  { id: "upset_miracle", name: "奇跡を呼ぶ信頼", tier: "gold", desc: "信頼・土地勘による上振れ大成功を3回以上起こした", cond: (c) => c.upsetGreatWins >= 3 },
+  { id: "solo_virtuoso", name: "孤高の采配", tier: "gold", desc: "単独派遣で依頼を8回以上成功させた", cond: (c) => c.soloWins >= 8 },
+  { id: "duo_conductor", name: "連係の指揮者", tier: "gold", desc: "二人組派遣で依頼を10回以上成功させた", cond: (c) => c.duoWins >= 10 },
+  { id: "contract_faithful", name: "約定の守護者", tier: "gold", desc: "指定条件付きの依頼を3回以上達成した", cond: (c) => c.reqMetWins >= 3 },
   { id: "undefeated", name: "無敗の窓口", tier: "gold", desc: "7日間一度も依頼に失敗しなかった", cond: (c) => c.fails === 0 && c.cleared },
   { id: "great_master", name: "大成功の請負人", tier: "gold", desc: "大成功を8回以上叩き出した", cond: (c) => c.greatWins >= 8 },
   { id: "hawk_eye", name: "鷹の目の検分官", tier: "gold", desc: "直接検分を10回以上的中させた", cond: (c) => c.keenTotal >= 10 },
@@ -801,17 +826,77 @@ const CAMPAIGN_TITLES = [
   { id: "master_mentor", name: "名伯楽", tier: "gold", desc: "常連を合計3回以上昇格させた", cond: (c) => c.promotionsTotal >= 3 },
   { id: "full_sweep", name: "完全業務の鬼", tier: "gold", desc: "3件全勝（満点処理）を4日以上達成した", cond: (c) => c.perfectDays >= 4 },
   { id: "wealthy_desk", name: "豪商殺しの黒字窓口", tier: "gold", desc: "最終所持金260G以上を残して完走", cond: (c) => c.gold >= 260 },
+
+  // === 朱印（修羅場・覚悟・ドラマ） ===
+  { id: "bonded_mole_verdict", name: "断腸の裁き", tier: "crimson", desc: "縁持ちの内通者を5日目査問で摘発した", cond: (c) => c.bondedMoleOusted },
+  { id: "eye_max_survivor", name: "査察介入の生還者", tier: "crimson", desc: "本部の目5（AP2制限）の営業日を乗り切って完走した", cond: (c) => c.survivedEye5 && c.cleared },
+  { id: "penny_pincher", name: "すっからかんの生還", tier: "crimson", secret: true, secretHint: "懐がほとんど空の状態で7日間を生き延びる", desc: "最終所持金20G以下で7日間をギリギリ完走した", cond: (c) => c.gold <= 20 && c.cleared },
+  { id: "storm_auditor", name: "嵐を呼ぶ監査官", tier: "crimson", desc: "本部の目4以上の厳戒下で生還した", cond: (c) => c.eye >= 4 && c.cleared },
+  { id: "tightrope", name: "綱渡りの生還者", tier: "crimson", desc: "残り信用印1で最終日を生き延びた", cond: (c) => c.credit === 1 && c.cleared },
+  { id: "seal_mender", name: "不屈の修復師", tier: "crimson", desc: "欠けた信用印を自力で修復した", cond: (c) => c.repairsUsed >= 1 },
+
+  // === 翠印（育成・機転・運用スタイル） ===
+  { id: "mole_tavern_regular", name: "敵と酌み交わす杯", tier: "teal", secret: true, secretHint: "正体を知ったうえで、酒の席へ誘い出す", desc: "内通確定済みの相手を酒場へ誘って泳がせた", cond: (c) => c.moleTavernDrinks >= 1 },
+  { id: "mole_redemption_win", name: "偽りの仮面ごと勝利", tier: "teal", desc: "内通者が参加した通常依頼で大成功を3回以上収めた", cond: (c) => c.moleGreatWins >= 3 },
+  { id: "bait_counter_artist", name: "陽動の逆手師", tier: "teal", desc: "低順位メンバーで陽動を2回以上逆手に取り成功した", cond: (c) => c.baitCounterWins >= 2 },
+  { id: "boost_hunter", name: "裏手当の目利き", tier: "teal", desc: "隠れ報奨案件を2回以上見抜いて回収した", cond: (c) => c.boostRevealedWins >= 2 },
+  { id: "clean_whistleblower", name: "査察局の協力者", tier: "teal", desc: "不審・陽動票を査察へ3回以上通報した", cond: (c) => c.reportedTotal >= 3 },
+  { id: "bond_unbroken", name: "結ばれた縁", tier: "teal", desc: "縁持ちの二人組で3回以上依頼を成功させた", cond: (c) => c.bondedWins >= 3 },
+  { id: "local_master", name: "土地勘の魔術師", tier: "teal", desc: "得意区域の土地勘で未確認の危険を2回以上回避した", cond: (c) => c.localAvoidTotal >= 2 },
+  { id: "big_spender", name: "太っ腹な差配", tier: "teal", desc: "支給品を累計10回以上活用して現場を支えた", cond: (c) => c.suppliesBoughtTotal >= 10 },
+  { id: "tavern_host", name: "赤錨亭の常連客", tier: "teal", desc: "酒場へ累計8回以上常連を誘った", cond: (c) => c.tavernTotal >= 8 },
+  { id: "tonic_angel", name: "癒やしの窓口", tier: "teal", desc: "気付け薬湯で負傷・疲労の常連を3回以上回復させた", cond: (c) => c.tonicHealsTotal >= 3 },
+  { id: "workaholic_desk", name: "休み知らずの窓口", tier: "teal", desc: "7日間で依頼を累計20件以上成功させた", cond: (c) => c.solved >= 20 },
   { id: "no_injury", name: "無傷の送り出し", tier: "teal", desc: "負傷者を1人も出さずに完走した", cond: (c) => c.injuredTotal === 0 && c.cleared },
   { id: "trusted_sanctuary", name: "常連たちの心の拠り所", tier: "teal", desc: "信頼MAXの常連を2名以上育てた", cond: (c) => c.trustMaxCount >= 2 },
   { id: "rare_collector", name: "稀覯書の蒐集家", tier: "teal", desc: "特別依頼を2件以上達成した", cond: (c) => c.rareClearedRun >= 2 },
   { id: "bait_breaker", name: "陽動キラー", tier: "teal", desc: "陽動を2回以上阻止または回避した", cond: (c) => c.baitsBlocked >= 2 },
   { id: "quiet_keeper", name: "静謐なる番人", tier: "teal", desc: "本部の目1以下かつ証拠2件以上で完走", cond: (c) => c.eye <= 1 && c.recordsCount >= 2 && c.cleared },
   { id: "tavern_bond", name: "酒場の名物窓口", tier: "teal", desc: "稼働メンバーの合計信頼度が14以上", cond: (c) => c.totalTrust >= 14 },
-  { id: "storm_auditor", name: "嵐を呼ぶ監査官", tier: "crimson", desc: "本部の目4以上の厳戒下で生還した", cond: (c) => c.eye >= 4 && c.cleared },
-  { id: "tightrope", name: "綱渡りの生還者", tier: "crimson", desc: "残り信用印1で最終日を生き延びた", cond: (c) => c.credit === 1 && c.cleared },
-  { id: "seal_mender", name: "不屈の修復師", tier: "crimson", desc: "欠けた信用印を自力で修復した", cond: (c) => c.repairsUsed >= 1 },
   { id: "window_keeper", name: "第七窓口の守り手", tier: "teal", desc: "7日間の業務を最後までやり遂げた", cond: (c) => c.cleared },
 ];
+
+const INITIAL_RUN_STATS = {
+  greatWins: 0,
+  solved: 0,
+  fails: 0,
+  injuredTotal: 0,
+  hiddenGoods: 0,
+  keenTotal: 0,
+  totalMisses: 0,
+  maxKeenChain: 0,
+  promotionsTotal: 0,
+  rareClearedRun: 0,
+  perfectDays: 0,
+  baitsBlocked: 0,
+  baitCounterWins: 0,
+  boostRevealedWins: 0,
+  shadyBreakWins: 0,
+  reportedTotal: 0,
+  soloWins: 0,
+  duoWins: 0,
+  bondedWins: 0,
+  upsetGreatWins: 0,
+  reqMetWins: 0,
+  localAvoidTotal: 0,
+  investigateTotal: 0,
+  suppliesBoughtTotal: 0,
+  tavernTotal: 0,
+  tonicHealsTotal: 0,
+  collusionCount: 0,
+  moleGreatWins: 0,
+  moleTavernDrinks: 0,
+  bondedMoleOusted: false,
+  finalWithMole: false,
+  finalSoloCleared: false,
+  survivedEye5: false,
+  upkeepPaidTotal: 0,
+  garethMiyuWon: false,
+  finalCleared: false,
+  finalDeclined: false,
+  accusationSucceeded: false,
+  earlyCause: null,
+};
 
 // ============================================================================
 // MAIN GAME COMPONENT
@@ -973,11 +1058,7 @@ function GameApp() {
   const [isTut, setIsTut] = useState(false);
   const [tutStep, setTutStep] = useState(0);
 
-  const [stats, setStats] = useState({
-    greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0,
-    keenTotal: 0, promotionsTotal: 0, rareClearedRun: 0, perfectDays: 0, baitsBlocked: 0, upkeepPaidTotal: 0,
-    garethMiyuWon: false, finalCleared: false, finalDeclined: false, accusationSucceeded: false, earlyCause: null,
-  });
+  const [stats, setStats] = useState(() => ({ ...INITIAL_RUN_STATS }));
 
   const rankCfg = useMemo(() => ASSESSMENT_RANKS.find((r) => r.rank === diffRank) || ASSESSMENT_RANKS[0], [diffRank]);
   const todayUpkeep = useMemo(() => (isTut ? 0 : getDailyUpkeep(day, modeId, rankCfg)), [isTut, day, modeId, rankCfg]);
@@ -1365,11 +1446,7 @@ function GameApp() {
     setSelIdx(Math.max(0, Math.min((snap.quests?.length || 1) - 1, snap.selIdx || 0)));
     setTavernInvitedToday(Array.isArray(snap.tavernInvitedToday) ? snap.tavernInvitedToday : []);
     setInvestigateUsesToday(snap.investigateUsesToday ?? 0);
-    setStats(snap.stats || {
-      greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0,
-      keenTotal: 0, promotionsTotal: 0, rareClearedRun: 0, perfectDays: 0, baitsBlocked: 0, upkeepPaidTotal: 0,
-      garethMiyuWon: false, finalCleared: false, finalDeclined: false, accusationSucceeded: false, earlyCause: null,
-    });
+    setStats({ ...INITIAL_RUN_STATS, ...(snap.stats || {}) });
     const rRows = Array.isArray(snap.reportRows) ? snap.reportRows : [];
     const rBonuses = Array.isArray(snap.dayBonuses) ? snap.dayBonuses : [];
     setReportRows(rRows);
@@ -1519,7 +1596,8 @@ function GameApp() {
     clearSavedRun();
     const cfg = ASSESSMENT_RANKS.find((r) => r.rank === dRank) || ASSESSMENT_RANKS[0];
     const op = SPECIAL_OPS.find((s) => s.id === mId);
-    const { roster: initRoster, coreIds: cIds } = buildCampaignCast(op ? op.moleCount : (cfg.moleCount ?? 1));
+    const { roster: rawInitRoster, coreIds: cIds } = buildCampaignCast(op ? op.moleCount : (cfg.moleCount ?? 1));
+    const initRoster = rawInitRoster.map((a) => ({ ...a, initialRank: a.rank }));
     const initCredit = op ? op.stamps : cfg.stamps;
     const initEye = op ? op.startEye : (cfg.startEye ?? 0);
 
@@ -1539,7 +1617,7 @@ function GameApp() {
     usedRareIdsRef.current = new Set();
     accusationPendingRef.current = false;
     setFinalResult(null);
-    setStats({ greatWins: 0, solved: 0, fails: 0, injuredTotal: 0, hiddenGoods: 0, keenTotal: 0, promotionsTotal: 0, rareClearedRun: 0, perfectDays: 0, baitsBlocked: 0, upkeepPaidTotal: 0, garethMiyuWon: false, finalCleared: false, finalDeclined: false, accusationSucceeded: false, earlyCause: null });
+    setStats({ ...INITIAL_RUN_STATS });
     beginDay(1, mId, dRank, initEye, initRoster, save.totalClears, {
       isTutRun: false,
       accDoneNow: false,
@@ -1677,7 +1755,7 @@ function GameApp() {
       setNetRevenue((r) => r + 10 + (magBonus ? 10 : 0));
       if (magBonus) foley.coinClink();
       setKeenHitsToday((c) => c + 1);
-      setStats((s) => ({ ...s, keenTotal: s.keenTotal + 1 }));
+      setStats((s) => ({ ...s, keenTotal: s.keenTotal + 1, maxKeenChain: Math.max(s.maxKeenChain || 0, nextChain) }));
 
       setQuests((prev) => prev.map((q, i) => {
         if (i === selIdx) return { ...q, serialDupResolved: true };
@@ -1808,7 +1886,7 @@ function GameApp() {
       }));
 
       setKeenHitsToday((c) => c + 1);
-      setStats((s) => ({ ...s, keenTotal: s.keenTotal + 1 }));
+      setStats((s) => ({ ...s, keenTotal: s.keenTotal + 1, maxKeenChain: Math.max(s.maxKeenChain || 0, nextChain) }));
       if (magBonus) { setGold((g) => g + 10); setNetRevenue((r) => r + 10); foley.coinClink(); }
 
       if (activeQuest.isFinal && allFound) {
@@ -1859,6 +1937,7 @@ function GameApp() {
       setKeenChain(0);
       foley.spotMiss(); triggerCardShake(); showFloat("見誤り・直接検分終了", "#f87171");
       setMissCountToday((m) => m + 1);
+      setStats((s) => ({ ...s, totalMisses: (s.totalMisses || 0) + 1 }));
       setQuests((prev) => prev.map((q, i) => (i === selIdx ? {
         ...q, missCount: (q.missCount || 0) + 1,
         missedZones: (q.missedZones || []).includes(zoneKey) ? q.missedZones : [...(q.missedZones || []), zoneKey],
@@ -1896,7 +1975,7 @@ function GameApp() {
         magBonus = relics.includes("magnifier") && magnifierHitsRef.current < 3;
         if (magBonus) magnifierHitsRef.current += 1;
         setKeenHitsToday((c) => c + 1);
-        setStats((s) => ({ ...s, keenTotal: s.keenTotal + 1 }));
+        setStats((s) => ({ ...s, keenTotal: s.keenTotal + 1, maxKeenChain: Math.max(s.maxKeenChain || 0, nextChain) }));
         if (magBonus) {
           setGold((g) => g + 10);
           setNetRevenue((r) => r + 10);
@@ -1976,6 +2055,7 @@ function GameApp() {
     triggerCardShake();
     showFloat("見落としあり・直接検分終了", "#f87171");
     setMissCountToday((m) => m + 1);
+    setStats((s) => ({ ...s, totalMisses: (s.totalMisses || 0) + 1 }));
     setQuests((prev) =>
       prev.map((q, i) => (i === selIdx ? { ...q, missCount: (q.missCount || 0) + 1 } : q))
     );
@@ -2034,6 +2114,7 @@ function GameApp() {
     setApHoverPreview(false);
     if (!spendAp()) return;
     setInvestigateUsesToday((n) => n + 1);
+    setStats((s) => ({ ...s, investigateTotal: (s.investigateTotal || 0) + 1 }));
     foley.quillScratch();
     const scanKind = activeQuest.isBait ? "bait" : activeQuest.isShady ? "shady" : activeQuest.tags.length > 0 ? "hazard" : "clean";
     triggerScanFx(scanKind);
@@ -2258,7 +2339,7 @@ function GameApp() {
       setGold((g) => g + bonusGold);
       setNetRevenue((r) => r + bonusGold);
 
-      setStats((s) => ({ ...s, accusationSucceeded: true }));
+      setStats((s) => ({ ...s, accusationSucceeded: true, bondedMoleOusted: s.bondedMoleOusted || isBondedMole }));
       const creditRecovered = isBondedMole && credit < maxCredit;
       if (creditRecovered) {
         setCredit((c) => Math.min(maxCredit, c + 1));
@@ -2526,6 +2607,7 @@ function GameApp() {
     const target = rosterMap[id];
     if (!target || target.status === "fresh" || gold < cost || !canBuySupply("tonic")) return;
     foley.potionFizz(); setGold((g) => g - cost); setNetRevenue((r) => r - cost); setSuppliesToday((p) => [...p, "tonic"]);
+    setStats((s) => ({ ...s, tonicHealsTotal: (s.tonicHealsTotal || 0) + 1 }));
     setRoster((prev) => prev.map((a) => {
       if (a.id !== id) return a;
       const nextTrust = clamp((a.trust || 0) + 1, 0, 5);
@@ -2719,10 +2801,16 @@ function GameApp() {
       setInspectMode(false);
 
       const info = adv.hidden ? HIDDEN_TRAITS[adv.hidden] : null;
-      if (info && !wasTraitRevealed) {
+      const revealedNewTrait = Boolean(info && !wasTraitRevealed);
+      if (revealedNewTrait) {
         foley.matchChime();
-        setStats((s) => ({ ...s, hiddenGoods: s.hiddenGoods + 1 }));
       }
+      setStats((s) => ({
+        ...s,
+        hiddenGoods: s.hiddenGoods + (revealedNewTrait ? 1 : 0),
+        tavernTotal: (s.tavernTotal || 0) + 1,
+        moleTavernDrinks: (s.moleTavernDrinks || 0) + (isMoleNow && wasAlreadyConfirmedMole ? 1 : 0),
+      }));
       const traitText = info ? `特性【${info.label}】（${info.desc}）を確認。` : "";
       const perkTag = recoveredFatigue ? "（信頼+1・疲労回復）" : "（信頼+1）";
       const deducedParts = [];
@@ -2954,6 +3042,11 @@ function GameApp() {
     const nextRecords = [...records];
     let shadyHandled = 0, reportedCountToday = 0, failsToday = 0, greatToday = 0, solvedToday = 0, injuredToday = 0, promotionsToday = 0, baitsBlockedToday = 0;
     let garethMiyuWon = false, finalCleared = false, finalDeclined = false, collusionHit = false;
+    let finalWithMoleToday = false, finalSoloClearedToday = false, collusionCountToday = 0;
+    let soloWinsToday = 0, duoWinsToday = 0, bondedWinsToday = 0, upsetGreatToday = 0, reqMetWinsToday = 0;
+    let localAvoidToday = 0, shadyBreakWinsToday = 0, baitCounterWinsToday = 0, boostRevealedWinsToday = 0;
+    let moleGreatWinsToday = 0, unusedSuppliesRefundedCount = 0;
+    const survivedEye5Today = prevEye >= 5;
     const allow = prevEye >= 4 ? 30 : prevEye >= 2 ? 15 : 0;
     const rawEyePenExtra = prevEye >= 4 ? 15 : prevEye === 3 ? 10 : prevEye === 2 ? 5 : 0;
     const eyePenExtra = prevEye >= 3 && hasAuditMirror ? Math.max(0, rawEyePenExtra - 10) : rawEyePenExtra;
@@ -3116,7 +3209,10 @@ function GameApp() {
           return { q, advs: [], stamp: "見送り", payLine: inkBonus > 0 ? `整理手当 +${inkBonus}G` : "報酬 0G", feeLine: null, net: inkBonus, note: skipNote };
         }
         const unusedRefund = (q.supplies || []).reduce((sum, sid) => sum + getSupplyCost(toBaseSupplyId(sid)), 0);
-        if (unusedRefund > 0) { dGold += unusedRefund; dNet += unusedRefund; }
+        if (unusedRefund > 0) {
+          dGold += unusedRefund; dNet += unusedRefund;
+          unusedSuppliesRefundedCount += (q.supplies || []).length;
+        }
         return {
           q,
           advs: [],
@@ -3161,7 +3257,16 @@ function GameApp() {
           if (ev.margin >= 0) {
             const isUpset = ev.margin < 2 && ev.upsetChance > 0 && Math.random() < ev.upsetChance;
             const isGreat = ev.margin >= 2 || isUpset;
-            if (isGreat) greatToday++;
+            if (isGreat) {
+              greatToday++;
+              if (advs.some((a) => a.isMole)) moleGreatWinsToday++;
+            }
+            if (isUpset) upsetGreatToday++;
+            if (advs.length === 1) soloWinsToday++;
+            else if (advs.length >= 2) duoWinsToday++;
+            if (ev.isBondedPair) bondedWinsToday++;
+            if (ev.localAvoidedTag) localAvoidToday++;
+            if (q.baitRevealed) { boostRevealedWinsToday++; shadyBreakWinsToday++; }
             solvedToday++;
             const uninspectedShady = !q.baitRevealed && !q.shadyRevealed && q.isShady;
             const auditFine = uninspectedShady ? uninspectedShadyFine : 0;
@@ -3215,6 +3320,7 @@ function GameApp() {
           let collusionNote = "";
           if (ev.collusion) {
             collusionHit = true;
+            collusionCountToday++;
             pushEye("商会の内通工作", 1);
             collusionNote = recordCollusionEvidence(advs);
           }
@@ -3257,6 +3363,10 @@ function GameApp() {
         dGold += net; dNet += net;
         solvedToday++;
         baitsBlockedToday += 1;
+        baitCounterWinsToday += 1;
+        if (advs.length === 1) soloWinsToday++;
+        else if (advs.length >= 2) duoWinsToday++;
+        if (ev.isBondedPair) bondedWinsToday++;
         if (q.baitRevealed) { nextRecords.push(`証拠：陽動逆手（${q.title}）`); }
         const trapTrustGain = 1 + (ev.hasTreat ? 2 : 0);
         // 低順位で陽動を逆手に取った大金星：昇格進捗を+2pt大幅加算（計+3pt相当）＆疲労なし＆平穏営業も維持
@@ -3305,7 +3415,20 @@ function GameApp() {
       };
 
       if (isGreatWin) {
-        greatToday++; solvedToday++; if (q.isFinal) finalCleared = true;
+        greatToday++; solvedToday++;
+        if (isUpset) upsetGreatToday++;
+        if (advs.length === 1) soloWinsToday++;
+        else if (advs.length >= 2) duoWinsToday++;
+        if (ev.isBondedPair) bondedWinsToday++;
+        if (q.dispatchReq) reqMetWinsToday++;
+        if (ev.localAvoidedTag) localAvoidToday++;
+        if (q.shadyRevealed) shadyBreakWinsToday++;
+        if (advs.some((a) => a.isMole)) moleGreatWinsToday++;
+        if (q.isFinal) {
+          finalCleared = true;
+          if (advs.some((a) => a.isMole)) finalWithMoleToday = true;
+          if (advs.length === 1) finalSoloClearedToday = true;
+        }
         const uninspectedShady = !q.shadyRevealed && q.isShady;
         const auditFine = uninspectedShady ? uninspectedShadyFine : 0;
         const auditCreditLoss = uninspectedShady && uninspectedShadyCreditLoss;
@@ -3352,7 +3475,18 @@ function GameApp() {
         };
       }
       if (ev.margin >= 0) {
-        solvedToday++; if (q.isFinal) finalCleared = true;
+        solvedToday++;
+        if (advs.length === 1) soloWinsToday++;
+        else if (advs.length >= 2) duoWinsToday++;
+        if (ev.isBondedPair) bondedWinsToday++;
+        if (q.dispatchReq) reqMetWinsToday++;
+        if (ev.localAvoidedTag) localAvoidToday++;
+        if (q.shadyRevealed) shadyBreakWinsToday++;
+        if (q.isFinal) {
+          finalCleared = true;
+          if (advs.some((a) => a.isMole)) finalWithMoleToday = true;
+          if (advs.length === 1) finalSoloClearedToday = true;
+        }
         const uninspectedShady = !q.shadyRevealed && q.isShady;
         const auditFine = uninspectedShady ? uninspectedShadyFine : 0;
         const auditCreditLoss = uninspectedShady && uninspectedShadyCreditLoss;
@@ -3398,6 +3532,7 @@ function GameApp() {
       let collusionNote = "";
       if (ev.collusion) {
         collusionHit = true;
+        collusionCountToday++;
         pushEye("商会の内通工作", 1);
         collusionNote = recordCollusionEvidence(advs);
       }
@@ -3478,9 +3613,10 @@ function GameApp() {
     setReportAnimNet(0);
     setReportAnimDone(false);
     setEveningStory(getEveningStory({
-      modeId, day, maxDays, recordsCount: nextRecords.length, eye: nextEye, credit: nextCredit, failsToday: failsToday + (shortfall > 0 ? 1 : 0),
+      modeId, day, maxDays, recordsCount: nextRecords.length, eye: nextEye, credit: nextCredit, failsToday: failsToday + (shortfall > 0 ? 1 : 0), finalCleared: Boolean(stats.finalCleared || finalCleared),
     }));
     const isPerfectDayToday = solvedToday === 3 && failsToday === 0;
+    const suppliesNetToday = Math.max(0, suppliesToday.length - unusedSuppliesRefundedCount);
     setStats((st) => ({
       ...st,
       greatWins: st.greatWins + greatToday,
@@ -3492,11 +3628,27 @@ function GameApp() {
       rareClearedRun: (st.rareClearedRun || 0) + clearedRareBatch.length,
       perfectDays: (st.perfectDays || 0) + (isPerfectDayToday ? 1 : 0),
       baitsBlocked: (st.baitsBlocked || 0) + baitsBlockedToday,
+      baitCounterWins: (st.baitCounterWins || 0) + baitCounterWinsToday,
+      boostRevealedWins: (st.boostRevealedWins || 0) + boostRevealedWinsToday,
+      shadyBreakWins: (st.shadyBreakWins || 0) + shadyBreakWinsToday,
+      reportedTotal: (st.reportedTotal || 0) + reportedCountToday,
+      soloWins: (st.soloWins || 0) + soloWinsToday,
+      duoWins: (st.duoWins || 0) + duoWinsToday,
+      bondedWins: (st.bondedWins || 0) + bondedWinsToday,
+      upsetGreatWins: (st.upsetGreatWins || 0) + upsetGreatToday,
+      reqMetWins: (st.reqMetWins || 0) + reqMetWinsToday,
+      localAvoidTotal: (st.localAvoidTotal || 0) + localAvoidToday,
+      suppliesBoughtTotal: (st.suppliesBoughtTotal || 0) + suppliesNetToday,
+      collusionCount: (st.collusionCount || 0) + collusionCountToday,
+      moleGreatWins: (st.moleGreatWins || 0) + moleGreatWinsToday,
+      finalWithMole: st.finalWithMole || finalWithMoleToday,
+      finalSoloCleared: st.finalSoloCleared || finalSoloClearedToday,
+      survivedEye5: st.survivedEye5 || survivedEye5Today,
       upkeepPaidTotal: (st.upkeepPaidTotal || 0) + Math.max(0, todayUpkeep - shortfall),
       garethMiyuWon: st.garethMiyuWon || garethMiyuWon,
       finalCleared: st.finalCleared || finalCleared,
       finalDeclined: st.finalDeclined || finalDeclined,
-      earlyCause: nextCredit <= 0 ? (collusionHit ? "X04" : allSkippedToday ? "X05" : shortfall > 0 ? "X02" : day <= 3 ? "X01" : (injuredToday >= 1 && st.injuredTotal + injuredToday >= 2) ? "X03" : "X06") : st.earlyCause,
+      earlyCause: nextCredit <= 0 ? (collusionHit ? "X04" : (shortfall > 0 || day <= 4) ? "X02" : "X06") : st.earlyCause,
     }));
     if (clearedRareBatch.length > 0) {
       persistRareCodex((prev) => {
@@ -3537,37 +3689,27 @@ function GameApp() {
 
   const resolveFinal = () => {
     clearSavedRun();
-    const cleared = modeId === "prequel" ? records.length >= 3 : true;
+    const cleared = modeId === "prequel" ? (records.length >= 5 && Boolean(stats.finalCleared)) : true;
     let uniqueCands = [];
 
     if (modeId === "prequel") {
-      uniqueCands = [records.length >= 3 ? "S03" : "X06"];
+      uniqueCands = [cleared ? "S03" : "X06"];
     } else {
       const candidates = [];
       if (diffRank === 5) candidates.push("S04");
       if (records.length >= 4 && stats.finalCleared) candidates.push("T01");
       if (records.length >= 5 && eye >= 3) candidates.push("T02");
-      if (eye >= 4 && records.length >= 3) candidates.push("T04");
       if (stats.finalCleared) candidates.push("T05");
-      if (stats.fails === 0 && netRevenue >= 240) candidates.push("S01");
       if (stats.accusationSucceeded && records.length >= 3) candidates.push("S02");
-      if (repairsUsed >= 1 && credit <= 2) candidates.push("S05");
-      if (repairsUsed >= 1) candidates.push("C04", "S05");
+      if (repairsUsed >= 1) candidates.push("C04");
       if (stats.fails === 0 && stats.keenTotal >= 4) candidates.push("C01");
-      if (stats.keenTotal >= 5) candidates.push("C03");
       if (stats.fails <= 1 && stats.keenTotal >= 2) candidates.push("C02");
       if (stats.greatWins >= 5) candidates.push("F01");
-      if (stats.garethMiyuWon) candidates.push("F04");
-      if (stats.hiddenGoods >= 2) candidates.push("F03");
       if (roster.some((a) => a.trust >= 4)) candidates.push("F05");
-      if (stats.injuredTotal === 0) candidates.push("F02");
       if (eye <= 2 && records.length >= 2) candidates.push("T03");
-      if (netRevenue >= 380) candidates.push("O02");
       if (stats.finalDeclined) candidates.push("O04");
-      if (credit === 1) candidates.push("O03");
       if (eye >= 3) candidates.push("O01");
-      if (records.length >= 1) candidates.push("T06");
-      candidates.push("C05", "O05");
+      candidates.push("O05");
       uniqueCands = Array.from(new Set(candidates));
     }
 
@@ -3589,6 +3731,14 @@ function GameApp() {
     const totalTrust = activeMembers.reduce((sum, a) => sum + (a.trust || 0), 0);
     const trustMaxCount = activeMembers.filter((a) => (a.trust || 0) >= 5).length;
     const sRankCount = activeMembers.filter((a) => a.rank === "S").length;
+    const activeMemberCount = activeMembers.length;
+    const minAdvRankVal = activeMembers.length > 0 ? Math.min(...activeMembers.map((a) => rankVal(a.rank))) : 0;
+    const minTrust = activeMembers.length > 0 ? Math.min(...activeMembers.map((a) => a.trust || 0)) : 0;
+    const activeMoles = activeMembers.filter((a) => a.isMole);
+    const activeMoleCount = activeMoles.length;
+    const moleSRankCount = activeMoles.filter((a) => a.rank === "S").length;
+    const moleTrustMaxCount = activeMoles.filter((a) => (a.trust || 0) >= 5).length;
+    const eToBOrHigherCount = activeMembers.filter((a) => a.initialRank === "E" && rankVal(a.rank) >= 4).length;
 
     const upkeepPaid = stats.upkeepPaidTotal || 0;
     const ptsGold = gold * 8 + Math.max(0, netRevenue) * 6 + upkeepPaid * 10;
@@ -3625,11 +3775,34 @@ function GameApp() {
       fails: stats.fails,
       injuredTotal: stats.injuredTotal,
       keenTotal: stats.keenTotal,
+      totalMisses: stats.totalMisses || 0,
+      maxKeenChain: stats.maxKeenChain || 0,
       recordsCount: records.length,
       promotionsTotal: stats.promotionsTotal || 0,
       perfectDays: stats.perfectDays || 0,
       rareClearedRun: stats.rareClearedRun || 0,
       baitsBlocked: stats.baitsBlocked || 0,
+      baitCounterWins: stats.baitCounterWins || 0,
+      boostRevealedWins: stats.boostRevealedWins || 0,
+      shadyBreakWins: stats.shadyBreakWins || 0,
+      reportedTotal: stats.reportedTotal || 0,
+      soloWins: stats.soloWins || 0,
+      duoWins: stats.duoWins || 0,
+      bondedWins: stats.bondedWins || 0,
+      upsetGreatWins: stats.upsetGreatWins || 0,
+      reqMetWins: stats.reqMetWins || 0,
+      localAvoidTotal: stats.localAvoidTotal || 0,
+      investigateTotal: stats.investigateTotal || 0,
+      suppliesBoughtTotal: stats.suppliesBoughtTotal || 0,
+      tavernTotal: stats.tavernTotal || 0,
+      tonicHealsTotal: stats.tonicHealsTotal || 0,
+      collusionCount: stats.collusionCount || 0,
+      moleGreatWins: stats.moleGreatWins || 0,
+      moleTavernDrinks: stats.moleTavernDrinks || 0,
+      bondedMoleOusted: Boolean(stats.bondedMoleOusted),
+      finalWithMole: Boolean(stats.finalWithMole),
+      finalSoloCleared: Boolean(stats.finalSoloCleared),
+      survivedEye5: Boolean(stats.survivedEye5),
       accusationSucceeded: stats.accusationSucceeded,
       finalCleared: stats.finalCleared,
       credit,
@@ -3640,6 +3813,13 @@ function GameApp() {
       totalTrust,
       trustMaxCount,
       sRankCount,
+      activeMemberCount,
+      minAdvRankVal,
+      minTrust,
+      activeMoleCount,
+      moleSRankCount,
+      moleTrustMaxCount,
+      eToBOrHigherCount,
     };
 
     const prevUnlockedTitles = new Set(recordsSave.unlockedTitles || []);
@@ -3738,7 +3918,7 @@ function GameApp() {
       setScreen("TITLE");
       return;
     }
-    if (credit <= 0) return triggerEnding(stats.earlyCause || "X01", false);
+    if (credit <= 0) return triggerEnding(stats.earlyCause || "X02", false);
     if (day >= maxDays) return resolveFinal();
     if ((modeId === "main" && (day === 2 || day === 4)) || (modeId !== "main" && day === 2)) {
       const pool = ACTIVE_RELICS
@@ -3973,7 +4153,7 @@ function GameApp() {
             <TitleScreen
               Icon={Icon}
               foley={foley}
-              unlockedCount={save.unlockedEndings.length}
+              unlockedCount={save.unlockedEndings.filter((id) => ENDINGS.some((e) => e.id === id)).length}
               totalEndings={ENDINGS.length}
               onOpenModes={() => setScreen("MODES")}
               onStartTutorial={startTutorial}
@@ -5815,6 +5995,9 @@ function GameApp() {
             rareTierMeta={RARE_TIER_META}
             dangerTags={DANGER_TAGS}
             rareCodex={rareCodex}
+            titles={CAMPAIGN_TITLES}
+            unlockedTitles={recordsSave.unlockedTitles}
+            recordsSave={recordsSave}
           />
         )}
 
