@@ -15,6 +15,47 @@ const RARE_STATUS_FILTERS = [
   { id: "unseen", label: "未遭遇" },
 ];
 
+const TITLE_TIERS = [
+  { id: "ALL", label: "全格" },
+  { id: "legend", label: "伝説" },
+  { id: "gold", label: "金印" },
+  { id: "crimson", label: "朱印" },
+  { id: "teal", label: "翠印" },
+];
+
+const TITLE_STATUS_FILTERS = [
+  { id: "ALL", label: "すべて" },
+  { id: "unlocked", label: "獲得済" },
+  { id: "locked", label: "未獲得" },
+];
+
+const TITLE_TIER_STYLES = {
+  legend: {
+    card: "bg-gradient-to-r from-[#5c1618] via-[#7c2d12] to-[#92400e] border-[#facc15] text-[#fef9c3]",
+    tag: "bg-[#facc15] text-[#1d1815]",
+    label: "伝説",
+    text: "text-[#fde047]",
+  },
+  gold: {
+    card: "bg-gradient-to-r from-[#3a2812] to-[#593c14] border-[#d4a64a] text-[#fde68a]",
+    tag: "bg-[#d4a64a] text-[#1d1815]",
+    label: "金印",
+    text: "text-[#f2d086]",
+  },
+  crimson: {
+    card: "bg-gradient-to-r from-[#3c1518] to-[#5e1f24] border-[#f87171]/80 text-[#fee2e2]",
+    tag: "bg-[#f87171] text-[#1d1815]",
+    label: "朱印",
+    text: "text-[#fca5a5]",
+  },
+  teal: {
+    card: "bg-gradient-to-r from-[#133336] to-[#1e4a50] border-[#2dd4bf]/80 text-[#ccfbf1]",
+    tag: "bg-[#2dd4bf] text-[#0f1f1e]",
+    label: "翠印",
+    text: "text-[#5eead4]",
+  },
+};
+
 export default function CodexScreen({
   Icon,
   endings = [],
@@ -28,8 +69,11 @@ export default function CodexScreen({
   rareTierMeta = {},
   dangerTags = {},
   rareCodex = { seen: [], cleared: [], great: [], counts: {} },
+  titles = [],
+  unlockedTitles = [],
+  recordsSave = { bestScore: 0, bestGrade: null, unlockedTitles: [] },
 }) {
-  const [section, setSection] = useState("ENDINGS"); // "ENDINGS" | "RARES"
+  const [section, setSection] = useState("ENDINGS"); // "ENDINGS" | "RARES" | "TITLES"
   const [rareTier, setRareTier] = useState("ALL");
   const [rareArea, setRareArea] = useState("ALL");
   const [rareStatus, setRareStatus] = useState("ALL");
@@ -37,7 +81,22 @@ export default function CodexScreen({
   const [rareSort, setRareSort] = useState("id"); // "id" | "status" | "rank"
   const [selectedRareId, setSelectedRareId] = useState(null);
 
-  const unlockedSet = useMemo(() => new Set(unlockedEndings || []), [unlockedEndings]);
+  const [titleTier, setTitleTier] = useState("ALL");
+  const [titleStatus, setTitleStatus] = useState("ALL");
+  const [titleQuery, setTitleQuery] = useState("");
+
+  const validEndingIds = useMemo(() => new Set(endings.map((e) => e.id)), [endings]);
+  const unlockedSet = useMemo(
+    () => new Set((unlockedEndings || []).filter((id) => validEndingIds.has(id))),
+    [unlockedEndings, validEndingIds]
+  );
+
+  const validTitleIds = useMemo(() => new Set(titles.map((t) => t.id)), [titles]);
+  const unlockedTitleSet = useMemo(
+    () => new Set((unlockedTitles || []).filter((id) => validTitleIds.has(id))),
+    [unlockedTitles, validTitleIds]
+  );
+
   const seenSet = useMemo(() => new Set(rareCodex?.seen || []), [rareCodex]);
   const clearedSet = useMemo(() => new Set(rareCodex?.cleared || []), [rareCodex]);
   const greatSet = useMemo(() => new Set(rareCodex?.great || []), [rareCodex]);
@@ -72,6 +131,44 @@ export default function CodexScreen({
     const pct = total > 0 ? Math.round((cleared / total) * 100) : 0;
     return { total, cleared, seen, great, pct, byTier };
   }, [rareDocs, clearedSet, seenSet, greatSet]);
+
+  const titleStats = useMemo(() => {
+    const byTier = {
+      legend: { total: 0, unlocked: 0 },
+      gold: { total: 0, unlocked: 0 },
+      crimson: { total: 0, unlocked: 0 },
+      teal: { total: 0, unlocked: 0 },
+    };
+    let unlocked = 0;
+    titles.forEach((t) => {
+      if (byTier[t.tier]) byTier[t.tier].total += 1;
+      if (unlockedTitleSet.has(t.id)) {
+        unlocked += 1;
+        if (byTier[t.tier]) byTier[t.tier].unlocked += 1;
+      }
+    });
+    const total = titles.length;
+    const pct = total > 0 ? Math.round((unlocked / total) * 100) : 0;
+    return { total, unlocked, pct, byTier };
+  }, [titles, unlockedTitleSet]);
+
+  const filteredTitles = useMemo(() => {
+    const q = titleQuery.trim().toLowerCase();
+    return titles.filter((t) => {
+      const unlocked = unlockedTitleSet.has(t.id);
+      if (titleTier !== "ALL" && t.tier !== titleTier) return false;
+      if (titleStatus === "unlocked" && !unlocked) return false;
+      if (titleStatus === "locked" && unlocked) return false;
+      if (q) {
+        const isSecretLocked = Boolean(t.secret && !unlocked);
+        const hay = isSecretLocked
+          ? `${t.secretHint || ""} 秘密 シークレット`.toLowerCase()
+          : `${t.name} ${t.desc}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [titles, unlockedTitleSet, titleTier, titleStatus, titleQuery]);
 
   const indexedRares = useMemo(
     () =>
@@ -147,7 +244,8 @@ export default function CodexScreen({
     [browsableRares, selectedItem]
   );
 
-  const endingPct = endings.length > 0 ? Math.round((unlockedEndings.length / endings.length) * 100) : 0;
+  const endingUnlockedCount = unlockedSet.size;
+  const endingPct = endings.length > 0 ? Math.round((endingUnlockedCount / endings.length) * 100) : 0;
 
   return (
     <div className="flex-1 flex flex-col p-3.5 overflow-hidden relative">
@@ -165,32 +263,45 @@ export default function CodexScreen({
         </button>
       </div>
 
-      {/* メイン切替タブ：結末図鑑 / 特別依頼図鑑 */}
-      <div className="grid grid-cols-2 gap-1.5 mb-2.5 shrink-0">
+      {/* メイン切替タブ：結末 / 特別依頼 / 称号 */}
+      <div className="grid grid-cols-3 gap-1.5 mb-2.5 shrink-0">
         <button
           onClick={() => { setSection("ENDINGS"); setSelectedRareId(null); }}
-          className={`py-2 px-2 rounded-xl border text-xs font-serif font-black transition flex items-center justify-center gap-1.5 ${
+          className={`py-2 px-1.5 rounded-xl border text-[11px] font-serif font-black transition flex flex-col items-center justify-center leading-tight ${
             section === "ENDINGS"
               ? "bg-[#8e2a2b] border-[#d4a64a] text-[#f5ecd7] shadow"
               : "bg-[#241b15] border-[#4a372a] text-[#cbb899]"
           }`}
         >
           <span>結末図鑑</span>
-          <span className="px-1.5 py-0.5 rounded bg-black/30 text-[10px] font-sans">
-            {unlockedEndings.length}/{endings.length}
+          <span className="mt-0.5 px-1.5 py-0.2 rounded bg-black/30 text-[9.5px] font-sans">
+            {endingUnlockedCount}/{endings.length}
           </span>
         </button>
         <button
           onClick={() => setSection("RARES")}
-          className={`py-2 px-2 rounded-xl border text-xs font-serif font-black transition flex items-center justify-center gap-1.5 ${
+          className={`py-2 px-1.5 rounded-xl border text-[11px] font-serif font-black transition flex flex-col items-center justify-center leading-tight ${
             section === "RARES"
               ? "bg-[#1e4a50] border-[#2dd4bf] text-[#f5ecd7] shadow"
               : "bg-[#241b15] border-[#4a372a] text-[#cbb899]"
           }`}
         >
-          <span>特別依頼図鑑</span>
-          <span className="px-1.5 py-0.5 rounded bg-black/30 text-[10px] font-sans">
+          <span>特別依頼</span>
+          <span className="mt-0.5 px-1.5 py-0.2 rounded bg-black/30 text-[9.5px] font-sans">
             {rareStats.cleared}/{rareStats.total}
+          </span>
+        </button>
+        <button
+          onClick={() => { setSection("TITLES"); setSelectedRareId(null); }}
+          className={`py-2 px-1.5 rounded-xl border text-[11px] font-serif font-black transition flex flex-col items-center justify-center leading-tight ${
+            section === "TITLES"
+              ? "bg-[#6e4c13] border-[#facc15] text-[#fffbeb] shadow"
+              : "bg-[#241b15] border-[#4a372a] text-[#cbb899]"
+          }`}
+        >
+          <span>称号図鑑</span>
+          <span className="mt-0.5 px-1.5 py-0.2 rounded bg-black/30 text-[9.5px] font-sans">
+            {titleStats.unlocked}/{titleStats.total}
           </span>
         </button>
       </div>
@@ -201,7 +312,7 @@ export default function CodexScreen({
           <div className="bg-[#211914] border border-[#3f3126] rounded-xl p-2.5 mb-2 shrink-0">
             <div className="flex items-center justify-between text-[11px] font-black mb-1">
               <span className="text-[#d4a64a]">解放進捗</span>
-              <span>{unlockedEndings.length} / {endings.length}（{endingPct}%）</span>
+              <span>{endingUnlockedCount} / {endings.length}（{endingPct}%）</span>
             </div>
             <div className="h-2 rounded-full bg-[#14100e] overflow-hidden border border-[#3f3126]">
               <div
@@ -286,7 +397,6 @@ export default function CodexScreen({
       {/* ==================== 特別依頼図鑑（レア図鑑） ==================== */}
       {section === "RARES" && (
         <div className="flex-1 flex flex-col overflow-hidden">
-          {/* 全体達成カード */}
           <div className="bg-[#211914] border border-[#3f3126] rounded-xl p-2.5 mb-2 shrink-0 space-y-1.5">
             <div className="flex items-center justify-between text-[11px] font-black">
               <span className="text-[#5eead4]">
@@ -321,7 +431,6 @@ export default function CodexScreen({
             </div>
           </div>
 
-          {/* 検索＆並び替え */}
           <div className="flex items-center gap-1.5 mb-1.5 shrink-0">
             <div className="relative flex-1">
               <input
@@ -351,7 +460,6 @@ export default function CodexScreen({
             </select>
           </div>
 
-          {/* 状態・層・区画フィルタ */}
           <div className="space-y-1 mb-2 shrink-0">
             <div className="flex flex-wrap gap-1">
               {RARE_STATUS_FILTERS.map((sf) => (
@@ -403,7 +511,6 @@ export default function CodexScreen({
             </div>
           </div>
 
-          {/* リスト */}
           <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5 pb-4">
             {filteredRares.length === 0 ? (
               <div className="text-center py-8 text-xs text-[#8f7b65]">
@@ -522,6 +629,166 @@ export default function CodexScreen({
         </div>
       )}
 
+      {/* ==================== 称号図鑑 ==================== */}
+      {section === "TITLES" && (
+        <div className="flex-1 flex flex-col overflow-hidden">
+          <div className="bg-[#211914] border border-[#3f3126] rounded-xl p-2.5 mb-2 shrink-0 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-black">
+              <span className="text-[#fde047]">
+                獲得 {titleStats.unlocked} / {titleStats.total}（{titleStats.pct}%）
+              </span>
+              {(recordsSave?.bestScore || 0) > 0 && (
+                <span className="text-[10px] text-[#5eead4] font-mono">
+                  最高 {recordsSave.bestScore.toLocaleString()}pt{recordsSave.bestGrade ? ` (${recordsSave.bestGrade})` : ""}
+                </span>
+              )}
+            </div>
+            <div className="h-2 rounded-full bg-[#14100e] overflow-hidden border border-[#3f3126]">
+              <div
+                className="h-full bg-gradient-to-r from-[#8e2a2b] via-[#d4a64a] to-[#fde047] transition-all"
+                style={{ width: `${titleStats.pct}%` }}
+              />
+            </div>
+            <div className="grid grid-cols-4 gap-1 text-center text-[9.5px] font-bold">
+              {(["legend", "gold", "crimson", "teal"]).map((tk) => {
+                const st = TITLE_TIER_STYLES[tk];
+                const cnt = titleStats.byTier[tk] || { unlocked: 0, total: 0 };
+                return (
+                  <div key={tk} className="bg-[#181310] rounded-lg py-1 border border-[#3f3126]">
+                    <span className={st.text}>{st.label}</span>{" "}
+                    <span className="text-[#f5ecd7]">{cnt.unlocked}/{cnt.total}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 mb-1.5 shrink-0">
+            <div className="relative flex-1">
+              <input
+                type="text"
+                value={titleQuery}
+                onChange={(e) => setTitleQuery(e.target.value)}
+                placeholder="称号名・条件で検索…"
+                className="w-full px-2.5 py-1.5 pr-7 rounded-lg bg-[#181310] border border-[#4a372a] text-[11px] text-[#f5ecd7] placeholder-[#7a6855] outline-none focus:border-[#facc15]"
+              />
+              {titleQuery && (
+                <button
+                  onClick={() => setTitleQuery("")}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded bg-[#2b2019] text-[#cbb899] flex items-center justify-center"
+                >
+                  <Icon name="x" className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+            <span className="text-[9.5px] font-bold text-[#a69278] shrink-0">
+              {filteredTitles.length}件
+            </span>
+          </div>
+
+          <div className="flex flex-wrap gap-1 mb-2 shrink-0">
+            {TITLE_STATUS_FILTERS.map((sf) => (
+              <button
+                key={sf.id}
+                onClick={() => setTitleStatus(sf.id)}
+                className={`px-2 py-0.5 rounded-md text-[9.5px] font-black border ${
+                  titleStatus === sf.id
+                    ? "bg-[#2dd4bf] text-[#111918] border-[#ccfbf1]"
+                    : "bg-[#241b15] text-[#cbb899] border-[#4a372a]"
+                }`}
+              >
+                {sf.label}
+              </button>
+            ))}
+            {TITLE_TIERS.map((tf) => (
+              <button
+                key={tf.id}
+                onClick={() => setTitleTier(tf.id)}
+                className={`px-2 py-0.5 rounded-md text-[9.5px] font-black border ${
+                  titleTier === tf.id
+                    ? "bg-[#b88a3b] text-[#1d1815] border-[#f5ecd7]"
+                    : "bg-[#241b15] text-[#cbb899] border-[#4a372a]"
+                }`}
+              >
+                {tf.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5 pb-4">
+            {filteredTitles.length === 0 ? (
+              <div className="text-center py-8 text-xs text-[#8f7b65]">
+                該当する称号はありません。
+              </div>
+            ) : (
+              filteredTitles.map((t) => {
+                const unlocked = unlockedTitleSet.has(t.id);
+                const ts = TITLE_TIER_STYLES[t.tier] || TITLE_TIER_STYLES.teal;
+
+                if (unlocked) {
+                  return (
+                    <div
+                      key={t.id}
+                      className={`rounded-xl p-2.5 border shadow-sm ${ts.card}`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-0.5">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className={`px-1.5 py-0.2 rounded text-[8.5px] font-black shrink-0 ${ts.tag}`}>
+                            {ts.label}
+                          </span>
+                          <span className="font-serif font-black text-xs truncate">
+                            《{t.name}》
+                          </span>
+                        </div>
+                        <span className="px-1.5 py-0.5 rounded bg-black/30 text-[8.5px] font-black shrink-0 flex items-center gap-0.5">
+                          <Icon name="check" className="w-2.5 h-2.5" />
+                          <span>獲得済</span>
+                        </span>
+                      </div>
+                      <p className="text-[10px] opacity-90 leading-snug">{t.desc}</p>
+                    </div>
+                  );
+                }
+
+                const isSecret = Boolean(t.secret);
+                return (
+                  <div
+                    key={t.id}
+                    className={`rounded-xl p-2.5 border ${
+                      isSecret
+                        ? "bg-[#1a1314] border-[#4a2b2d] text-[#a68a8c]"
+                        : "bg-[#1b1511] border-[#3a2d23] text-[#9b8670]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-0.5">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="px-1.5 py-0.2 rounded bg-[#2b2019] border border-[#4a372a] text-[8.5px] font-black text-[#a69278] shrink-0">
+                          {ts.label}
+                        </span>
+                        <span className="font-serif font-black text-xs flex items-center gap-1 truncate">
+                          <Icon name="lock" className="w-3 h-3 shrink-0 opacity-80" />
+                          <span>{isSecret ? "？？？" : t.name}</span>
+                        </span>
+                      </div>
+                      {isSecret && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#4a1c1e] text-[#fca5a5] text-[8px] font-black shrink-0">
+                          秘密
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[10px] leading-snug opacity-90">
+                      {isSecret
+                        ? `ヒント：${t.secretHint || "特別な条件を満たして完走する"}`
+                        : `条件：${t.desc}`}
+                    </p>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ==================== 特別依頼 詳細モーダル ==================== */}
       {selectedItem && (
         <div
@@ -614,7 +881,6 @@ export default function CodexScreen({
               </div>
             )}
 
-            {/* 前後ナビ */}
             {browsableRares.length > 1 && selectedBrowseIdx >= 0 && (
               <div className="grid grid-cols-2 gap-2">
                 <button
