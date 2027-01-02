@@ -494,7 +494,7 @@ const TUT_STEPS = {
   16: {
     target: "supply_gear",
     text: "⑯ 【特注装備】を選んで購入し、この依頼を盤石にしましょう。",
-    chloe: "特注装備は戦力を大きく底上げする切り札よ（薬湯で回復・補強、照会状でAP0の潔白確認、差し入れで育成、案内状で危険消去もできるわ）。購入して備えなさい。",
+    chloe: "特注装備は戦力を大きく底上げする切り札よ（薬湯で回復・補強、照会状で潔白確認、差し入れで育成、案内状で危険消去もできるわ）。購入して備えなさい。",
   },
   17: {
     target: "adv_q4",
@@ -572,7 +572,7 @@ const ACTIVE_SUPPLIES = [
     id: "inquiry",
     name: "身元照会状",
     baseCost: 35,
-    desc: "AP0で常連1名が「潔白か内通か」のみ即時確認（特性・信頼・疲労は変化しない）",
+    desc: "常連1名が「潔白か内通か」のみ即時確認（特性・信頼・疲労は変化しない）",
     float: "+身元照会",
   },
   {
@@ -4247,31 +4247,38 @@ function GameApp() {
                   const autoSkip = isQuestAutoSkipped(q);
                   const assigned = q.assignedIds.length > 0;
                   const isTutTabTarget = (activeTut?.target === "tab1" && i === 1) || (activeTut?.target === "tab2" && i === 2) || (activeTut?.target === "tab3" && i === 3);
+                  const tabSerial = (q.headerStamp || "").replace(/^[^・]+・/, "").replace(/^控-/, "");
+                  const tabPlace = q.areaDisplay || q.area;
                   return (
                     <button
                       key={q.id}
                       onClick={() => selectQuestTab(i)}
-                      title={`依頼${i + 1}（PCショートカット：${i + 1}キー）`}
-                      className={`p-1 rounded-lg border text-left transition flex flex-col justify-between ${isTutTabTarget ? tutGuideRing : ""} ${active ? "bg-[#f5ecd7] text-[#2e231c] border-[#b88a3b]" : "bg-[#2b2019] text-[#cbb899] border-[#3f3126]"}`}
+                      title={`依頼${i + 1}${tabSerial ? `：${tabSerial}` : ""}｜${tabPlace}（PCショートカット：${i + 1}キー）`}
+                      className={`p-1 rounded-lg border text-left transition flex flex-col justify-between min-w-0 ${isTutTabTarget ? tutGuideRing : ""} ${active ? "bg-[#f5ecd7] text-[#2e231c] border-[#b88a3b]" : "bg-[#2b2019] text-[#cbb899] border-[#3f3126]"}`}
                     >
-                      <div className="flex items-center justify-between gap-0.5">
-                        <span className="text-[9.5px] font-black">
-                          依頼{i + 1}
+                      <div className="flex items-center justify-between gap-0.5 min-w-0">
+                        <span className="text-[9px] font-black truncate min-w-0 flex items-center">
+                          <span className="shrink-0">依頼{i + 1}</span>
                           {q.isFinal && (
-                            <span className="ml-0.5 text-[#f87171]" title="最終案件">✦</span>
+                            <span className="text-[#f87171] shrink-0" title="最終案件">✦</span>
                           )}
                           {q.isRare && q.rareTier && (
-                            <span className={`ml-0.5 ${q.rareTier === "high_risk" ? "text-[#f87171]" : "text-[#d4a64a]"}`}>
+                            <span className={`shrink-0 ${q.rareTier === "high_risk" ? "text-[#f87171]" : "text-[#d4a64a]"}`}>
                               {RARE_TIER_META[q.rareTier]?.tabIcon}
                             </span>
                           )}
+                          {tabSerial && (
+                            <span className={`font-mono font-bold text-[8px] truncate ${active ? "text-[#5c4532]" : "text-[#b8a58c]"}`}>
+                              ：{tabSerial}
+                            </span>
+                          )}
                         </span>
-                        <span className={`text-[8px] px-1 rounded font-black ${q.reported ? "bg-[#1e4a50] border border-[#2dd4bf]/70 text-[#5eead4]" : q.declined ? "bg-[#8e2a2b] text-white" : autoSkip ? "bg-[#4a372a] text-[#cbb899]" : assigned ? "bg-[#1e4a50] text-[#f5ecd7]" : "bg-[#181310] text-[#d4a64a]"}`}>
+                        <span className={`text-[7.5px] px-1 rounded font-black shrink-0 ${q.reported ? "bg-[#1e4a50] border border-[#2dd4bf]/70 text-[#5eead4]" : q.declined ? "bg-[#8e2a2b] text-white" : autoSkip ? "bg-[#4a372a] text-[#cbb899]" : assigned ? "bg-[#1e4a50] text-[#f5ecd7]" : "bg-[#181310] text-[#d4a64a]"}`}>
                           {q.reported ? "報" : q.declined ? "×" : autoSkip ? "枠満" : assigned ? `✓${q.assignedIds.length}` : "●"}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-0.5 mt-0.5">
-                        <span className={`text-[8px] font-bold truncate ${active ? "text-[#5c4532]" : "text-[#a69278]"}`}>{q.area}</span>
+                      <div className="flex items-center justify-between gap-0.5 mt-0.5 min-w-0">
+                        <span className={`text-[7.5px] sm:text-[8px] font-bold tracking-tight truncate ${active ? "text-[#5c4532]" : "text-[#a69278]"}`}>{tabPlace}</span>
                         {(() => {
                           const dispRank = q.baitRevealed ? q.trueBaitRank : q.rank;
                           const rStyle = RANK_STYLES[dispRank] || RANK_STYLES.E;
@@ -4281,9 +4288,6 @@ function GameApp() {
                             </span>
                           );
                         })()}
-                      </div>
-                      <div className={`text-[7.5px] font-mono leading-tight truncate mt-0.5 ${active ? "text-[#6e5844]" : "text-[#8a7761]"}`}>
-                        {(q.headerStamp || "").split("・").slice(1).join("・") || q.headerStamp}
                       </div>
                     </button>
                   );
@@ -5175,7 +5179,7 @@ function GameApp() {
                     )}
                     {inquiryOpen && (
                       <div className="p-2 rounded-xl bg-[#2e231c] text-[#f5ecd7]">
-                        <div className="text-[9.5px] font-bold text-[#cbb899] mb-1.5">照会対象を選択（AP0で「潔白／内通」のみ即時判明 ※取消不可）</div>
+                        <div className="text-[9.5px] font-bold text-[#cbb899] mb-1.5">照会対象を選択（「潔白／内通」のみ即時判明 ※取消不可）</div>
                         <div className="flex flex-wrap gap-1.5">
                           {inquirableAdvs.map((a) => {
                             const isSuspect = a.moleStatus === "suspect";
