@@ -332,7 +332,7 @@ const CEDRIC_IMAGES = {
 };
 
 const AnimatedChloe = React.memo(function AnimatedChloe({ mood = "normal", shockOnce = false, size = "md", onClick }) {
-  const dim = size === "lg" ? "w-28 h-28" : "w-16 h-16";
+  const dim = size === "lg" ? "w-28 h-28" : "w-16 h-16 desk-portrait";
   const imgSrc = CHLOE_IMAGES[mood] || CHLOE_IMAGES.normal;
   return (
     <div
@@ -347,7 +347,7 @@ const AnimatedChloe = React.memo(function AnimatedChloe({ mood = "normal", shock
 });
 
 const CedricPortrait = React.memo(function CedricPortrait({ mood = "normal", size = "sm", onClick }) {
-  const dim = size === "lg" ? "w-28 h-28" : "w-16 h-16";
+  const dim = size === "lg" ? "w-28 h-28" : "w-16 h-16 desk-portrait";
   const imgSrc = CEDRIC_IMAGES[mood] || CEDRIC_IMAGES.normal;
   return (
     <div
@@ -526,7 +526,7 @@ const ACTIVE_RELICS = [
     id: "audit_mirror",
     name: "査察控えの写し",
     cat: "査察",
-    desc: "平穏営業で目-2・目3以上の罰金/賠償-10G・通報謝礼 +15G・目4〜5厳戒時の不審難度+1を無効化",
+    desc: "平穏営業で目-2・目3以上の罰金/賠償-10G・通報謝礼 +15G・目4〜5厳戒時の追加難度+1を無効化",
   },
   {
     id: "ledger_abacus",
@@ -1117,7 +1117,7 @@ function GameApp() {
       const row = reportRows[revealedCount];
       if (row) {
         const isBigWin = row.stamp === "大成功" || row.stamp === "隠れ報奨" || row.stamp === "陽動却下" || row.stamp === "査察通報";
-        const isBad = row.stamp.includes("失敗") || row.stamp === "空振り" || row.stamp === "契約違反";
+        const isBad = row.stamp.includes("失敗") || row.stamp === "契約違反";
         if (isBigWin) {
           foley.matchChime();
           if (row.net > 0) scheduleTimer(() => foley.coinClink(), 95);
@@ -2931,9 +2931,23 @@ function GameApp() {
         if (hasAce) {
           const net = q.trueBaitReward - totalFee;
           dGold += net; dNet += net;
-          pushEye("陽動工作に巻き込まれる", 1);
-          advs.forEach((a) => patchAdv(a.id, { status: "tired", trust: clamp((a.trust || 0) - 1, 0, 5), lastOutcome: "baited", treatedByPotion: false }));
-          return { q, advs, stamp: "空振り", payLine: `表示 ${q.reward}G → 実額 +${q.trueBaitReward}G`, feeLine, net, note: "派手な釣りに主力（B以上）を釘付けにされ疲労・信頼-1＋本部の目▲。" };
+          solvedToday++;
+          shadyHandled++;
+          pushEye("陽動工作に乗せられる（主力足止め）", 1);
+          advs.forEach((a) => patchAdv(a.id, {
+            status: ev.noSelfFatigue ? "fresh" : "tired",
+            lastOutcome: "baited",
+            treatedByPotion: false,
+          }));
+          return {
+            q,
+            advs,
+            stamp: "骨折り損",
+            payLine: `表示 ${q.reward}G → 実額 +${q.trueBaitReward}G`,
+            feeLine,
+            net,
+            note: `依頼自体は完遂したが、陽動に主力（B以上）を釘付けにされた。実入りが雇い代に見合わず、${ev.noSelfFatigue ? "薬湯で疲労は防いだものの" : "疲労＋"}本部の目▲（信頼・昇格の伸びなし）。`,
+          };
         }
         const counterBonus = q.baitRevealed ? 25 : 15;
         const inkAvoidBonus = hasInkwell && q.baitRevealed ? 15 : 0;
@@ -3542,10 +3556,13 @@ function GameApp() {
     );
   };
 
+  const isWideLayoutScreen =
+    screen === "DESK" || screen === "MODES" || screen === "REPORT" || screen === "RELIC_PICK";
+
   return (
     <div className="min-h-[100dvh] w-full bg-[#14100e] flex justify-center text-[#f5ecd7] font-sans overflow-x-hidden">
       <div
-        className="max-w-[520px] w-full mx-auto min-h-[100dvh] flex flex-col relative border-x border-[#3f3126] shadow-2xl bg-gradient-to-b from-[#231c18] via-[#1d1815] to-[#14100e]"
+        className={`game-shell ${isWideLayoutScreen ? "game-shell--wide" : ""} w-full mx-auto min-h-[100dvh] flex flex-col relative border-x border-[#3f3126] shadow-2xl bg-gradient-to-b from-[#231c18] via-[#1d1815] to-[#14100e]`}
         style={shakeDesk ? { animation: "microShake 0.35s ease-out" } : undefined}
       >
         {screen === "TITLE" && (
@@ -3561,11 +3578,13 @@ function GameApp() {
         )}
 
         {screen === "MODES" && (
-          <div className="flex-1 flex flex-col p-4 overflow-y-auto">
-            <div className="flex items-center justify-between mb-3">
+          <div className="modes-screen desk-scroll flex-1 flex flex-col p-4 overflow-y-auto">
+            <div className="flex items-center justify-between mb-3 shrink-0">
               <h2 className="font-serif font-black text-lg text-[#b88a3b]">業務選択</h2>
               <button onClick={() => setScreen("TITLE")} className="px-3 py-1 rounded-lg bg-[#2b2019] border border-[#5c4838] text-xs font-bold">戻る</button>
             </div>
+            <div className="modes-grid">
+            <div className="modes-col-main">
             <div className="paper-grain text-[#2e231c] border-2 border-[#b88a3b] rounded-2xl p-4 mb-4">
               <div className="flex items-center justify-between mb-2">
                 <span className="font-serif font-black text-base">通常業務（7日間）</span>
@@ -3600,6 +3619,8 @@ function GameApp() {
               </div>
               <button onClick={() => startCampaign("main", diffRank)} className="w-full min-h-[44px] rounded-xl bg-[#8e2a2b] border-2 border-[#b88a3b] text-[#f5ecd7] font-serif font-black text-sm">通常業務・査定{rankCfg.roman}を始める</button>
             </div>
+            </div>
+            <div className="modes-col-ops">
             <h3 className="font-serif font-black text-sm text-[#b88a3b] mb-2">特別業務（外伝）</h3>
             <div className="space-y-2 pb-4">
               {SPECIAL_OPS.map((op) => {
@@ -3654,14 +3675,21 @@ function GameApp() {
                 );
               })}
             </div>
+            </div>
+            </div>
           </div>
         )}
 
         {screen === "DESK" && (
-          <div className="flex-1 flex flex-col overflow-hidden">
-            <header className="bg-[#181310] border-b border-[#3f3126] px-2.5 py-1.5 flex items-center justify-between text-[11px] font-black shrink-0">
+          <div className="flex-1 flex flex-col overflow-hidden min-h-0">
+            <header className="desk-header bg-[#181310] border-b border-[#3f3126] px-2.5 py-1.5 flex items-center justify-between text-[11px] font-black shrink-0">
               <div className="flex items-center gap-2">
                 <span className="px-1.5 py-0.5 rounded bg-[#8e2a2b] text-[10px]">{isTut ? "研修" : `D${day}/${maxDays}`}</span>
+                {!isTut && (
+                  <span className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-[#2b2019] border border-[#5a4637] text-[#e6c786] text-[9.5px]">
+                    {isPrequel ? "外伝：消された名簿" : `査定${rankCfg.roman}`}
+                  </span>
+                )}
                 <span className="relative flex items-center gap-0.5">
                   <span className="text-[9px] text-[#2dd4bf] mr-0.5">AP</span>
                   {[0, 1, 2].map((i) => {
@@ -3713,7 +3741,7 @@ function GameApp() {
               </div>
             </header>
 
-            <div className="bg-[#211914] border-b border-[#b88a3b]/25 px-2.5 py-1 flex items-center justify-between text-[10px] font-black shrink-0">
+            <div className="desk-subbar bg-[#211914] border-b border-[#b88a3b]/25 px-2.5 py-1 flex items-center justify-between text-[10px] font-black shrink-0">
               <span className="flex items-center gap-0.5">
                 <span className="text-[#cbb899] mr-0.5">信用</span>
                 {Array.from({ length: maxCredit }).map((_, i) => (
@@ -3741,24 +3769,27 @@ function GameApp() {
               </div>
             )}
 
-            <main className="flex-1 flex flex-col p-2 gap-1.5 overflow-hidden">
-              <div onClick={finishTypingNow} className="min-h-[88px] h-auto shrink-0 flex items-center gap-2.5 bg-[#211914]/95 border border-[#3f3126] rounded-xl px-2.5 py-2 cursor-pointer">
-                {deskMsg.speaker === "セドリック" ? (
-                  <CedricPortrait mood={deskMsg.mood} size="md" onClick={(e) => { e.stopPropagation(); foley.paperFlip(); updateMsg("セドリック", "soft", "焦るな。番号と印を突き合わせれば、必ず尻尾は掴める。", false); }} />
-                ) : (
-                  <AnimatedChloe
-                    mood={deskMsg.speaker === "クロエ" ? deskMsg.mood : "normal"}
-                    shockOnce={chloeShockOnce}
-                    size="md"
-                    onClick={(e) => { e.stopPropagation(); foley.paperFlip(); updateMsg("クロエ", "soft", "……何よ、そんなに見つめて。書類の控番号や報酬額でも見比べなさい。", false); }}
-                  />
-                )}
-                <div className="min-w-0 flex-1 py-0.5 pr-1">
-                  <span className={`inline-block px-1.5 rounded text-[9px] font-black mb-1 ${deskMsg.speaker === "クロエ" ? "bg-[#8e2a2b] text-[#f5ecd7]" : "bg-[#1e4a50] text-[#f5ecd7]"}`}>{deskMsg.speaker}</span>
-                  <p className="text-[12.5px] font-serif leading-[1.58] text-[#f5ecd7] break-words whitespace-normal">{deskMsg.text.slice(0, typedLen)}</p>
+            <main className="desk-main flex-1 flex flex-col p-2 gap-1.5 overflow-hidden min-h-0">
+              <div className="desk-dialogue-slot shrink-0">
+                <div onClick={finishTypingNow} className="desk-dialogue-box min-h-[88px] h-auto flex items-center gap-2.5 bg-[#211914]/95 border border-[#3f3126] rounded-xl px-2.5 py-2 cursor-pointer">
+                  {deskMsg.speaker === "セドリック" ? (
+                    <CedricPortrait mood={deskMsg.mood} size="md" onClick={(e) => { e.stopPropagation(); foley.paperFlip(); updateMsg("セドリック", "soft", "焦るな。番号と印を突き合わせれば、必ず尻尾は掴める。", false); }} />
+                  ) : (
+                    <AnimatedChloe
+                      mood={deskMsg.speaker === "クロエ" ? deskMsg.mood : "normal"}
+                      shockOnce={chloeShockOnce}
+                      size="md"
+                      onClick={(e) => { e.stopPropagation(); foley.paperFlip(); updateMsg("クロエ", "soft", "……何よ、そんなに見つめて。書類の控番号や報酬額でも見比べなさい。", false); }}
+                    />
+                  )}
+                  <div className="min-w-0 flex-1 py-0.5 pr-1">
+                    <span className={`inline-block px-1.5 rounded text-[9px] font-black mb-1 ${deskMsg.speaker === "クロエ" ? "bg-[#8e2a2b] text-[#f5ecd7]" : "bg-[#1e4a50] text-[#f5ecd7]"}`}>{deskMsg.speaker}</span>
+                    <p className="desk-dialogue-text text-[12.5px] font-serif leading-[1.58] text-[#f5ecd7] break-words whitespace-normal">{deskMsg.text.slice(0, typedLen)}</p>
+                  </div>
                 </div>
               </div>
 
+              <div className="desk-left-slot flex flex-col gap-1.5 shrink-0">
               <div className="grid grid-cols-4 gap-1 shrink-0">
                 {quests.map((q, i) => {
                   const active = i === selIdx;
@@ -3838,13 +3869,14 @@ function GameApp() {
                 })}
               </div>
 
+              <div className="desk-doc-scroll desk-scroll">
               {activeQuest && (() => {
                 const cardDispRank = activeQuest.baitRevealed ? activeQuest.trueBaitRank : activeQuest.rank;
                 const areaPaperCls = getPaperAreaClass(activeQuest.area, cardDispRank, Boolean(activeQuest.isFinal));
                 return (
                 <article
                   key={activeQuest.id}
-                  className={`paper-grain ${areaPaperCls} ${paperPulse ? "paper-pulse-hit" : ""} text-[#2e231c] rounded-xl border border-[#c8b89b] p-2 relative overflow-hidden shrink-0 shadow-md`}
+                  className={`desk-doc-card paper-grain ${areaPaperCls} ${paperPulse ? "paper-pulse-hit" : ""} text-[#2e231c] rounded-xl border border-[#c8b89b] p-2 relative overflow-hidden shrink-0 shadow-md`}
                   style={{ ...(shakeCard ? { animation: "microShake 0.26s ease-out" } : {}), ...(scanPalette ? { boxShadow: scanPalette.glow } : {}) }}
                 >
                   {scanFx && scanPalette && (
@@ -3947,7 +3979,7 @@ function GameApp() {
                   </div>
 
                   <div className="relative z-10 flex items-center justify-between gap-1 mb-1">
-                    <h2 className="font-serif font-black text-[12px] leading-tight truncate">{activeQuest.title}</h2>
+                    <h2 className="desk-doc-title font-serif font-black text-[12px] leading-tight truncate">{activeQuest.title}</h2>
                     <button type="button" onClick={(e) => tapDocumentZone("date_area", e)} disabled={!canInspectDirectly} className={`relative shrink-0 px-1 py-0.5 rounded text-[8.5px] font-bold outline-none ${activeQuest.foundZones.includes("date_area") ? "doc-zone-found text-[#8e2a2b]" : canInspectDirectly ? "doc-zone-clean text-[#5c4832]" : "doc-zone-idle text-[#5c4832]"}`}>
                       {activeQuest.dateDisplay}・{activeQuest.areaDisplay}
                     </button>
@@ -3975,7 +4007,7 @@ function GameApp() {
                   )}
 
                   <div className="relative z-10 mb-1.5">
-                    <button type="button" onClick={(e) => tapDocumentZone("body", e)} disabled={!canInspectDirectly} className={`block w-full text-left text-[10.5px] leading-[1.45] max-h-[96px] overflow-y-auto px-2.5 py-2 rounded-lg appearance-none select-none outline-none doc-body-box ${activeQuest.foundZones.includes("body") ? (activeQuest.anomalies?.body?.kind === "hazard" ? "doc-zone-hazard" : "doc-zone-found") : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"} ${activeTut?.target === "body" ? `relative z-10 border-2 border-[#2dd4bf] ${tutGuideRing}` : ""}`}>
+                    <button type="button" onClick={(e) => tapDocumentZone("body", e)} disabled={!canInspectDirectly} className={`desk-doc-body desk-scroll block w-full text-left text-[10.5px] leading-[1.45] max-h-[96px] overflow-y-auto px-2.5 py-2 rounded-lg appearance-none select-none outline-none doc-body-box ${activeQuest.foundZones.includes("body") ? (activeQuest.anomalies?.body?.kind === "hazard" ? "doc-zone-hazard" : "doc-zone-found") : canInspectDirectly ? "doc-zone-clean" : "doc-zone-idle"} ${activeTut?.target === "body" ? `relative z-10 border-2 border-[#2dd4bf] ${tutGuideRing}` : ""}`}>
                       <p className="m-0 p-0 text-left break-words whitespace-normal">{activeQuest.text}</p>
                     </button>
                   </div>
@@ -4086,11 +4118,12 @@ function GameApp() {
                             const curAllow = eye >= 4 ? 30 : eye >= 2 ? 15 : 0;
                             const inkBreakTxt = hasInkwell ? "＋インク壺15G" : "";
                             const inkSkipTxt = hasInkwell ? "（＋インク壺15G）" : "";
-                            if (isBoost) return `相応の戦力で通せば：実報酬が上乗せ${curAllow > 0 ? `＋手当+${curAllow}G` : ""}${inkBreakTxt} ／ 断れば：安全に却下${inkSkipTxt} ／ 通報：目-1＆+${reportRewardAmt}G`;
+                            const totalShadyPress = 1 + (eye >= 4 && !hasAuditMirror ? 1 : 0);
+                            const pressLabel = totalShadyPress >= 2 ? "難度+2(厳戒込)" : "難度+1";
+                            if (isBoost) return `相応の戦力で通せば：実報酬が上乗せ${curAllow > 0 ? `＋手当+${curAllow}G` : ""}${inkBreakTxt}（▲本部の目・${pressLabel}） ／ 断れば：安全に却下${inkSkipTxt} ／ 通報：目-1＆+${reportRewardAmt}G`;
                             if (isTrap) return `断る：阻止+${25 + (hasInkwell ? 15 : 0)}G＋証拠 ／ E・D・C送り込み：実額+${25 + (hasInkwell ? 15 : 0)}G・昇格大幅UP・疲労なし＋証拠 ／ 通報：目-1＆+${reportRewardAmt}G`;
                             const allowTxt = curAllow > 0 ? `＋危険手当+${curAllow}G` : "";
-                            const pressTxt = eye >= 4 && !hasAuditMirror ? "・厳戒で難度+1" : "";
-                            return `通せば：証拠${allowTxt}${inkBreakTxt}（▲本部の目${pressTxt}） ／ 断れば：安全に却下${inkSkipTxt} ／ 通報：目-1＆+${reportRewardAmt}G`;
+                            return `通せば：証拠${allowTxt}${inkBreakTxt}（▲本部の目・${pressLabel}） ／ 断れば：安全に却下${inkSkipTxt} ／ 通報：目-1＆+${reportRewardAmt}G`;
                           })()}
                         </div>
                         {!isTut && (() => {
@@ -4139,7 +4172,7 @@ function GameApp() {
                       : "";
                     return (
                       <div
-                        title="見えている条件（表示ランク・必要戦力・開示済み危険タグ・疲労(地元無効)・信頼・縁持ち・備品・確認済み特性・支給品）のみで算出した見立てゲージです。未検分の危険や未確認特性・内通工作は反映されません。"
+                        title="見えている条件（表示ランク・必要戦力・開示済み危険タグ・開示済み不審の難度+1(厳戒+2)・疲労(地元無効)・信頼・縁持ち・備品・確認済み特性・支給品）のみで算出した見立てゲージです。未検分の危険・偽造や未確認特性・内通工作は反映されません。"
                         className="mb-1.5 px-2 py-1 rounded-lg bg-[#2e231c]/[0.06] border border-[#2e231c]/18 text-[9.5px] space-y-1"
                       >
                         <div className="flex items-center justify-between gap-1.5">
@@ -4248,7 +4281,10 @@ function GameApp() {
                 </article>
                 );
               })()}
+              </div>
+              </div>
 
+              <div className="desk-right-roster-slot flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
               <div className="flex items-center justify-between gap-1 bg-[#281e17] border border-[#3f3126] rounded-xl px-2 py-1 shrink-0">
                 <div className="flex items-center gap-1">
                   <button
@@ -4278,7 +4314,7 @@ function GameApp() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-1.5 flex-1 content-start overflow-y-auto">
+              <div className="desk-roster-grid desk-scroll grid grid-cols-2 gap-1.5 flex-1 min-h-0 content-start overflow-y-auto">
                 {visibleAdvs.map((adv) => {
                   const otherIdx = findQuestOfAdv(adv.id);
                   const inCur = otherIdx === selIdx;
@@ -4317,7 +4353,7 @@ function GameApp() {
                     <div
                       key={adv.id}
                       onClick={() => tapAdv(adv)}
-                      className={`p-1.5 rounded-xl border-2 relative transition min-h-[70px] flex flex-col justify-between ${isTutAdvTarget ? tutGuideRing : ""} ${
+                      className={`desk-roster-card p-1.5 rounded-xl border-2 relative transition min-h-[70px] flex flex-col justify-between ${isTutAdvTarget ? tutGuideRing : ""} ${
                         inspectMode && tavernRemaining > 0
                           ? tavernInvitedToday.includes(adv.id)
                             ? "bg-[#181310] border-[#3f3126] opacity-45 cursor-not-allowed"
@@ -4421,18 +4457,23 @@ function GameApp() {
                   );
                 })}
               </div>
+              </div>
             </main>
 
             {rulesOpen && (
-              <div className="absolute inset-0 z-40 bg-black/60 flex items-center justify-center p-3" onClick={() => setRulesOpen(false)}>
-                <div className="w-full max-w-[380px] paper-grain text-[#2e231c] rounded-2xl border-2 border-[#b88a3b] p-3.5 shadow-2xl max-h-[82dvh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+              <div className="rules-overlay absolute inset-0 z-40 bg-black/60 flex items-center justify-center p-3" onClick={() => setRulesOpen(false)}>
+                <div className="rules-panel desk-scroll w-full max-w-[380px] paper-grain text-[#2e231c] rounded-2xl border-2 border-[#b88a3b] p-3.5 shadow-2xl max-h-[82dvh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-between border-b border-[#d4c4a6] pb-1.5 mb-2">
                     <span className="font-serif font-black text-sm text-[#1e4a50]">第七窓口・受付検分基準表</span>
                     <button onClick={() => { if (isTut && activeTut && activeTut.target !== "rules_close") return blockTutOffTarget(); setRulesOpen(false); if (isTut && tutStep === 3) advanceTutStep(4, "smug"); }} className={`w-6 h-6 rounded bg-[#2e231c] text-[#f5ecd7] flex items-center justify-center ${activeTut?.target === "rules_close" ? tutGuideRing : ""}`}><Icon name="x" className="w-3.5 h-3.5" /></button>
                   </div>
+                  <div className="rules-wide-tip mb-2 px-2 py-1 rounded bg-[#1e4a50]/10 border border-[#1e4a50]/25 text-[9.5px] font-bold text-[#1e4a50]">
+                    ※左の書類と見比べながら確認できます（外側タップでも閉じます）
+                  </div>
                   <div className="space-y-1.5 text-[11px] leading-snug">
                     <div><span className="font-black text-[#8e2a2b]">・正規窓口：</span>第7窓口（第2・3・9などは偽造・混入）</div>
                     <div><span className="font-black text-[#8e2a2b]">・番号帯：</span>本日 {day}日目 → <strong>{day}00番台</strong></div>
+                    <div><span className="font-black text-[#8e2a2b]">・偽造・不審票：</span>偽造が混じる票は現場難度が<strong>+1</strong>（目4〜5の厳戒時は<strong>計+2</strong>）。見抜かずに際どい編成で送ると失敗する恐れあり</div>
                     <div><span className="font-black text-[#8e2a2b]">・指定条件：</span>依頼文に1名のみ／2名必須／個人指名／役割指定がある場合、違反すると契約破棄。守って成功すると指定手当+10G＆信頼▲</div>
                     <div className="grid grid-cols-5 gap-1 text-center text-[8.5px]">
                       {Object.entries(RANK_REWARD_RANGES).map(([rank, [lo, hi]]) => (
@@ -4512,8 +4553,8 @@ function GameApp() {
               };
               const tonicBuffPreview = previewWithSupply("tonic_buff");
               return (
-                <div className="absolute inset-0 z-40 bg-black/60 flex items-end" onClick={() => { setSupplyOpen(false); setTonicOpen(false); setInquiryOpen(false); }}>
-                  <div className="w-full max-h-[84dvh] overflow-y-auto paper-grain text-[#2e231c] rounded-t-2xl border-t-2 border-[#b88a3b] p-3.5 space-y-1.5" onClick={(e) => e.stopPropagation()}>
+                <div className="supply-overlay absolute inset-0 z-40 bg-black/60 flex items-end" onClick={() => { setSupplyOpen(false); setTonicOpen(false); setInquiryOpen(false); }}>
+                  <div className="supply-panel desk-scroll w-full max-h-[84dvh] overflow-y-auto paper-grain text-[#2e231c] rounded-t-2xl border-t-2 border-[#b88a3b] p-3.5 space-y-1.5" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center justify-between">
                       <div>
                         <span className="font-serif font-black text-sm">支給品（本日 {suppliesToday.length}/{maxSuppliesPerDay}）</span>
@@ -4646,7 +4687,7 @@ function GameApp() {
 
             {accusationOpen && (
               <div className="absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-3">
-                <div className="w-full max-w-[390px] max-h-[84dvh] paper-grain text-[#2e231c] rounded-2xl border-2 border-[#8e2a2b] p-3.5 shadow-2xl flex flex-col overflow-hidden">
+                <div className="w-full max-w-[430px] max-h-[88dvh] paper-grain text-[#2e231c] rounded-2xl border-2 border-[#8e2a2b] p-3.5 shadow-2xl flex flex-col overflow-hidden">
                   <div className="border-b border-[#d4c4a6] pb-1.5 mb-2">
                     <div className="text-[9.5px] font-black text-[#8e2a2b]">5日目・特別査問イベント</div>
                     <h3 className="font-serif font-black text-base text-[#1e4a50]">内通者告発（現在 {visibleAdvs.length}/6 名）</h3>
@@ -4659,7 +4700,7 @@ function GameApp() {
                       <div className="text-[#8e2a2b] font-black">・※筆頭査定は内通者が2名潜伏中（ここで1名摘発しても、もう1名は残り続けます）。</div>
                     )}
                   </div>
-                  <div className="space-y-1.5 overflow-y-auto flex-1 pr-0.5 mb-2.5">
+                  <div className="desk-scroll space-y-1.5 overflow-y-auto flex-1 pr-0.5 mb-2.5">
                     {visibleAdvs.map((adv) => {
                       const pObj = adv.pair ? rosterMap[adv.pair] : null;
                       const rStyle = RANK_STYLES[adv.rank] || RANK_STYLES.E;
@@ -4728,7 +4769,7 @@ function GameApp() {
             window.matchMedia("(prefers-reduced-motion: reduce)").matches;
           return (
           <div
-            className="flex-1 flex flex-col p-4 overflow-y-auto relative cursor-pointer"
+            className="report-screen desk-scroll flex-1 flex flex-col p-4 overflow-y-auto relative cursor-pointer min-h-0"
             onPointerDown={(e) => {
               reportPointerDownRef.current = { x: e.clientX, y: e.clientY };
             }}
@@ -4825,6 +4866,8 @@ function GameApp() {
               </div>
             </div>
 
+            <div className="report-layout flex flex-col flex-1">
+            <div className="report-col-left desk-scroll">
             {eveningStory && (
               <div className="mb-2 p-2.5 rounded-xl bg-[#211914] border border-[#b88a3b]/40 flex items-center gap-2.5">
                 {eveningStory.speaker === "セドリック" ? <CedricPortrait mood={eveningStory.mood} size="sm" /> : <AnimatedChloe mood={eveningStory.mood} size="sm" />}
@@ -4855,7 +4898,7 @@ function GameApp() {
               )}
               {eye === 4 && (
                 <div className="mt-1.5 pt-1 border-t border-[#8e2a2b]/40 text-[10px] font-bold text-[#fdba74]">
-                  ⚠ 厳戒態勢：不審案件の難度+1・未検分不審は信用印-1（平穏営業で監視を緩められます）
+                  ⚠ 厳戒態勢：不審案件の難度がさらに+1（計+2）・未検分不審は信用印-1（平穏営業で監視を緩められます）
                 </div>
               )}
             </div>
@@ -4932,9 +4975,11 @@ function GameApp() {
               </div>
             )}
 
-            <div className="space-y-2 mb-3">
+            </div>
+            <div className="report-col-right desk-scroll space-y-2 mb-3">
               {reportRows.slice(0, revealedCount).map((r) => {
-                const isFail = r.stamp.includes("失敗") || r.stamp === "空振り" || r.stamp === "契約違反";
+                const isFail = r.stamp.includes("失敗") || r.stamp === "契約違反";
+                const isWasted = r.stamp === "骨折り損";
                 const isBigWin = r.stamp === "大成功" || r.stamp === "隠れ報奨";
                 const isTacticalWin = r.stamp === "陽動却下" || r.stamp === "陽動回避" || r.stamp === "査察通報";
                 const hasCelebrate = isBigWin || Boolean(r.promotions?.length) || Boolean(r.rareNewlyCleared);
@@ -4944,6 +4989,8 @@ function GameApp() {
                   className={`paper-grain text-[#2e231c] rounded-xl p-2.5 border relative overflow-hidden ${
                     isFail
                       ? "border-[#8e2a2b] ring-1 ring-[#8e2a2b]/45"
+                      : isWasted
+                      ? "border-[#9a6b32]"
                       : hasCelebrate
                       ? "border-[#b88a3b] ring-1 ring-[#facc15]/55 shadow-[0_0_16px_rgba(212,166,74,0.3)]"
                       : isTacticalWin
@@ -5006,6 +5053,8 @@ function GameApp() {
                             ? "bg-gradient-to-r from-[#1e4a50] via-[#256d49] to-[#b88a3b] text-[#fffbeb] border border-[#facc15]/80"
                             : r.stamp === "陽動却下" || r.stamp === "陽動回避"
                             ? "bg-[#b88a3b] text-[#1d1815]"
+                            : r.stamp === "骨折り損"
+                            ? "bg-[#78532a] border border-[#b88a3b]/70 text-[#fde68a]"
                             : r.stamp === "見送り"
                             ? "bg-[#6e5844] text-[#f5ecd7]"
                             : "bg-[#1e4a50] text-[#f5ecd7]"
@@ -5076,9 +5125,10 @@ function GameApp() {
                 );
               })}
             </div>
+            </div>
             <button
               onClick={(e) => { e.stopPropagation(); afterReport(); }}
-              className={`mt-auto w-full min-h-[44px] rounded-xl bg-[#8e2a2b] border-2 border-[#b88a3b] font-serif font-black text-sm transition ${
+              className={`report-next-btn mt-auto w-full min-h-[44px] rounded-xl bg-[#8e2a2b] border-2 border-[#b88a3b] font-serif font-black text-sm transition ${
                 reportAnimDone ? "shadow-[0_0_14px_rgba(184,138,59,0.45)] active:scale-98" : "opacity-80"
               }`}
             >
@@ -5089,14 +5139,14 @@ function GameApp() {
         })()}
 
         {screen === "RELIC_PICK" && (
-          <div className="flex-1 flex flex-col justify-center p-3 overflow-y-auto">
-            <div className="paper-grain text-[#2e231c] border-2 border-[#b88a3b] rounded-2xl p-3.5 shadow-2xl my-auto">
+          <div className="desk-scroll flex-1 flex flex-col justify-center p-3 overflow-y-auto">
+            <div className="relic-pick-card paper-grain text-[#2e231c] border-2 border-[#b88a3b] rounded-2xl p-3.5 shadow-2xl my-auto">
               <div className="flex items-center justify-between mb-0.5">
                 <span className="text-[10px] font-black text-[#8e2a2b]">常設備品の支給（{relics.length + 1}/2回目）</span>
                 <span className="text-[9.5px] font-bold text-[#6e5844]">{relicOptions.length}択から1つ</span>
               </div>
               <h2 className="font-serif font-black text-base mb-2.5">机に置く備品を1つ選ぶ</h2>
-              <div className="space-y-1.5">
+              <div className="relic-grid space-y-1.5">
                 {relicOptions.map((r) => (
                   <button key={r.id} onClick={() => { foley.coinClink(); const nextRelicsCount = relics.length + 1; setRelics((p) => [...p, r.id]); beginDay(day + 1, modeId, diffRank, eye, roster, save.totalClears, { recordsCount: records.length, credit, maxCredit, gold, relicsCount: nextRelicsCount }); }} className="w-full px-3 py-2 rounded-xl bg-[#efe3c6] hover:bg-[#e5d5b3] border border-[#c8b89b] text-left active:scale-95 transition">
                     <div className="flex items-center justify-between gap-2">
@@ -5171,7 +5221,7 @@ function GameApp() {
 
         {modal && (
           <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3" onClick={() => setModal(null)}>
-            <div className="w-full max-w-[380px] max-h-[80dvh] bg-[#2b2019] border-2 border-[#b88a3b] rounded-2xl p-4 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="desk-scroll w-full max-w-[430px] max-h-[86dvh] bg-[#2b2019] border-2 border-[#b88a3b] rounded-2xl p-4 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between border-b border-[#3f3126] pb-2 mb-3">
                 <h3 className="font-serif font-black text-[#b88a3b] text-sm">
                   {modal === "eye" ? `本部の目（${eye}/5）` : modal === "relics" ? "常設備品" : `証拠メモ (${records.length})`}
@@ -5186,7 +5236,7 @@ function GameApp() {
                       { lv: "0〜1", active: eye <= 1, title: "平穏", desc: "危険手当なし・監視ペナルティなし" },
                       { lv: "2", active: eye === 2, title: "監視", desc: "危険手当+15G ／ 未検分不審-15G・失敗賠償+5G" },
                       { lv: "3", active: eye === 3, title: "査察の注視", desc: "危険手当+15G ／ 未検分不審-25G・失敗賠償+10G" },
-                      { lv: "4", active: eye === 4, title: "厳戒態勢", desc: "危険手当+30G ／ 不審難度+1・未検分不審-30G＆信用-1・賠償+15G" },
+                      { lv: "4", active: eye === 4, title: "厳戒態勢", desc: "危険手当+30G ／ 不審難度さらに+1（計+2）・未検分不審-30G＆信用-1・賠償+15G" },
                       { lv: "5", active: eye >= 5, title: "査察介入（最大）", desc: "目4の効果すべて＋翌朝の調査 AP が 3 → 2 に減少" },
                     ].map((row) => (
                       <div
@@ -5213,7 +5263,7 @@ function GameApp() {
                       <p className="text-[#f2d086] font-bold">※ 上質なインク壺適用中：見抜いた不審・陽動の却下／通報／回避／不審突破に +15G 上乗せ</p>
                     )}
                     {hasAuditMirror && (
-                      <p className="text-[#f2d086] font-bold">※ 査察控えの写し適用中：目3以上の罰金/賠償-10G・通報+15G・厳戒難度+1を無効化</p>
+                      <p className="text-[#f2d086] font-bold">※ 査察控えの写し適用中：目3以上の罰金/賠償-10G・通報+15G・厳戒の追加難度+1を無効化</p>
                     )}
                   </div>
                 </div>
